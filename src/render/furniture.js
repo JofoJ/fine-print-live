@@ -9,6 +9,7 @@ import { ESTATE_SHAPES } from './estateFurniture.js';
 import { FAIR_SHAPES } from './fairFurniture.js';
 import { HALL_SHAPES } from './hallFurniture.js';
 import { HAVEN_SHAPES } from './havenFurniture.js';
+import { HOLDING_SHAPES } from './holdingFurniture.js';
 import { LIDO_SHAPES } from './lidoFurniture.js';
 import { OFFICE_SHAPES } from './officeFurniture.js';
 import { ORBIT_SHAPES } from './orbitFurniture.js';
@@ -18,7 +19,7 @@ import { UNDERTOW_SHAPES } from './undertowFurniture.js';
 
 const SHAPES = {
   ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES, ...ARCHIVE_SHAPES, ...DEPARTURES_SHAPES, ...ESTATE_SHAPES, ...BLOCKS_SHAPES, ...BACKSTAGE_SHAPES, ...HALL_SHAPES, ...HAVEN_SHAPES,
-  ...TOWN_SHAPES, ...UNDERTOW_SHAPES, ...ORBIT_SHAPES,
+  ...TOWN_SHAPES, ...UNDERTOW_SHAPES, ...ORBIT_SHAPES, ...HOLDING_SHAPES,
 };
 /** Two that go by the size they are drawn at: the bell that sank has a frame of three tiles, and the telescope in orbit stands on two. */
 const BIGGER = Object.freeze({ 'bellFrame:3': 'sunkenBell', 'telescope:2': 'observatory' });
@@ -26,7 +27,7 @@ const shapeOf = ({ type, width }) => SHAPES[BIGGER[`${type}:${width}`] ?? type];
 
 export const FURNITURE = Object.freeze(Object.keys(SHAPES));
 /** What goes round and round, and at how many radians a second. */
-export const TURNING = Object.freeze({ carousel: 0.22 });
+export const TURNING = Object.freeze({ carousel: 0.22, millRevolve: 0.3 });
 
 /**
  * The merged shapes of a list of props, as { solid, glow }, each where its prop stands, or

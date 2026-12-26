@@ -27,6 +27,16 @@ export const SKIES = Object.freeze({
     sky: ['#4a5a6a', '#8496a0', '#d2cdbf'], stars: 0.1, light: '#fdf6e4', halo: '226, 226, 214', size: 24, up: 0.06,
     hills: [['#7f929c', '#879aa2'], ['#5c707a', '#71858d'], ['#475a62', '#34444c']], mist: 0x34444c, fade: '52, 68, 76', keep: ['#2c3a44', '#4c5e68'], strung: false,
   }),
+  /** Late in the summer and late in the day, and it goes on being so for as long as nobody has done anything about it. `later` is what it turns into. */
+  afternoon: Object.freeze({
+    sky: ['#4f86b4', '#a4c4c4', '#f6e0a6'], stars: 0, light: '#fffbe6', halo: '255, 240, 190', size: 27, up: 0.19,
+    hills: [['#8ea894', '#a4b492'], ['#5f8468', '#7c9870'], ['#4a6a50', '#3c5442']], mist: 0x3c5442, fade: '60, 84, 66', keep: ['#4c5a5c', '#6c7a74'], strung: false, later: 'dusk',
+  }),
+  /** The end of it, when the lamps are worth having. */
+  dusk: Object.freeze({
+    sky: ['#2a2c5e', '#8c4a78', '#f8a25c'], stars: 0.45, light: '#ffe0a0', halo: '255, 170, 100', size: 30, up: 0.19,
+    hills: [['#8a5074', '#945a74'], ['#4a3a66', '#6a4870'], ['#33305a', '#2a2a48']], mist: 0x2a2a48, fade: '42, 42, 72', keep: ['#2a2044', '#4a3458'], strung: false,
+  }),
 });
 
 function hills(ctx, rng, { y, rise, color, foot }) {
@@ -72,8 +82,8 @@ function drawKeep(ctx, x, y, isLit, [stone, dark]) {
   for (const [at, up] of [[-46, 48], [-22, 78], [-12, 78], [14, 112], [14, 94], [44, 54], [-30, 20], [0, 20], [26, 20]]) ctx.fillRect(x + at - 2, y - up, 4, 8);
 }
 
-function paintSky(world) {
-  const hour = SKIES[world.mood];
+function paintSky(world, mood) {
+  const hour = SKIES[mood];
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [WIDE, TALL];
   const ctx = canvas.getContext('2d');
@@ -118,18 +128,28 @@ function paintSky(world) {
 }
 
 export function buildBackdrop(world) {
-  const texture = new THREE.CanvasTexture(paintSky(world));
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.generateMipmaps = false;
-  texture.minFilter = THREE.LinearFilter;
+  const { later = world.mood } = SKIES[world.mood];
+  const textures = [...new Set([world.mood, later])].map((mood) => {
+    const texture = new THREE.CanvasTexture(paintSky(world, mood));
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+    return texture;
+  });
+  const turned = { value: 0 };
   const slide = { value: new THREE.Vector2() };
   const material = new THREE.ShaderMaterial({
     name: 'Backdrop',
     glslVersion: THREE.GLSL3,
     vertexShader: 'out vec2 vAt; void main() { vAt = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 1.0, 1.0); }',
-    fragmentShader: `precision highp float; uniform sampler2D uSky; uniform vec2 uSlide; in vec2 vAt; out vec4 color;
-      void main() { color = vec4(texture(uSky, vAt * 0.9 + 0.05 + uSlide).rgb, 1.0); }`,
-    uniforms: { uSky: { value: texture }, uSlide: slide },
+    fragmentShader: `precision highp float; uniform sampler2D uSky; uniform sampler2D uLater; uniform float uTurned; uniform vec2 uSlide; in vec2 vAt; out vec4 color;
+      void main() {
+        vec2 at = vAt * 0.9 + 0.05 + uSlide;
+        vec3 sky = texture(uSky, at).rgb;
+        if (uTurned > 0.0) sky = mix(sky, texture(uLater, at).rgb, uTurned);
+        color = vec4(sky, 1.0);
+      }`,
+    uniforms: { uSky: { value: textures[0] }, uLater: { value: textures.at(-1) }, uTurned: turned, uSlide: slide },
     depthWrite: false,
     depthTest: false,
   });
@@ -141,10 +161,12 @@ export function buildBackdrop(world) {
     mesh,
     /** Where the camera is, as shares of the way across the land and down it. */
     look(across, down) { slide.value.set((across - 0.5) * 0.09, (0.5 - down) * 0.09); },
+    /** How far the sky has turned into the one that is `later`, from 0 to 1. */
+    turn(share) { turned.value = share; },
     dispose() {
       mesh.geometry.dispose();
       material.dispose();
-      texture.dispose();
+      for (const texture of textures) texture.dispose();
     },
   };
 }

@@ -3,7 +3,8 @@
 // whose round grows with what has been won, and paper that nobody files. The ship has gulls on
 // its rails, and a crew on the deck below, more of whom come out as more of it is won. Undertow
 // has small crabs, and a roof that has never been seen to. Low Orbit has round things with one eye
-// that were sent to help the crew, and those of its socks that Sock Recovery has not found.
+// that were sent to help the crew, and those of its socks that Sock Recovery has not found. The lanes of
+// Holding Over have hens and sheep, which are villageLife.js's.
 
 import * as THREE from 'three';
 import { RNG, deriveSeed } from '../core/rng.js';
@@ -11,6 +12,7 @@ import { tileKey } from '../world/dungeon.js';
 import { ball, box, cone, glowMaterial, merged, paint, rod, solidMaterial } from './paint.js';
 import { LOWER_DECK } from './shipOutside.js';
 import { tallyOf } from './boardView.js';
+import { villageLife } from './villageLife.js';
 
 const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -512,7 +514,7 @@ class Socks {
 // ---- All of it ------------------------------------------------------------------------
 
 /** What lives on each look of floor. */
-const LIFE = { office: [Robots, Papers], lido: [Gulls, Crew], undertow: [Crabs, Drips], orbit: [Helpers, Socks] };
+const LIFE = { office: [Robots, Papers], lido: [Gulls, Crew], undertow: [Crabs, Drips], orbit: [Helpers, Socks], holding: villageLife(takenTiles) };
 
 export class FloorLife {
   /** `onDeck` is the tiles of a ship's lower deck that something stands on. */
