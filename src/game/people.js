@@ -35,6 +35,7 @@ export class PeopleSystem {
     this.slain = {}; // how many of each kind have died since the floor began
     this.fights = {}; // room id -> { since, downed } of the fight going on in it
     this.time = 0;
+    this.came = { floor: null, deaths: 0 }; // the floor, and how often everyone had gone down when they came to it
     const { events } = ctx;
     events.on('kill', ({ kind }) => {
       if (kind !== 'dummy') this.slain[kind] = (this.slain[kind] ?? 0) + 1;
@@ -56,6 +57,8 @@ export class PeopleSystem {
 
   /** Start on a floor, before anything on it is put back as it was. */
   load({ dungeon, interactables, navGrid }) {
+    const { floorNumber, deaths } = this.ctx.game;
+    if (this.came.floor !== floorNumber || deaths < this.came.deaths) this.came = { floor: floorNumber, deaths };
     this.floor = { dungeon, interactables, navGrid };
     this.slain = {};
     this.fights = {};
@@ -164,6 +167,8 @@ export class PeopleSystem {
       greenOf: (machine) => this.#greenOf(machine),
       floor: game.floorNumber,
       deaths: game.deaths,
+      fell: game.deaths - this.came.deaths,
+      lamps: (game.growth?.lamps ?? []).filter(({ lit }) => lit).length,
       company: game.contestants.length > 1,
       race: sheet.race,
       cls: sheet.cls,
@@ -506,7 +511,7 @@ export class PeopleSystem {
   }
 
   snapshot() {
-    return structuredClone({ slain: this.slain, fights: this.fights, time: this.time });
+    return structuredClone({ slain: this.slain, fights: this.fights, time: this.time, came: this.came });
   }
 }
 

@@ -18,6 +18,7 @@ const FEET = Object.freeze({
   10: 'Services as usual. Bring a second pair of shoes.',
   11: 'Down is at your discretion. So is the landing.',
   12: 'The lease has ended. Nobody has left.',
+  13: 'Please keep to the path. There was a path.',
 });
 
 export function createFloorTitle(parent) {

@@ -100,6 +100,19 @@ export const CLAUSE_LINES = Object.freeze({
   ],
   // Where the rooms have gravity switches, the first time of each: gravityLines.js.
   switchThrown: ['{name} has waived gravity in this room, on behalf of everybody in it. It can be reinstated the same way.'],
+  // Floor 13, whose garden closes over whatever is not lit, the first time of each: growthLines.js.
+  lampLit: ['{name} has put a light on. The garden has taken a step back. It was going that way anyway.'],
+  'lampLit.bed': ['That bed is lit, {name}, and is therefore taken. There are others. She is aware of the others.'],
+  lampOut: ['There is power for one lamp each, {name}, while there is a fight. The older one has gone out. It says it understands.'],
+  'lampOut.put': ['A lamp has been put out. It was not you, {name}. Somebody here is saving electricity, and has been for centuries.'],
+  hallGrown: ['The hall you came by has grown over. It is still a hall, legally. You may find it slower.'],
+  growthCut: ['{name} has cleared some of the garden by fire. It will grow back. It has asked Clause to write down your name.'],
+  'bossLive.head_gardener': ['{monster} is ever so sorry about this, {name}. It has ten thousand people to look after, and has you down as a weed.'],
+  'bossLive.the_perennial': ['{monster} has died every year since the ship set out, {name}. You are welcome to be the reason this time.'],
+  bossWilted: ['{monster} has died, {name}. Please remain where you are. That was the easy part of the paperwork.'],
+  bossRegrown: ['{monster} has come up in another bed. Its death has been reclassified as a rest.'],
+  'bossCleared.head_gardener': ['{monster} has been put down gently, {name}, or that is what we will be telling the garden. It was only looking after them.'],
+  'bossCleared.the_perennial': ['{monster} is over, {name}. Clause has looked in all five beds, and then, for its own peace of mind, again.'],
   // Floor 12, whose towns are held or lost: holdingLines.js has which is said when.
   'bossLive.second_in_possession': ['{monster} will see you now, {name}. It has the key, the list and the better chair.'],
   'bossLive.the_receiver': ['{monster} thanks you for coming, {name}. It will be taking the room, a little at a time. Do keep what you can.'],

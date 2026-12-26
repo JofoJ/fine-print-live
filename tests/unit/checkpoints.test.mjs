@@ -569,6 +569,7 @@ const ODD_PERKS = {
 const PEOPLE = {
   slain: 'rebuilt', // counted from the rooms
   fights: 'let go', time: 'let go', // of a favour to be done in one go, which is begun again
+  came: 'let go', // nobody who comes back to a world is asked about a fall before it
 };
 const INTERACTABLES = {
   offers: 'saved', // but for the rack, which is laid again for each whose sheet says it is due
