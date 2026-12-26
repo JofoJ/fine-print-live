@@ -594,7 +594,7 @@ function followMove(id = game.localId) {
   floorView?.cutaway?.update(body.x, body.z, 0, { snap: true });
 }
 game.events.on('contestantsWoke', () => followMove());
-for (const type of ['broughtIn', 'escaped', 'coachRode']) game.events.on(type, ({ id }) => followMove(id));
+for (const type of ['broughtIn', 'escaped', 'coachRode', 'craneRode']) game.events.on(type, ({ id }) => followMove(id));
 game.events.on('contestantDied', () => {
   if (game.gameState === 'deathCard') heroDemo.override = false;
 });

@@ -37,6 +37,7 @@ import { LootSystem } from './loot.js';
 import { resizeMonsters } from './party.js';
 import { MAX_CARRIED } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
+import { MachineSystem } from './machines.js';
 import { NeighbourSystem } from './neighbours.js';
 import { OddPerks } from './oddPerks.js';
 import { GravitySystem } from './gravity.js';
@@ -345,6 +346,8 @@ export function createSim({
   installHardship(ctx);
   const neighbours = new NeighbourSystem(ctx);
   ctx.neighbours = neighbours;
+  const machines = new MachineSystem(ctx);
+  ctx.machines = machines;
   const perkSeed = rollSeed('perks');
   combat.rng = new RNG(perkSeed);
 
@@ -761,6 +764,7 @@ export function createSim({
     if (game.gameState === 'playing') {
       segments.update(dt);
       neighbours.update(dt);
+      machines.update(dt);
       rooms.updateClears(game.contestants);
       turf.update(dt);
       holding.update(dt);
@@ -891,6 +895,7 @@ export function createSim({
     loot,
     gearPowers,
     neighbours,
+    machines,
     oddPerks,
     gearDrops,
     segments,

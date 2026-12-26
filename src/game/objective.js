@@ -7,6 +7,7 @@ import { GANGS, TURF_TUNING } from './content/live/gangs.js';
 import { segmentWords } from './content/live/segments.js';
 import { isKnown } from './rooms.js';
 import { countFor } from './shortcuts.js';
+import { noticeCard } from './holding.js';
 import { adviceOn } from './turf.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -74,6 +75,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
       held: game.turf.blocks.filter(({ holder }) => holder === 'contestants').length,
       raid: game.turf.raid && { roomId: game.turf.raid.roomId, room: dungeon.rooms[game.turf.raid.roomId].name, gang: GANGS[game.turf.raid.gang].name, left: game.turf.raid.left },
     } : null,
+    notice: noticeCard(game, dungeon),
     rack: interactables.offers.filter(({ rack, roomId }) => rack && interactables.mayTake(roomId, contestantId)).map(at),
     monsters: [...(enemies?.enemies.values() ?? [])].filter(({ alive }) => alive).map((monster) => ({
       roomId: monster.roomId, x: monster.x, z: monster.z, boss: Boolean(monster.boss),
@@ -87,7 +89,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
  * { x, z }, or null in a fight, when nobody needs telling where.
  */
 export function objectiveOf(facts) {
-  const { playing, contestants, contestantId, rooms, doors, stations, monsters, hasKey, keyAt, stairs, rack = [], permit = null } = facts;
+  const { playing, contestants, contestantId, rooms, doors, stations, monsters, hasKey, keyAt, stairs, rack = [], permit = null, notice = null } = facts;
   const me = contestants.find(({ id }) => id === contestantId);
   if (!playing || !me) return null;
   const say = (id, text, target = null) => ({ id, text, target: at(target) });
@@ -116,6 +118,16 @@ export function objectiveOf(facts) {
   const { turf = null } = facts;
   if (turf?.raid) {
     return say('raid', `${turf.raid.gang} want ${turf.raid.room}. Be there in ${Math.max(5, Math.ceil(turf.raid.left / 5) * 5)} s`, doorTo(rooms.find(({ id }) => id === turf.raid.roomId)));
+  }
+
+  if (notice) {
+    const left = `${Math.max(5, Math.ceil(notice.left / 5) * 5)} s`;
+    const come = notice.greens.find((green) => green.at);
+    if (come) return say('notice', `Go back to ${inLine(come.name)} in ${left}`, doorTo({ id: come.roomId }));
+    // Whichever the neighbours cannot hold, and the nearer of two that are alike.
+    const short = notice.greens.filter(({ manned }) => !manned);
+    const door = nearestDoor(doors.filter(({ roomId }) => (short.length > 0 ? short : notice.greens).some((green) => green.roomId === roomId)));
+    return say('notice', `Stand on ${notice.greens.map(({ name }) => inLine(name)).join(' or ')}: ${left}`, door);
   }
 
   const seen = new Set(rooms.filter((room) => room.seen).map(({ id }) => id));

@@ -72,3 +72,26 @@ export const MACHINES = deepFreeze({
  * to go back in. It takes `needed` hands to hold a green, and none has more than `most`.
  */
 export const HOLDING_TUNING = deepFreeze({ after: [2, 4, 5], seconds: 75, stand: 2.5, wait: 20, grace: 20, needed: 2, most: 3 });
+
+const work = (id, shape, effects) => ({
+  id, name: MACHINES[id].name, hits: 'foes', heavy: false, hitPause: 0, shake: 0, shape: { kind: 'circle', range: 0, ...shape }, effects,
+});
+
+/**
+ * What the machines do. `rest` is what being Refreshed gives as the next fight begins, in seconds. In the
+ * last fight one that is held `soaks` whoever is sent for, `dazzles` the boss, or sets down a line of
+ * washing at each quarter of its Health. One that is lost does the `receiver`'s work: a circle on the
+ * floor by a contestant, which is drawn for `delay` seconds before anything comes of it, `first` after so
+ * many seconds of the fight and then `again` after so many more.
+ */
+export const MACHINE_TUNING = deepFreeze({
+  rest: { hyped: 10, shielded: 10 },
+  soaks: 9,
+  dazzles: { first: 16, again: 26, seconds: 2 },
+  washing: { at: [0.75, 0.5, 0.25], away: [2.2, 3, 1.6] },
+  receiver: {
+    weather: { first: 7, again: 17, record: work('weather', { radius: 2.3, delay: 1.5, duration: 4, tick: 1 }, [{ kind: 'status', id: 'soaked', seconds: 3 }]) },
+    spot: { first: 12, again: 19, record: work('spot', { radius: 1.8, delay: 1.5 }, [{ kind: 'slow', seconds: 2 }]) },
+    crane: { first: 17, again: 23, record: work('crane', { radius: 1.7, delay: 1.7 }, [{ kind: 'damage', type: 'blunt', amount: 40, flat: true }]) },
+  },
+});

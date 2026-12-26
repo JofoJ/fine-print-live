@@ -4,6 +4,8 @@
 // WebGL text is used.
 
 import { shortNameFor } from '../input/keys.js';
+import { HELD_TOWNS, MACHINES } from '../game/content/live/holding.js';
+import { greenAt } from '../game/holding.js';
 import { comfort } from './comfort.js';
 import { AudienceHud } from './audienceHud.js';
 import { STATUS_COLORS } from './combatView.js';
@@ -120,6 +122,20 @@ export class Hud {
     this.#on('coachRefused', ({ id }) => {
       if (id === this.game.localId) this.pushToast('NO COACH WHILE THE TROLL HAS THE BRIDGE.');
     });
+    // Floor 12: which towns are held.
+    const townOf = (roomId) => HELD_TOWNS[greenAt(this.game.holding, roomId).town].name.toUpperCase();
+    this.#on('craneRefused', ({ id }) => {
+      if (id === this.game.localId) this.pushToast('THE CRANE GOES BETWEEN TOWNS THAT ARE HELD.');
+    });
+    this.#on('refreshed', ({ id }) => {
+      if (id === this.game.localId) this.pushToast('REFRESHED. IT LASTS UNTIL YOUR NEXT FIGHT.');
+    });
+    this.#on('machineStarted', ({ machine, roomId }) => this.pushToast(`${townOf(roomId)} IS HELD. ${MACHINES[machine].name.toUpperCase()} IS ON.`));
+    this.#on('noticeServed', ({ seconds }) => this.pushToast(`NOTICE OF POSSESSION. TWO GREENS, ${seconds} SECONDS.`));
+    this.#on('noticeAnswered', () => this.pushToast('THE MOVERS ARE HERE.'));
+    this.#on('greenHeld', ({ roomId, by }) => this.pushToast(by === 'neighbours' ? `THE NEIGHBORS HELD ${townOf(roomId)}.` : `YOU HELD ${townOf(roomId)}.`));
+    this.#on('greenLost', ({ roomId }) => this.pushToast(`${townOf(roomId)} IS LOST. TAKE ITS GREEN BACK.`));
+    this.#on('greenRetaken', ({ roomId }) => this.pushToast(`${townOf(roomId)} IS HELD AGAIN.`));
     this.#on('combo', ({ name, sourceId }) => {
       if (sourceId !== this.game.localId && this.game.contestants.some(({ id }) => id === sourceId)) return; // a partner's
       this.combo = { text: name.toUpperCase(), until: this.game.time + HUD_CONFIG.comboSeconds };

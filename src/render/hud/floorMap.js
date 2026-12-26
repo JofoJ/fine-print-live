@@ -2,6 +2,7 @@
 // open on and the doors that are shut. Laid out as the camera sees it, from the same corner
 // and as steeply, so up on the map is up on the screen.
 
+import { greenAt } from '../../game/holding.js';
 import { isKnown } from '../../game/rooms.js';
 import { countFor } from '../../game/shortcuts.js';
 import { ISO_DIRECTION } from '../camera.js';
@@ -31,11 +32,13 @@ const lookOf = ({ state }) => ({ safe: 'safe', cleared: 'cleared', live: 'live' 
 /**
  * What the map shows now, as plain data; it is worth drawing again when this changes.
  * `rooms` are the RoomSystem's, `doors` and `stairs` the interactables', and `shortcuts` the ShortcutSystem's.
+ * A green has the `hands` that would hold it and who has it as `held`, 'contestants' or 'receiver', or null, and `named` while a
+ * notice names it. A place that the Follow Spot is on says how many of `monsters` are in it.
  * The blocks of a turf war are always on it, each in the colour of whoever holds it: the gangs put up signs.
  */
-export function mapOf({ dungeon, rooms, doors, stairs, hasKey, shortcuts = [], turf = null }) {
+export function mapOf({ dungeon, rooms, doors, stairs, hasKey, shortcuts = [], turf = null, holding = null, monsters = [] }) {
   const sides = new Map((turf?.blocks ?? []).map(({ roomId, gang, holder }) => [roomId, holder === 'gang' ? gang : 'contestants']));
-  const seen = new Map(rooms.filter((room) => room.seen || sides.has(room.id)).map((room) => [room.id, room]));
+  const seen = new Map(rooms.filter((room) => room.seen || room.lit || sides.has(room.id)).map((room) => [room.id, room]));
   const gates = shortcuts.filter(({ open }) => !open).flatMap(({ doors: shut }) => shut);
   const corridors = dungeon.corridors.filter((corridor) => corridorRooms(corridor, dungeon).some((id) => seen.has(id))).map(({ id }) => id);
   return {
@@ -46,7 +49,16 @@ export function mapOf({ dungeon, rooms, doors, stairs, hasKey, shortcuts = [], t
       if (round) return { id: room.id, look: 'fenced', mark: 'lock', name: `${name}, ${countFor(round, rooms)}`, x: cx, z: cz };
       const look = lookOf(room);
       const mark = role === 'exit' && stairs ? 'stairs' : role === 'key' && isKnown(room) && look !== 'cleared' && !hasKey ? 'key' : look === 'safe' ? 'safe' : look === 'cleared' ? 'tick' : null;
-      if (!sides.has(room.id)) return { id: room.id, look, mark, name, x: cx, z: cz };
+      const green = greenAt(holding, room.id);
+      const inside = room.lit ? monsters.filter(({ alive, roomId }) => alive && roomId === room.id).length : 0;
+      if (!sides.has(room.id)) {
+        const named = holding?.notice?.greens.includes(room.id) ?? false;
+        const says = [green && `${green.hands} ${green.hands === 1 ? 'hand' : 'hands'}`, inside > 0 && `${inside} there`].filter(Boolean);
+        return {
+          id: room.id, look, mark: named ? 'raid' : mark, name: [name, ...says].join(', '), x: cx, z: cz,
+          ...(green && { hands: green.hands, held: { held: 'contestants', lost: 'receiver' }[green.state] ?? null, named }),
+        };
+      }
       const isRaided = turf.raid?.roomId === room.id;
       return { id: room.id, look, mark: isRaided ? 'raid' : mark, name, x: cx, z: cz, side: isRaided ? turf.raid.gang : sides.get(room.id) };
     }),

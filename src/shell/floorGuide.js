@@ -104,7 +104,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
       sim.floor.interactables.readingOf(game.localId), lines,
     ]) : null;
 
-    const shown = mapOf({ dungeon, rooms: sim.rooms.rooms, doors, stairs, hasKey: game.hasKey, shortcuts: sim.shortcuts.shortcuts, turf: game.turf });
+    const shown = mapOf({ dungeon, rooms: sim.rooms.rooms, doors, stairs, hasKey: game.hasKey, shortcuts: sim.shortcuts.shortcuts, turf: game.turf, holding: game.holding, monsters: [...sim.floor.enemies.enemies.values()] });
     const { clientWidth: width, clientHeight: height } = canvas;
     const sharp = Math.min(3, window.devicePixelRatio || 1);
     const says = JSON.stringify([shown, width, height, sharp, large]);

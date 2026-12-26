@@ -4,16 +4,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { HELD_TOWNS, HOLDING_MONSTERS, HOLDING_TUNING } from '../../src/game/content/live/holding.js';
+import { HELD_TOWNS, HOLDING_MONSTERS, HOLDING_TUNING, MACHINE_TUNING } from '../../src/game/content/live/holding.js';
 import { deskCalls } from '../../src/game/careers.js';
 import { greenAt, noticeCard } from '../../src/game/holding.js';
 import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
+import { isKnown } from '../../src/game/rooms.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { leftFor } from '../../src/game/shortcuts.js';
 import { newWorld, readSave } from '../../src/game/worldSave.js';
+import { mapOf } from '../../src/render/hud/floorMap.js';
 import { FLOORS } from '../../src/world/floors/index.js';
-import { clearRoom, enterRoom, joinAt, killMonsters, local, MEMBERS, monstersIn, reloaded, send, settle, stepFor, worldSim } from './helpers.mjs';
+import { clearRoom, enterRoom, joinAt, killMonsters, local, MEMBERS, monstersIn, openDoorOf, reloaded, send, settle, stepFor, worldSim } from './helpers.mjs';
 
 const { seconds, stand, wait, grace } = HOLDING_TUNING;
 const GREENS = ['The Lower Green', 'Keepside Green', 'Makeshift Green'];
@@ -430,6 +432,198 @@ test('a notice alone does not have the world saved over and over', () => {
   sim.game.events.on('checkpoint', () => { saves += 1; });
   stepFor(sim, 40);
   assert.equal(saves, 0);
+});
+
+// ---- The machines ------------------------------------------------------------------
+
+const use = (sim, station, roomId, contestant = local(sim)) => {
+  sim.game.events.emit('stationUsed', { id: contestant.id, station, roomId });
+  settle(sim);
+};
+const hear = (sim, ...names) => {
+  const heard = [];
+  for (const name of names) sim.game.events.on(name, (event) => heard.push({ name, ...event }));
+  return heard;
+};
+
+test('whoever rests in the Lower Town while it is held is Refreshed, until the next fight, each for itself', () => {
+  const { sim, holding, win, idOf, goTo } = haven();
+  const heard = hear(sim, 'refreshed');
+  use(sim, 'cot', idOf('The Lower Town'));
+  assert.deepEqual(holding().refreshed, [], 'not before it is held');
+  win(LOWER);
+  use(sim, 'cot', idOf('Keepside'));
+  assert.deepEqual(holding().refreshed, [], 'nor anywhere else');
+  const other = joinAt(sim, 'c2', local(sim).body.x + 1, local(sim).body.z);
+  use(sim, 'cot', idOf('The Lower Town'));
+  use(sim, 'cot', idOf('The Lower Town'));
+  assert.deepEqual([holding().refreshed, heard.length], [['c1'], 1]);
+  goTo('The Turnip Barn');
+  goTo('The Turnip Barn', other, 2);
+  settle(sim);
+  assert.equal(sim.rooms.byId(idOf('The Turnip Barn')).state, 'live');
+  assert.deepEqual(Object.keys(local(sim).body.statuses).sort(), ['hyped', 'shielded']);
+  assert.deepEqual(other.body.statuses, {});
+  assert.deepEqual(holding().refreshed, []);
+});
+
+test('the Follow Spot shows who is in every place that is still to be won, while it is held', () => {
+  const { sim, win, idOf, holding } = haven();
+  const map = () => mapOf({
+    dungeon: sim.floor.dungeon, rooms: sim.rooms.rooms, doors: sim.floor.interactables.doors, stairs: null, hasKey: false, holding: holding(), monsters: [...sim.floor.enemies.enemies.values()],
+  }).rooms;
+  const nameOf = (name) => map().find(({ id }) => id === idOf(name))?.name;
+  assert.equal(nameOf('The Deed Hall'), undefined);
+  assert.equal(nameOf('The Turnip Barn'), 'The Turnip Barn');
+  win(KEEPSIDE);
+  assert.equal(nameOf('The Turnip Barn'), 'The Turnip Barn, 4 there');
+  assert.equal(nameOf('The Deed Hall'), 'The Deed Hall, 1 there');
+  assert.equal(nameOf(LOWER), 'The Lower Green, 0 hands, 4 there');
+  assert.ok(isKnown(sim.rooms.byId(idOf('The Toll House'))));
+  win(LOWER, ...COUNTRY.makeshift);
+  holding().notice.left = 0.01;
+  settle(sim);
+  settle(sim);
+  assert.equal(nameOf('The Turnip Barn'), 'The Turnip Barn', 'and not when it is lost');
+});
+
+test('the Big Crane goes round the towns that are held, and Lesser Haven, and nowhere while it is not', () => {
+  const { sim, win, idOf, holding } = haven();
+  const heard = hear(sim, 'craneRode', 'craneRefused');
+  const hook = (name) => use(sim, 'crane', idOf(name));
+  hook('Lesser Haven');
+  assert.deepEqual(heard, [{ name: 'craneRefused', id: 'c1', reason: 'machine' }]);
+  win(MAKESHIFT);
+  const rides = (from, times) => {
+    heard.length = 0;
+    let at = from;
+    for (let i = 0; i < times; i += 1) {
+      hook(at);
+      at = sim.floor.dungeon.rooms[heard.at(-1).roomId].name;
+      assert.equal(sim.rooms.roomAt(local(sim).body).id, idOf(at));
+    }
+    return heard.map(({ roomId }) => sim.floor.dungeon.rooms[roomId].name);
+  };
+  assert.deepEqual(rides('Lesser Haven', 2), ['Makeshift', 'Lesser Haven']);
+  win(LOWER, KEEPSIDE);
+  assert.deepEqual(rides('Lesser Haven', 4), ['The Lower Town', 'Keepside', 'Makeshift', 'Lesser Haven']);
+  holding().greens.find(({ town }) => town === 'keepside').state = 'lost';
+  assert.deepEqual(rides('Lesser Haven', 3), ['The Lower Town', 'Makeshift', 'Lesser Haven']);
+  holding().greens.find(({ town }) => town === 'makeshift').state = 'lost';
+  heard.length = 0;
+  hook('Lesser Haven');
+  assert.equal(heard[0].name, 'craneRefused');
+});
+
+/** In the last room with its boss, who does nothing, and the greens in these states. */
+function lastFight(states, { count = 1 } = {}) {
+  const it = haven({ startAt: 'boss' });
+  const { sim, holding, idOf } = it;
+  holding().greens.forEach((green, i) => { green.state = states[i]; });
+  sim.holding.tend();
+  for (let i = 1; i < count; i += 1) joinAt(sim, `c${i + 1}`, 0, 0);
+  const heard = hear(sim, 'machineWorked');
+  openDoorOf(sim, idOf('The Deed Hall'));
+  const { cx, cz } = it.roomOf('The Deed Hall');
+  sim.game.contestants.forEach(({ body }, i) => {
+    body.setPosition(cx - 6 + i * 2, cz + 4, 0);
+    body.hurtInvuln = 1e6;
+  });
+  settle(sim);
+  assert.equal(sim.rooms.byId(idOf('The Deed Hall')).state, 'live');
+  const [boss] = monstersIn(sim, idOf('The Deed Hall'));
+  Object.assign(boss, { x: cx + 4, z: cz - 3, maxHp: 1e6, hp: 1e6 });
+  /** The seconds, with the boss Stunned all the while. */
+  const wait = (time) => {
+    for (let i = 0; i < time * 60; i += 1) {
+      sim.combat.applyStatus(boss, 'stunned', 1);
+      sim.game.step();
+    }
+  };
+  return { ...it, heard, boss, wait };
+}
+
+test('in the last fight the Weather soaks whoever comes', () => {
+  const { sim, boss, heard } = lastFight(['held', 'new', 'new']);
+  sim.floor.enemies.walkIn(boss.roomId, [{ kind: 'bailiff', x: boss.x + 2, z: boss.z }], sim.combat.rng);
+  const [, mover] = monstersIn(sim, boss.roomId);
+  assert.ok(mover.statuses.soaked);
+  assert.equal(boss.statuses.soaked, undefined);
+  assert.deepEqual(heard.map(({ machine, by }) => [machine, by]), [['weather', 'contestants']]);
+});
+
+test('and the Follow Spot finds the boss, now and then', () => {
+  const { heard, wait: pass } = lastFight(['new', 'held', 'new']);
+  pass(MACHINE_TUNING.dazzles.first + 0.5);
+  assert.deepEqual(heard.map(({ machine, by, seconds: long }) => [machine, by, long]), [['spot', 'contestants', 2]]);
+  pass(MACHINE_TUNING.dazzles.again + 2);
+  assert.equal(heard.length, 2);
+});
+
+test('and the Big Crane hangs washing between somebody and the boss at each quarter, that stops both ways', () => {
+  for (const count of [1, 2]) {
+    const { sim, boss, heard, wait: pass } = lastFight(['new', 'new', 'held'], { count });
+    boss.hp = boss.maxHp * 0.74;
+    pass(0.1);
+    const [line] = sim.placed.items;
+    assert.equal(line.itemId, 'washing_line');
+    const { body } = local(sim);
+    assert.equal(sim.collision.lineOfSight?.(body, boss) ?? false, false);
+    assert.deepEqual(sim.collision.colliders.find(({ tag }) => tag === line.id).stops, ['monster', 'effect']);
+    boss.hp = boss.maxHp * 0.2;
+    pass(0.1);
+    assert.equal(heard.length, 3);
+    sim.rooms.reset(boss.roomId);
+    assert.deepEqual([sim.placed.items, sim.game.holding.last], [[], null]);
+  }
+});
+
+test('one that is lost works for the Receiver, and shows on the floor long before it does anything', () => {
+  for (const count of [1, 2]) {
+    const { sim, heard, wait: pass } = lastFight(['lost', 'lost', 'lost'], { count });
+    const zones = [];
+    sim.game.events.on('zoneSpawned', (zone) => zones.push(zone));
+    pass(MACHINE_TUNING.receiver.crane.first + 0.5);
+    const by = Object.fromEntries(['weather', 'spot', 'crane'].map((machine) => [machine, zones.find(({ skillId }) => skillId === machine)]));
+    for (const [machine, zone] of Object.entries(by)) assert.ok(zone.delay >= 1.5 && zone.radius <= 2.3, machine);
+    assert.ok(heard.length >= 3 && heard.every((event) => event.by === 'receiver'));
+    const marked = new Set(zones.map(({ x }) => x));
+    assert.ok(marked.size >= count, 'each in turn');
+  }
+});
+
+test('each does what it says to whoever stays in it: soaked, slowed, and hurt a little', () => {
+  const { sim, wait: pass } = lastFight(['lost', 'lost', 'lost']);
+  const { body } = local(sim);
+  const was = body.hp;
+  body.hurtInvuln = 0;
+  const { weather, spot, crane } = MACHINE_TUNING.receiver;
+  pass(weather.first + 1.7);
+  assert.ok(body.statuses.soaked);
+  assert.equal(body.hp, was);
+  pass(spot.first - weather.first);
+  assert.ok(body.slowed > 0);
+  pass(crane.first - spot.first + 0.3);
+  assert.ok(body.hp < was && body.hp > was * 0.8, `${body.hp} of ${was}`);
+});
+
+test('a machine nobody has started does nothing for anybody', () => {
+  const { heard, boss, wait: pass } = lastFight(['new', 'new', 'new']);
+  boss.hp = boss.maxHp * 0.2;
+  pass(30);
+  assert.deepEqual(heard, []);
+});
+
+test('the objective says which greens, and how long, and points at the one that nobody holds', () => {
+  const { sim, goTo, idOf } = served({ hands: [2, 0] });
+  const says = () => objectiveOf(objectiveFacts(sim));
+  assert.equal(says().text, 'Stand on the Lower Green or Keepside Green: 75 s');
+  const { cx, cz } = sim.floor.dungeon.rooms[idOf(KEEPSIDE)];
+  assert.ok(Math.hypot(says().target.x - cx, says().target.z - cz) < 14);
+  goTo(KEEPSIDE);
+  stepFor(sim, stand + 0.2);
+  sim.rooms.backOut(idOf(KEEPSIDE), sim.game.contestants);
+  assert.match(says().text, /^Go back to Keepside Green in 7\d s$/);
 });
 
 // ---- The second contract ---------------------------------------------------------
