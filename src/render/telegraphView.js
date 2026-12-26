@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { moveOf } from '../game/content/live/monsters.js';
-import { sweepsOf, telegraphOf } from '../game/telegraph.js';
+import { risingOf, sweepsOf, telegraphOf } from '../game/telegraph.js';
 import { requireIsHidden } from './hidden.js';
 import { createEdges, fitEdges } from './roomEdges.js';
 
@@ -124,6 +124,7 @@ export class TelegraphView {
     for (const enemy of enemies.values()) {
       if (!enemy.alive || this.isHidden(enemy)) continue;
       this.#drawAll(sweepsOf(enemy), 1);
+      for (const area of risingOf(enemy)) this.#draw(area, area.progress);
       const warned = this.warned.get(enemy.id);
       if (enemy.state !== 'windup') {
         if (!warned) continue;

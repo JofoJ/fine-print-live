@@ -313,6 +313,10 @@ where the detail lives.
   names of that design. A Parcel comes from a mini-boss, a boss, a rated room or a
   sponsor. Claude's: what each starting race's perk adds in Live, the wording of
   what three sponsors like, and Clause's lines for the show. Built overnight.
+- 2026-12-26. The Season's rooms have goals and some of its doors have a price. The
+  mini-boss and the boss stay as they are. Jake. Claude's, open to change: Stand Your
+  Ground, Stop the Courier, Nobody Quits, the Interoffice Courier and Perseverance,
+  Framed.
 
 ## Sources
 

@@ -48,7 +48,8 @@ import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
-import { LEAVE_SECONDS, SEASON_STOPS, drawSeason, nextRoom, seasonSheet, spendPoints } from './season.js';
+import { canPay, takePrice } from './price.js';
+import { GUESTS, LEAVE_SECONDS, SEASON_STOPS, drawSeason, nextRoom, seasonSheet, spendPoints } from './season.js';
 import { installSeasonRewards } from './seasonRewards.js';
 import { SKILLS } from './skills.js';
 import { SponsorSystem } from './sponsors.js';
@@ -266,7 +267,7 @@ export function createSim({
   const collision = new CollisionWorld();
   const combat = new CombatSystem({ events, game, collision });
   const fields = new FieldSystem({ combat, collision, events });
-  const rooms = new RoomSystem({ game, combat, collision, events });
+  const rooms = new RoomSystem({ game, combat, collision, events, guests: GUESTS });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
   const ctx = { game, combat, events, collision, fields, rooms };
   contestants.map(pickedContestant).forEach(({ bare, ...picked }, index) => {
@@ -376,7 +377,7 @@ export function createSim({
   function makeFloor(from) {
     if (game.season) {
       const { stops, stop, contract, contracts } = game.season;
-      return buildChamber({ arena: stops[stop], monsters: contract.monsters, later: contract.later, terms: CLAUSES[contract.clause]?.room, contracts: contracts.length, seed: from });
+      return buildChamber({ arena: stops[stop], monsters: contract.monsters, later: contract.later, goal: contract.goal, terms: CLAUSES[contract.clause]?.room, contracts: contracts.length, seed: from });
     }
     return map === 'generated' ? generateDungeon({ seed: from }) : buildShowFloor(game.floorNumber, from);
   }
@@ -603,7 +604,9 @@ export function createSim({
       const { way, contract } = floor.interactables.doors.find(({ id }) => id === doorId);
       if (way !== 'out') return;
       game.season.leaving = { seconds: LEAVE_SECONDS, contract };
-      if (contract !== null) events.emit('contractSigned', { contract });
+      if (contract === null) return;
+      takePrice(ctx, game.season.contracts[contract].price);
+      events.emit('contractSigned', { contract });
     });
     installSeasonRewards(ctx); // After what the monsters in the room were worth.
   }
@@ -720,7 +723,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState === 'playing') {
       updateTerm(ctx, dt);
-      rooms.updateClears(game.contestants);
+      rooms.updateClears(game.contestants, dt);
       updateDowned(ctx, game.contestants, dt);
     }
     // The rooms with nothing in them to fight, safe ones included.
@@ -746,6 +749,7 @@ export function createSim({
     floor.interactables.update(dt, game.contestants, {
       hasKey: game.hasKey,
       stairsOpen: rooms.byId(floor.dungeon?.exitRoomId)?.state === 'cleared',
+      maySign: (contract) => game.contestants.every((each) => each.body.dead || canPay(game.season.contracts[contract]?.price ?? null, each)),
     });
 
     // Standing on the stairs ends the floor after a short, readable beat.

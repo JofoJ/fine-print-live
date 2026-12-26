@@ -11,6 +11,15 @@ export function installTraits({ events, enemies, interrupt, lastSkills, ctx }) {
     return enemy && LIVE_MONSTERS[enemy.kind] ? { enemy, live: LIVE_MONSTERS[enemy.kind] } : null;
   };
 
+  /** One that is no star of the room is noted down by whoever has them all up again. Half a swarm stays down. */
+  function fellNear({ kind, roomId, size, x, z }, { poise, boss, errand }) {
+    if (poise || boss || errand || size === 'small') return;
+    const raiser = [...enemies.values()].find((other) => other.alive && other.roomId === roomId && LIVE_MONSTERS[other.kind]?.revives);
+    if (!raiser) return;
+    const { seconds, share } = LIVE_MONSTERS[raiser.kind].revives;
+    raiser.fallen.push({ kind, x, z, left: seconds, of: seconds, share });
+  }
+
   const heard = {
     hit({ targetId, side, type, dot, killed }) {
       const { enemy, live } = liveOf(targetId) ?? {};
@@ -30,6 +39,8 @@ export function installTraits({ events, enemies, interrupt, lastSkills, ctx }) {
     },
     kill({ targetId }) {
       const { enemy, live } = liveOf(targetId) ?? {};
+      if (enemy) fellNear(enemy, live);
+      if (enemy && live.revives) ctx.events.emit('reviverBroken', { x: enemy.x, z: enemy.z });
       if (enemy && live.leftBehind) ctx.fields.spawnZone({ source: enemy, record: live.leftBehind, x: enemy.x, z: enemy.z });
     },
     skillCast({ id, skillId }) {

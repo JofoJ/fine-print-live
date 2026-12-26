@@ -88,8 +88,9 @@ test('every move of the office deals someone with 5 Grit what it was tuned to', 
   const damaging = monstersOfFloor(1).flatMap(({ id: kind, moves }) => moves
     .filter(({ effects }) => effects.some((effect) => effect.kind === 'damage'))
     .map(({ id }) => [kind, id]));
-  assert.deepEqual(damaging.map(([, id]) => id).sort(), Object.keys(DEALT).sort());
-  for (const [kind, id] of damaging) assert.deepEqual(hitsOf(kind, id), DEALT[id][1], `${kind}: ${id}`);
+  const own = damaging.filter(([kind]) => LIVE_MONSTERS[kind].like === kind); // The others deal a share of the same.
+  assert.deepEqual(own.map(([, id]) => id).sort(), Object.keys(DEALT).sort());
+  for (const [kind, id] of own) assert.deepEqual(hitsOf(kind, id), DEALT[id][1], `${kind}: ${id}`);
 });
 
 test("a move is cut by its target's Grit, at once and from what it leaves on the floor", () => {

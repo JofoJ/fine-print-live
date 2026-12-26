@@ -2,6 +2,7 @@
 // and nothing is kept, so it is the same on every screen and after a descent. It never
 // gives away a room nobody has seen: not where the key is, nor who is behind the locked door.
 
+import { GOALS } from './content/live/goals.js';
 import { SPONSORS } from './content/live/sponsors.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -26,12 +27,20 @@ export function rewardName({ kind, amount, sponsor }) {
 /** The same, as what a room is cleared for. */
 export const rewardFor = (reward) => ({ addendum: 'an Addendum', upgrade: 'an Upgrade', parcel: 'a Parcel', release: 'the way out' }[reward.kind] ?? rewardName(reward));
 
+/** What a room asks for now besides being cleared, in one line, or null: a goal is over once whoever it is about is gone. */
+export function goalLine(goal, kinds) {
+  if (!goal) return null;
+  const { brings, objective } = GOALS[goal.id];
+  if (brings) return kinds.includes(brings) ? objective : null;
+  return goal.left > 0 ? `Last another ${Math.ceil(goal.left)} ${goal.left > 1 ? 'seconds' : 'second'}` : null;
+}
+
 /** The parts of a sim an objective goes by, as plain data. */
 export function objectiveFacts(sim, contestantId = sim.game.localId) {
   const { game, floor, rooms, pickups } = sim;
   const { dungeon, interactables, enemies } = floor;
   return {
-    season: game.season && { reward: { ...game.season.contract.reward }, contracts: game.season.contracts.map(({ reward }) => ({ ...reward })), choosing: interactables.offers.some(({ roomId }) => !interactables.hasChosen(roomId, contestantId)) },
+    season: game.season && { goal: rooms.rooms[0].goal && { ...rooms.rooms[0].goal }, reward: { ...game.season.contract.reward }, contracts: game.season.contracts.map(({ reward }) => ({ ...reward })), choosing: interactables.offers.some(({ roomId }) => !interactables.hasChosen(roomId, contestantId)) },
     playing: game.gameState === 'playing' && !game.sandbox && Boolean(dungeon),
     floorNumber: game.floorNumber,
     hasKey: game.hasKey,
@@ -46,7 +55,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
     stairs: at(interactables.stairs),
     monsters: [...(enemies?.enemies.values() ?? [])].filter(({ alive }) => alive).map((monster) => ({
       roomId: monster.roomId, x: monster.x, z: monster.z, boss: Boolean(monster.boss),
-      hasKey: Boolean(monster.keyGuardian), name: monster.name ?? monster.bossName ?? null,
+      kind: monster.kind, hasKey: Boolean(monster.keyGuardian), name: monster.name ?? monster.bossName ?? null,
     })),
   };
 }
@@ -75,6 +84,8 @@ export function objectiveOf(facts) {
     if (star?.name) return say('boss', `Beat ${theOne(star.name)}`);
     if (live === exit && boss?.name) return say('boss', `Beat ${theOne(boss.name)}`);
     if (live === keyRoom && keeper?.name && !hasKey) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`);
+    const goal = facts.season && goalLine(facts.season.goal, monsters.map(({ kind }) => kind));
+    if (goal) return say('goal', goal);
     return say('fight', facts.season ? `Clear this room for ${rewardFor(facts.season.reward)}` : 'Clear this room. The doors open when you do');
   }
   if (facts.season?.choosing) return say('choose', { upgrade: 'Pick one to raise', coaching: 'Pick one skill' }[facts.season.reward.kind] ?? 'Pick one Addendum');

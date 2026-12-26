@@ -3,7 +3,7 @@
 // and what a kind does besides them is a trait there and one rule here or in monsterTraits.js.
 //
 // `den` is what the EnemySystem lends it:
-// { ctx, rng, enemies, contestants, lastSkills, moveToward, sendIn }.
+// { ctx, rng, enemies, contestants, lastSkills, moveToward, sendIn, sendBack, leave }.
 
 import { resolveAttack } from './attacks.js';
 import { borrowShape, reachOf } from './borrow.js';
@@ -28,6 +28,7 @@ const SWEEP_TURN_SECONDS = 0.5; // How long a sweep that reverses stands still f
 const CHORUS_REACH = 7;
 const BUSY = ['windup', 'swing', 'recover'];
 const ENRAGED_PHASE = 2;
+const AT_STOP = 0.5;
 
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const facingTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
@@ -406,6 +407,31 @@ function breaksOff(den, enemy, move) {
   return true;
 }
 
+/** On its round: to each stop, a while there, and then out. It fights nobody, and nobody gets in its way. */
+function runErrand(den, enemy, step) {
+  const { errand } = enemy;
+  if (errand.pause !== null) {
+    enemy.moveSpeed = 0;
+    errand.pause -= step * paceOf(enemy);
+    if (errand.pause > 0) return;
+    errand.pause = null;
+    errand.stops.shift();
+  }
+  const [stop] = errand.stops;
+  den.moveToward(enemy, stop.x, stop.z, LIVE_MONSTERS[enemy.kind].speed, step, AT_STOP * 0.8);
+  if (gapBetween(enemy, stop) > AT_STOP) return;
+  if (errand.stops.length === 1) den.leave(enemy);
+  else errand.pause = LIVE_MONSTERS[enemy.kind].errand.pause;
+}
+
+/** Count down to whoever fell getting up again. */
+function raiseFallen(den, enemy, step) {
+  if (enemy.fallen.length === 0) return;
+  for (const one of enemy.fallen) one.left -= step;
+  for (const one of enemy.fallen.filter(({ left }) => left <= 0)) den.sendBack(enemy, one);
+  enemy.fallen = enemy.fallen.filter(({ left }) => left > 0);
+}
+
 function countDown(enemy, step, haste) {
   const quick = haste * strikePaceOf(enemy) * (enemy.hastened > 0 ? HASTENED_PACE : 1);
   for (const id of Object.keys(enemy.cooldowns)) enemy.cooldowns[id] = Math.max(0, enemy.cooldowns[id] - step * quick);
@@ -419,6 +445,12 @@ export function updateMonster(den, enemy, target, distance, step) {
   const haste = enemy.enraged ? live.enrage : 1;
   checkRage(den, enemy);
   countDown(enemy, step, haste);
+  raiseFallen(den, enemy, step);
+  if (enemy.errand) {
+    setState(enemy, 'chase');
+    runErrand(den, enemy, step);
+    return;
+  }
   if (staysFolded(den, enemy, distance, step)) return;
   const move = moveNow(enemy);
 

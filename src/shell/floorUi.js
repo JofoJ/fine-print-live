@@ -6,6 +6,8 @@ import { countOf } from '../game/pack.js';
 import { rewardFor } from '../game/objective.js';
 import { venturesFor } from '../game/content/live/addenda.js';
 import { CLAUSES } from '../game/content/live/clauses.js';
+import { GOALS } from '../game/content/live/goals.js';
+import { canPay, priceName } from '../game/price.js';
 import { foesInside, roomCard } from '../game/roomCard.js';
 import { roomToRead } from '../game/screening.js';
 import { covers, telegraphOf } from '../game/telegraph.js';
@@ -104,7 +106,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     if (boss) beaten.set(game.floorNumber, boss.monster);
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
-  for (const type of ['contractSigned', 'waveArrived', 'termWarning', 'termLapsed']) game.events.on(type, () => say(type));
+  for (const type of ['contractSigned', 'waveArrived', 'courierStopped', 'courierLeft', 'reviverBroken', 'groundHeld', 'termWarning', 'termLapsed']) game.events.on(type, () => say(type));
+  game.events.on('signRefused', () => hud.pushToast('YOU CANNOT PAY WHAT THAT DOOR ASKS'));
+  game.events.on('pricePaid', (event) => { if (isMe(event)) hud.pushToast(`PAID: ${event.paid.toUpperCase()}`); });
   for (const type of ['addendumSigned', 'encoreBegan']) game.events.on(type, (event) => { if (isMe(event)) say(type); });
   game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });
   for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested']) {
@@ -142,7 +146,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     if (game.season) {
       const { season } = game.state();
       const foot = { safe: 'Nothing in here is trying to kill you', keeper: 'Look in first. The door shuts behind you', boss: 'Look in first. The door shuts behind you' };
-      title.showRoom(season, sim.floor.dungeon.rooms[0].name, foot[season.kind] ?? `Clear it for ${rewardFor(season.reward)}`, game.time);
+      title.showRoom(season, sim.floor.dungeon.rooms[0].name, foot[season.kind] ?? GOALS[season.goal]?.objective ?? `Clear it for ${rewardFor(season.reward)}`, game.time);
       return;
     }
     if (!game.sandbox && sim.floor.dungeon?.theme === FLOORS[game.floorNumber]?.theme) title.show(game.floorNumber, game.time);
@@ -199,8 +203,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     const door = game.gameState === 'playing' && !game.season.leaving && !panels.modal ? sim.floor.interactables.doorInReach(game.local().body) : null;
     if (door?.way !== 'out' || door.contract === null) return null;
     const { contracts, stops, stop } = game.season;
-    const { monsters, reward, premium, clause: signed, later } = contracts[door.contract];
-    return { foes: foesInside(monsters), contract: { reward, premium, venture: reward.kind === 'addendum' && venturesFor(reward.sponsor, game.contestants.map(({ sheet }) => sheet)).length > 0, clause: signed, later, room: arenaName(stops[stop + 1]), key: input.keyNames().interact } };
+    const { monsters, reward, premium, clause: signed, later, goal, price, rated } = contracts[door.contract];
+    const me = game.local();
+    return { foes: foesInside(monsters), contract: { reward, premium, venture: reward.kind === 'addendum' && venturesFor(reward.sponsor, game.contestants.map(({ sheet }) => sheet)).length > 0, clause: signed, later, goal, rated, price: price && { text: priceName(price, me), short: !canPay(price, me) }, room: arenaName(stops[stop + 1]), key: input.keyNames().interact } };
   }
 
   function syncRoomCard() {

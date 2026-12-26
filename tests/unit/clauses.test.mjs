@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CLAUSES, CLAUSE_IDS, PLAIN_HOUSE } from '../../src/game/content/live/clauses.js';
+import { GOALS } from '../../src/game/content/live/goals.js';
 import { ADDENDUM_SPONSORS } from '../../src/game/content/live/addenda.js';
 import { changeSheet } from '../../src/game/contestants.js';
 import { pickDoor } from '../../src/game/botSeason.js';
@@ -20,7 +21,7 @@ function under(clause, { seed = 'clause', cls = 'bouncer', later = [], monsters 
   const contestant = seasonContestant({ name: 'Pat', race: 'human', look: fullLook({ body: 0, color: 0 }), cls });
   const sim = createSim({ seed, map: 'season', contestant, ...options });
   const { contract } = sim.game.season;
-  Object.assign(contract, { clause, premium: clause !== null, later, ...(monsters && { monsters }), ...(reward && { reward }) });
+  Object.assign(contract, { clause, premium: clause === null ? 0 : 1, later, ...(monsters && { monsters }), ...(reward && { reward }) });
   sim.restartFloor(); // The room is built from its contract.
   const me = local(sim);
   me.body.hurtInvuln = 0;
@@ -45,7 +46,7 @@ test('each clause has its sentence, what it does, and something that it changes'
   }
 });
 
-test('one door of every set is clean, the rest carry fine print, and none comes twice running', () => {
+test('one door of every set is clean, each other has fine print, a price or a rated group, and no clause comes twice running', () => {
   const met = new Set();
   for (let i = 0; i < 150; i += 1) {
     const seed = `print ${i}`;
@@ -53,20 +54,24 @@ test('one door of every set is clean, the rest carry fine print, and none comes 
     assert.equal(run.contract.clause, null, 'the first room is clean');
     for (let stop = 0; stop < SEASON_STOPS - 1; stop += 1) {
       const { contracts, stops } = run;
-      const clauses = contracts.map(({ clause }) => clause);
+      const clauses = contracts.map(({ clause }) => clause).filter(Boolean);
       if (STOPS[stop + 1] !== 'fight') {
-        assert.ok(clauses.every((clause) => clause === null), 'only a fight has fine print');
+        assert.deepEqual(clauses, [], 'only a fight has fine print');
+        assert.ok(contracts.every(({ price, goal, rated }) => !price && !goal && !rated));
         run = nextRoom(seed, { ...run, leaving: { seconds: 0, contract: i % contracts.length } });
         continue;
       }
-      assert.equal(clauses.filter((clause) => clause === null).length, 1);
+      const terms = contracts.map(({ clause, price, rated }) => [clause, price, rated].filter(Boolean).length);
+      assert.deepEqual([...terms].sort(), [0, 1, 1].slice(0, terms.length));
       assert.equal(new Set(clauses).size, clauses.length);
       assert.ok(run.contract.clause === null || !clauses.includes(run.contract.clause));
-      for (const { clause, monsters, later, reward, inside, premium } of contracts) {
-        assert.equal(premium, clause !== null);
-        const drawn = inside.split(',').length;
+      for (const { clause, monsters, later, reward, inside, premium, price, rated, goal } of contracts) {
+        assert.equal(premium, clause || rated ? 1 : price ? (price.kind === 'addendum' ? 2 : 1) : 0);
+        const star = GOALS[goal]?.brings ?? null;
+        const drawn = inside.split(',').length + (star ? 1 : 0);
+        assert.ok(!GOALS[goal]?.clashes.includes(clause), `${goal} with ${clause}`);
         if (clause === null) {
-          assert.deepEqual([monsters.join(), later], [inside, []]);
+          assert.deepEqual([monsters.join(), later], [[...(star ? [star] : []), inside].join(), []]);
           continue;
         }
         met.add(clause);
@@ -163,7 +168,7 @@ test('hazards: four more spikes at twice the pace, which hurt anyone and go down
 });
 
 test('no refunds: nobody gains Health, a potion stays in the pack, and First Aid is paid once it is over', () => {
-  const { sim, me, foes } = under('no_refunds', { reward: { kind: 'first_aid' } });
+  const { sim, me, foes } = under('no_refunds', { reward: { kind: 'first_aid' }, monsters: ['intern', 'intern'] });
   holdOff(foes);
   stepFor(sim, 0.1);
   me.body.hp = 10;
@@ -312,7 +317,7 @@ test('a clause is in the state, and a room under each replays the same', () => {
 test('a bot signs for fine print when it is well, not when it is hurt, and never for fire on a wet floor', () => {
   const doors = [0, 1].map((contract) => ({ way: 'out', collider: {}, barred: false, contract }));
   const reward = { kind: 'addendum', sponsor: 'vex' };
-  const picks = (clause, share, cls = 'bouncer') => pickDoor(doors, { contracts: [{ reward, clause: null }, { reward, clause }] }, {
+  const picks = (clause, share, cls = 'bouncer') => pickDoor(doors, { contracts: [{ reward, clause: null, premium: 0 }, { reward, clause, premium: 1 }] }, {
     body: { hp: share * 100, maxHp: 100 }, sheet: { cls },
   }).contract;
   assert.equal(picks('haste', 1), 1);

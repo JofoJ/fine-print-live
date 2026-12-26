@@ -71,6 +71,11 @@ export function telegraphOf(enemy) {
   return areasOf(move, enemy).map((area) => ({ ...area, helps }));
 }
 
+/** Where those that a monster has up again are about to stand: a disc under each, and how far along it is, 0 to 1. */
+export function risingOf({ fallen = [] }) {
+  return fallen.map(({ x, z, left, of }) => ({ kind: 'disc', helps: true, x, z, radius: 0.6, progress: 1 - left / of }));
+}
+
 /** The strips that are turning round a monster now, which hurt whoever they reach. */
 export function sweepsOf(enemy) {
   const move = enemy.state === 'swing' && enemy.sweep ? moveNow(enemy) : null;

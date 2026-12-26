@@ -275,7 +275,7 @@ export class InteractableSystem {
   }
 
   /** Do what a press asks of a door or a chest. */
-  #use(thing, { hasKey }) {
+  #use(thing, { hasKey, maySign }) {
     const { id, roomId, x, z } = thing;
     if (thing.kind === 'chest' && thing.sealed) {
       this.#emit('chestSealed', { chestId: id, roomId });
@@ -286,6 +286,7 @@ export class InteractableSystem {
       this.#emit('chestOpened', { chestId: id, roomId, x, z, ...(thing.loot && { loot: { ...thing.loot } }) });
     } else if (thing.kind === 'door') {
       if (thing.barred) this.#emit('doorBarred', { doorId: id, roomId });
+      else if (thing.way === 'out' && !maySign(thing.contract)) this.#emit('signRefused', { doorId: id, contract: thing.contract });
       else if (thing.locked && !hasKey) this.#emit('doorLocked', { doorId: id, roomId, x, z });
       else this.#openDoor(thing);
     }
@@ -325,8 +326,9 @@ export class InteractableSystem {
   /**
    * `stairsOpen` is whether the stairs may work yet. Once they may, they wait until no
    * living contestant is on them, so that nobody leaves the floor by standing still.
+   * `maySign` says whether what a season's door asks for its contract can be paid.
    */
-  update(dt, contestants, { hasKey = false, stairsOpen = true } = {}) {
+  update(dt, contestants, { hasKey = false, stairsOpen = true, maySign = () => true } = {}) {
     if (this.fixture) return this.getInfo();
     const step = clampStep(dt);
     const living = contestants.filter(({ body }) => !body.dead);
@@ -348,7 +350,7 @@ export class InteractableSystem {
       });
     }
     for (const thing of new Set(targets.map(({ thing: target }) => target))) {
-      if (thing && !thing.lines && !['station', 'offer'].includes(thing.kind)) this.#use(thing, { hasKey });
+      if (thing && !thing.lines && !['station', 'offer'].includes(thing.kind)) this.#use(thing, { hasKey, maySign });
     }
     this.#dropLines(contestants);
 

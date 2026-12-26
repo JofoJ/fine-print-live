@@ -6,7 +6,7 @@ import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
 import { PLAYERS, PersonHabits } from './botPerson.js';
 import { errandCommand, errandGoal } from './botErrands.js';
-import { insideOf, pickAddendum, pickDoor, wantsEncore } from './botSeason.js';
+import { insideOf, pickAddendum, pickDoor, starOf, wantsEncore } from './botSeason.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
@@ -469,6 +469,7 @@ export class AIController {
         const locked = candidates.find((candidate) => candidate.id === this.target.enemyId);
         if (locked) enemy = locked;
       }
+      if (game.season) enemy = starOf(candidates) ?? enemy;
       if (!enemy) enemy = this.#pickEnemy(candidates, body);
       if (enemy) {
         this.targetLockUntil = time + AI_CONFIG.targetLockSeconds;

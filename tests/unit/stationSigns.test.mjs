@@ -51,7 +51,7 @@ test('a label that is kept in view stays where it is on the screen, and comes to
   const lines = [{ text: '40 GOLD', color: '#fff' }];
   assert.deepEqual(keptInView({ x: 0.5, y: 0.5, lines }), { x: 0.5, y: 0.5, lines });
   const { x, y, lines: [{ text }] } = keptInView({ x: -3, y: 1.4, lines });
-  assert.ok(x > 0 && x < 0.1 && y > 0.7 && y < 0.8);
+  assert.ok(x > 0 && x < 0.15 && y > 0.7 && y < 0.8);
   assert.equal(text, '← 40 GOLD');
   assert.equal(keptInView({ x: 1.2, y: 0.4, lines }).lines[0].text, '40 GOLD →');
 });

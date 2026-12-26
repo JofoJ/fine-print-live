@@ -49,6 +49,8 @@ function stepIn(sim) {
 function clearChamber(sim, { take = true } = {}) {
   stepIn(sim);
   for (let i = 0; i < 20 && !['cleared', 'safe'].includes(sim.rooms.byId(0).state); i += 1) {
+    const { goal } = sim.rooms.byId(0);
+    if (goal?.left) goal.left = 1 / 60; // Its clock runs out.
     killMonsters(sim, 0);
     sim.game.step();
   }
@@ -122,6 +124,7 @@ test('two or three doors to each fight, no two alike, one a sponsor\'s, and Firs
   const kinds = { early: new Set(), late: new Set() };
   for (let i = 0; i < 80; i += 1) {
     let run = drawSeason(`doors ${i}`, 1);
+    const met = [run.contract.inside];
     const aided = [];
     let lessons = 0;
     while (run.stop + 1 < SEASON_STOPS) {
@@ -130,9 +133,9 @@ test('two or three doors to each fight, no two alike, one a sponsor\'s, and Firs
       const rewards = contracts.map(({ reward }) => reward);
       if (STOPS[next] === 'fight') {
         assert.ok([2, 3].includes(contracts.length));
-        const inside = contracts.map(({ monsters }) => monsters.join());
+        const inside = contracts.map((each) => each.inside);
         assert.equal(new Set(inside).size, contracts.length, 'no two have the same monsters');
-        assert.ok(!inside.includes(contract.monsters.join()), 'nor those just fought');
+        assert.ok(!inside.some((group) => met.includes(group)), 'nor any met before');
         const paid = rewards.map(({ kind, sponsor = '' }) => kind + sponsor);
         assert.equal(new Set(paid).size, rewards.length, `no two pay the same: ${paid}`);
         assert.ok(rewards.some(({ kind }) => kind === 'addendum'));
@@ -145,6 +148,7 @@ test('two or three doors to each fight, no two alike, one a sponsor\'s, and Firs
       }
       if (contract.reward.kind === 'coaching') lessons += 1;
       run = nextRoom(`doors ${i}`, { ...run, leaving: { seconds: 0, contract: (i + stop) % contracts.length } });
+      met.push(run.contract.inside);
     }
     assert.ok(lessons <= 2, 'there are two slots to teach for');
     assert.equal(aided.length, 3);
@@ -227,7 +231,7 @@ test('Coaching lays out three of the class\'s skills, and one is learned into th
   for (const cls of Object.keys(SEASON_CLASSES)) {
     const sim = season(cls);
     const me = sim.game.local();
-    Object.assign(sim.game.season.contract, { reward: { kind: 'coaching' }, premium: true });
+    Object.assign(sim.game.season.contract, { reward: { kind: 'coaching' }, premium: 1 });
     sim.game.step();
     clearChamber(sim, { take: false });
     const { offers } = sim.floor.interactables;

@@ -178,7 +178,7 @@ test('a cleared room lays out three Addenda; one is taken, and a door shows its 
     await place(page, inward);
     const { reward, monsters } = contracts[contract];
     await expect(card.getByRole('heading')).toHaveText({
-      gold: `${reward.amount} gold`, first_aid: 'First Aid', upgrade: 'Upgrade', addendum: SPONSORS[reward.sponsor]?.name,
+      gold: `${reward.amount} gold`, first_aid: 'First Aid', upgrade: 'Upgrade', addendum: SPONSORS[reward.sponsor]?.name, coaching: 'Coaching', parcel: 'Parcel',
     }[reward.kind]);
     await expect(card.locator('.foe')).toHaveCount(new Set(monsters).size);
   }
@@ -235,9 +235,9 @@ test('fine print is on the card and over the door, and by the objective for as l
   await expect(ui(page, 'fine-print')).toBeHidden();
   await clear();
   const { season: { contracts } } = await state(page);
-  expect(contracts.filter(({ clause }) => clause === null)).toHaveLength(1);
+  expect(contracts.filter(({ clause, price, rated }) => !clause && !price && !rated)).toHaveLength(1);
   const at = contracts.findIndex(({ clause }) => clause !== null);
-  await act('testDoor', { at, contract: { clause: 'staggered', later: ['intern', 'chair'] } });
+  await act('testDoor', { at, contract: { goal: null, clause: 'staggered', later: ['intern', 'chair'] } });
 
   const door = await page.evaluate((contract) => window.__game.telemetry().world.dungeon.doors.find((each) => each.contract === contract), at);
   await place(page, door.side === 'south' ? { x: door.x, z: door.z + 1.2 } : { x: door.x + 1.2, z: door.z });
@@ -253,6 +253,49 @@ test('fine print is on the card and over the door, and by the objective for as l
     await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
     return ui(page, 'fine-print').isHidden();
   }).toBe(true);
+  assertClean(diag);
+});
+
+test('a door says what it costs and what the room asks for, refuses whoever cannot pay, and takes its price', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(`${fileUrl()}?season=1&seed=doors`);
+  await goOn(page);
+  await readyToPlay(page);
+  const act = (name, options) => page.evaluate(([action, given]) => window.__game.act(action, given), [name, options]);
+  const strike = (spared) => page.evaluate((kind) => window.__game.telemetry().enemies.enemies.filter((enemy) => enemy.kind !== kind)
+    .forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })), spared);
+  await act('testContract', { reward: { kind: 'gold', amount: 30 } });
+  await expect.poll(async () => {
+    await strike(null);
+    return ui(page, 'objective').textContent();
+  }).toBe('Pick a door and sign for it');
+
+  await act('testShow', { health: 1, sheet: { gold: 20 } });
+  const price = { kind: 'gold', amount: 60 };
+  await act('testDoor', { at: 0, contract: { clause: null, later: [], price, goal: 'revive', monsters: ['perseverance', 'intern'] } });
+  const door = await page.evaluate(() => window.__game.telemetry().world.dungeon.doors.find(({ contract }) => contract === 0));
+  await place(page, door.side === 'south' ? { x: door.x, z: door.z + 1.2 } : { x: door.x + (door.side === 'west' ? 1.2 : -1.2), z: door.z });
+  const card = ui(page, 'room-card');
+  await expect(card).toContainText('Costs 60 gold. You do not have it.');
+  await expect(card).toContainText('Nobody Quits. The fallen get up again until Perseverance is broken.');
+  await expect(card).toContainText('1×Perseverance, Framed');
+  await page.keyboard.press('KeyE');
+  const toast = () => page.evaluate(() => window.__game.telemetry().hud.toast?.text ?? null);
+  await expect.poll(toast).toBe('YOU CANNOT PAY WHAT THAT DOOR ASKS');
+  expect((await state(page)).season.stop).toBe(1);
+
+  await act('testShow', { sheet: { gold: 200 } });
+  await expect(card).toContainText('Costs 60 gold, on signing.');
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await state(page)).gold).toBeLessThan(200);
+  await expect.poll(async () => (await state(page)).season.stop).toBe(2);
+  await act('testShow', { health: 1 });
+  await expect(ui(page, 'objective')).toHaveText('Break Perseverance, or nobody stays down');
+  await strike('intern');
+  await expect(ui(page, 'objective')).toContainText('Clear this room for');
+
+  await act('testContract', { goal: 'hold', monsters: ['intern'] });
+  await expect(ui(page, 'objective')).toHaveText(/^Last another \d+ seconds$/);
   assertClean(diag);
 });
 

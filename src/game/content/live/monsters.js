@@ -17,6 +17,9 @@
 //   spills     the puddle it leaves when it dies, and `bursts` the zone of one of its moves
 //   topples    a hit of this type, while it recovers from the move, knocks it over
 //   signature  the move a boss makes at half Health, and `opens` its first
+//   errand     it fights nobody: it makes so many stops, `pause` seconds at each, and leaves by the way out
+//   revives    whoever falls while it stands gets up again after so many seconds, with a `share` of their Health
+//   like       the copied monster whose numbers it has, under a `name` of its own
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
 // `borrows` takes the shape of its foe's last skill, `breakable` can be stopped by damage,
@@ -149,6 +152,18 @@ const OFFICE_KINDS = {
       rounding_error: { shape: bolt(3.4, 11, 0.4, 0.9), windup: 0.7, recovery: 0.5, to: 9 },
     },
   },
+  // The two that a season's goals bring: see goals.js.
+  courier: {
+    like: 'intern', name: 'Interoffice Courier',
+    radius: 0.34, speed: 2.3, rest: 1, poise: true, errand: { stops: 3, pause: 2.4 }, potionChance: 0, moves: {},
+  },
+  perseverance: {
+    like: 'poster', name: 'Perseverance, Framed',
+    radius: 0.46, speed: 0, rest: 2.8, scale: 1.2, revives: { seconds: 5, share: 0.5 }, potionChance: 0,
+    moves: {
+      synergy: { shape: line(12, 0.9), share: 0.8, windup: 0.95, recovery: 0.5, to: 12 },
+    },
+  },
 };
 
 /** A move's effects with `share` of their damage. Power is worked out as for a contestant's skill, in power.js. */
@@ -210,14 +225,14 @@ function burstOf({ bursts, spills }, moves) {
   return { ...record, shape: { ...record.shape, range: 0, lobbed: false, ...shape } };
 }
 
-const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, ...body }]) => {
-  const { name, level, hp, stats, xp, gold, weak, resist } = MONSTERS[kind];
+const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, like = kind, ...body }]) => {
+  const { name, level, hp, stats, xp, gold, weak, resist } = MONSTERS[like];
   const tuning = tuningOf(kind, floor, Boolean(body.boss));
   const joined = Object.entries(moves).map(([id, move]) => joinMove(id, move, tuning));
   return [kind, {
     id: kind, floor, name, level, hp: Math.round(hp * tuning.health), stats, xp, gold, weak, resist,
     keep: 0, orbit: null, splits: false, armoured: false, poise: false, boss: false, scale: 1, enrage: null,
-    detectionRadius: 14,
+    detectionRadius: 14, like, errand: null, revives: null,
     ...body,
     moves: joined,
     leftBehind: burstOf({ bursts, spills }, joined),

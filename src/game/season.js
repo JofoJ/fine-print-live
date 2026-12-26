@@ -5,30 +5,53 @@
 import { RNG, deriveSeed } from '../core/rng.js';
 import { arenasFor, housedIn, isDark, waysOutOf } from '../world/floors/chambers.js';
 import { CLASSES } from './content/index.js';
+import { deepFreeze } from '../core/freeze.js';
 import { SKILL_SLOTS } from '../core/intent.js';
 import { ADDENDUM_SPONSORS } from './content/live/addenda.js';
 import { CLAUSES, CLAUSE_IDS } from './content/live/clauses.js';
+import { GOALS, GOAL_IDS } from './content/live/goals.js';
 import { worthOf } from './roomPay.js';
 import { allocateStats } from './sheet.js';
 import { newTerm } from './term.js';
 
-/** Who is inside, apart from which room it is. The rooms before the safe one draw from the first list, and the rest from the other. */
-const ENCOUNTERS = Object.freeze({
+/**
+ * Who is inside, apart from which room it is. The rooms before the safe one draw from the first list, those after it
+ * from the second, and none is met twice in a run. In the last two fights one door has a group from the third.
+ */
+export const ENCOUNTERS = deepFreeze({
   early: [
     ['intern', 'intern', 'intern'],
     ['intern', 'intern', 'poster'],
     ['reply_all', 'reply_all', 'poster'],
     ['chair', 'chair', 'intern'],
+    ['reply_all', 'intern', 'intern'],
+    ['chair', 'reply_all'],
+    ['icebreaker', 'intern', 'intern'],
+    ['icebreaker', 'chair'],
+    ['discrepancy', 'intern', 'intern'],
+    ['discrepancy', 'reply_all'],
   ],
   late: [
     ['shredder', 'chair'],
     ['toner_wraith', 'intern', 'intern'],
     ['executive_assistant', 'executive_assistant', 'poster'],
     ['shredder', 'toner_wraith'],
+    ['shredder', 'reply_all', 'reply_all'],
+    ['icebreaker', 'icebreaker', 'executive_assistant'],
+    ['toner_wraith', 'toner_wraith', 'chair'],
+    ['discrepancy', 'discrepancy', 'shredder'],
+    ['executive_assistant', 'chair', 'chair'],
+    ['toner_wraith', 'discrepancy', 'reply_all'],
+  ],
+  rated: [
+    ['suggestion_box', 'intern', 'intern'],
+    ['fun_coordinator', 'icebreaker'],
+    ['auditor', 'intern'],
+    ['fun_coordinator', 'toner_wraith'],
   ],
 });
 /** Who the fine print brings: anybody ordinary, or one that a rated door has behind it. */
-const GUESTS = Object.freeze(['intern', 'intern', 'reply_all', 'chair']);
+export const GUESTS = Object.freeze(['intern', 'intern', 'reply_all', 'chair']);
 const RATED = Object.freeze(['suggestion_box', 'fun_coordinator']);
 
 /** What stands at each stop of a run, in order: eight fights, a mini-boss, a safe room and a boss. */
@@ -44,12 +67,12 @@ const LESSONS = 2;
 export const FIRST_AID = 0.3;
 /** What the cot of the safe room gives back, once each. */
 export const REST = 0.3;
-/** What a better contract adds to it: a rarity, half the gold again, or more First Aid. */
+/** What a better contract adds to it, for each time it is better: a rarity, half the gold again, or more First Aid. */
 export const PREMIUM = Object.freeze({ rarity: 1, gold: 1.5, firstAid: 0.2 });
 const PARCEL = Object.freeze({ plain: 'priority', premium: 'express' });
-/** Fine print raises what a door pays, and so does the mini-boss. */
-export const firstAidOf = ({ premium }) => FIRST_AID + (premium ? PREMIUM.firstAid : 0);
-export const liftOf = ({ premium }) => (premium ? PREMIUM.rarity : 0);
+/** `premium` is how many times a contract is raised: by fine print, a price, a rated group, a Courier that was stopped or the mini-boss. */
+export const firstAidOf = ({ premium }) => FIRST_AID + premium * PREMIUM.firstAid;
+export const liftOf = ({ premium }) => premium * PREMIUM.rarity;
 export const parcelOf = ({ premium }) => (premium ? PARCEL.premium : PARCEL.plain);
 /** Gold for each XP that those inside are worth, so that a harder fight pays better, to the nearest 5. */
 const GOLD_PER_XP = 0.75;
@@ -72,11 +95,27 @@ const PACK = Object.freeze({ items: { healing_potion: 2, throwing_knife: 3 }, be
 /** Seconds from opening the way out to standing in the next room. */
 export const LEAVE_SECONDS = 0.35;
 
+/**
+ * What a door may ask before it opens, before the safe room and after it, and what each is no use with. One that costs an
+ * Addendum pays two rarities more, for an Addendum. After the safe room, this is what gold is for.
+ */
+const PRICES = deepFreeze({
+  health: { early: { kind: 'health', share: 0.2 }, late: { kind: 'health', share: 0.25 }, premium: 1, clashes: ['first_aid'] },
+  gold: { early: { kind: 'gold', amount: 60 }, late: { kind: 'gold', amount: 150 }, premium: 1, clashes: ['gold'] },
+  addendum: { early: null, late: { kind: 'addendum' }, premium: 2, clashes: ['first_aid', 'coaching', 'upgrade'] },
+});
+/** The first stop with a price on a door, the first with a rated group behind one, and how often a set has a price. */
+const PRICED_FROM = 2;
+const RATED_FROM = 8;
+const PRICED = 0.5;
+/** What the doors of a set may ask for inside, one each: a goal, or for as many again nothing. */
+const GOAL_POOL = Object.freeze([...GOAL_IDS, ...GOAL_IDS.map(() => null)]);
+
 const encountersOf = (stop) => (stop < SAFE_STOP ? ENCOUNTERS.early : ENCOUNTERS.late);
 
 /** A contract as a door has it. `inside` is who is in there before any fine print. */
 const contractFor = (monsters, reward, more = {}) => ({
-  inside: monsters.join(), monsters: [...monsters], reward, premium: false, clause: null, later: [], ...more,
+  inside: monsters.join(), monsters: [...monsters], reward, premium: 0, clause: null, later: [], goal: null, price: null, rated: false, ...more,
 });
 
 /**
@@ -100,41 +139,79 @@ function drawRewards(rng, { insides, aided, stop, lessons }) {
   });
 }
 
+/** The reward of a contract that has been made better once more. Only gold is counted out beforehand. */
+const better = (reward) => (reward.kind === 'gold' ? { ...reward, amount: 5 * Math.round((reward.amount * PREMIUM.gold) / 5) } : reward);
+/** The contract, as good as one with so much more in it. */
+export const raised = (contract, times = 1) => (times === 0 ? contract
+  : raised({ ...contract, premium: contract.premium + 1, reward: better(contract.reward) }, times - 1));
+
 /** A contract with a clause in it: who else is inside for it, who comes later, and what it adds to the reward. */
 function withClause(rng, contract, clause) {
   const { guests = 0, rated = false, later = 0 } = CLAUSES[clause].room;
-  const { monsters, reward } = contract;
+  const { monsters } = contract;
   const some = (count) => Array.from({ length: count }, () => rng.pick(GUESTS));
   return {
-    ...contract,
+    ...raised(contract),
     clause,
-    premium: true,
     monsters: [...monsters, ...some(guests), ...(rated ? [rng.pick(RATED)] : [])],
     later: some(later),
-    reward: reward.kind === 'gold' ? { ...reward, amount: 5 * Math.round((reward.amount * PREMIUM.gold) / 5) } : reward,
   };
 }
 
-/** Fine print for every door of a set but one, which is clean. No clause twice, nor the one just lived through. */
-function addFinePrint(runSeed, contracts, { run, stop, stops, contract: signed }) {
+/** What a door asks for the reward it has, or null where nothing makes sense. */
+function drawPrice(rng, contract, when) {
+  const open = Object.values(PRICES).filter((price) => price[when] && !price.clashes.includes(contract.reward.kind)
+    && (price[when].kind !== 'addendum' || contract.reward.kind === 'addendum'));
+  const { premium, [when]: price } = rng.pick(open);
+  return { ...raised(contract, premium), price: { ...price } };
+}
+
+/**
+ * What the better pay of a set's doors costs. One door is clean. Each other has a rated group, fine print or a price: no
+ * clause twice, nor the one just lived through, and one price at most.
+ */
+function addTerms(runSeed, contracts, { run, stop, stops, contract: signed }) {
+  const next = stop + 1;
   const rng = new RNG(deriveSeed(runSeed, 'clauses', run, stop));
-  const clean = rng.int(0, contracts.length - 1);
-  const pool = rng.shuffle(CLAUSE_IDS.filter((id) => id !== signed.clause && !(CLAUSES[id].room.dark && isDark(stops[stop + 1]))));
+  const plain = contracts.map((_, i) => i).filter((i) => !contracts[i].rated);
+  const clean = rng.pick(plain);
+  const priced = next >= PRICED_FROM && rng.chance(PRICED) ? rng.pick([...plain.filter((i) => i !== clean), null]) : null;
+  const pool = rng.shuffle(CLAUSE_IDS.filter((id) => id !== signed.clause && !(CLAUSES[id].room.dark && isDark(stops[next]))));
   return contracts.map((contract, i) => {
-    if (i === clean) return contract;
-    const at = pool.findIndex((id) => !CLAUSES[id].clashes.includes(contract.reward.kind));
+    if (i === clean || contract.rated) return contract;
+    if (i === priced) return drawPrice(rng, contract, next < SAFE_STOP ? 'early' : 'late');
+    const at = pool.findIndex((id) => !CLAUSES[id].clashes.includes(contract.reward.kind) && !GOALS[contract.goal]?.clashes.includes(id));
     return withClause(rng, contract, ...pool.splice(at, 1));
   });
 }
 
+/** What each door of a set asks for inside: never the same of two, nor what was just done. */
+function addGoals(runSeed, contracts, { run, stop, contract: signed }) {
+  const rng = new RNG(deriveSeed(runSeed, 'goals', run, stop));
+  const pool = rng.shuffle(GOAL_POOL.filter((id) => id === null || id !== signed.goal));
+  return contracts.map((contract, i) => {
+    const goal = contract.rated ? null : pool[i];
+    const { brings = null } = GOALS[goal] ?? {};
+    return { ...contract, goal, monsters: [...(brings ? [brings] : []), ...contract.monsters] };
+  });
+}
+
+/** Who is behind each door of a set: nobody met before in the run, and near its end one rated group. */
+function drawInsides(rng, next, doors, met) {
+  const fresh = (list) => rng.shuffle(list.filter((monsters) => !met.includes(monsters.join())));
+  const insides = fresh(encountersOf(next)).slice(0, doors).map((monsters) => ({ monsters, rated: false }));
+  if (next >= RATED_FROM) insides[rng.int(0, doors - 1)] = { monsters: fresh(ENCOUNTERS.rated)[0], rated: true };
+  return insides;
+}
+
 /**
- * The contracts on the doors out of a season's room, as { inside, monsters, reward, premium, clause, later }.
- * To a fight there are two or three, no two with the same monsters, and never those of the room just fought. To the
+ * The contracts on the doors out of a season's room, as { inside, monsters, reward, premium, clause, later, goal, price, rated }.
+ * To a fight there are two or three, no two with the same monsters, and never any met before in the run. To the
  * mini-boss there are as many, for what beating it pays, a rarity up. One door leads to the safe room, one to the
  * boss, and none on from there.
  */
 function drawContracts(runSeed, season) {
-  const { run, stop, stops, contract, aid, lessons } = season;
+  const { run, stop, stops, met, aid, lessons } = season;
   const next = stop + 1;
   if (next >= SEASON_STOPS) return [];
   if (STOPS[next] === 'safe') return [contractFor([], { kind: 'rest' })];
@@ -144,17 +221,21 @@ function drawContracts(runSeed, season) {
   if (STOPS[next] === 'keeper') {
     const sponsors = rng.shuffle([...ADDENDUM_SPONSORS]);
     const pays = [{ kind: 'addendum', sponsor: sponsors[0] }, { kind: 'addendum', sponsor: sponsors[1] }, { kind: 'upgrade' }].slice(0, doors);
-    return pays.map((reward) => contractFor(housedIn(stops[next]), reward, { premium: true }));
+    return pays.map((reward) => contractFor(housedIn(stops[next]), reward, { premium: 1 }));
   }
-  const insides = rng.shuffle(encountersOf(next).filter((monsters) => monsters.join() !== contract.inside)).slice(0, doors);
-  const rewards = drawRewards(rng, { insides, aided: aid.includes(next), stop: next, lessons });
-  return addFinePrint(runSeed, insides.map((monsters, i) => contractFor(monsters, rewards[i])), season);
+  const insides = drawInsides(rng, next, doors, met);
+  const rewards = drawRewards(rng, { insides: insides.map(({ monsters }) => monsters), aided: aid.includes(next), stop: next, lessons });
+  const plain = insides.map(({ monsters, rated }, i) => {
+    const contract = contractFor(monsters, rewards[i], { rated });
+    return rated ? raised(contract) : contract;
+  });
+  return addTerms(runSeed, addGoals(runSeed, plain, season), season);
 }
 
 /**
- * The `run`th run of a seed: { run, sponsor, stop, stops, aid, lessons, contract, contracts, rested, leaving }.
+ * The `run`th run of a seed: { run, sponsor, stop, stops, met, aid, lessons, contract, contracts, rested, leaving }.
  * `sponsor` is who was picked to pay for the first room, or null for one drawn. `stop` counts from 0, and `stops` has the
- * room of each. `aid` has the stops that one door offers First Aid for, and `lessons` is how many have been signed for.
+ * room of each. `met` has the `inside` of every contract so far. `aid` has the stops that one door offers First Aid for, and `lessons` is how many have been signed for.
  * `contract` is what was signed for the room they are in, and `contracts` what is on its doors out. `rested` has who has
  * used the cot. `term` is the clock on it, from term.js, or null without one. `leaving` is null but in a doorway, when it is { seconds, contract }.
  */
@@ -166,7 +247,7 @@ export function drawSeason(runSeed, run, { sponsor = null, term = false } = {}) 
   const monsters = rng.pick(ENCOUNTERS.early);
   const aid = AIDED.map((pair) => rng.pick(pair));
   const contract = contractFor(monsters, { kind: 'addendum', sponsor: sponsor ?? rng.pick(ADDENDUM_SPONSORS) });
-  const season = { run, sponsor, stop: 0, stops, aid, lessons: 0, contract, rested: [], leaving: null, term: term ? newTerm() : null, began: 0, over: null };
+  const season = { run, sponsor, stop: 0, stops, met: [contract.inside], aid, lessons: 0, contract, rested: [], leaving: null, term: term ? newTerm() : null, began: 0, over: null };
   return { ...season, contracts: drawContracts(runSeed, season) };
 }
 
@@ -174,7 +255,7 @@ export function drawSeason(runSeed, run, { sponsor = null, term = false } = {}) 
 export function nextRoom(runSeed, season) {
   const contract = season.contracts[season.leaving.contract];
   const lessons = season.lessons + (contract.reward.kind === 'coaching' ? 1 : 0);
-  const next = { ...season, stop: season.stop + 1, lessons, contract, rested: [], leaving: null };
+  const next = { ...season, stop: season.stop + 1, met: [...season.met, contract.inside], lessons, contract, rested: [], leaving: null };
   return { ...next, contracts: drawContracts(runSeed, next) };
 }
 

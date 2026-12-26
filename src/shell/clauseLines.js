@@ -42,6 +42,22 @@ export const CLAUSE_LINES = Object.freeze({
     'Late arrivals are admitted at the discretion of the management, who are not in the room.',
     'More guests. Their invitations were in a very small font.',
   ],
+  courierStopped: [
+    'Interfering with the post is a serious matter. The parcel is yours, and so is the matter.',
+    'Delivery attempted. Recipient regrettably present.',
+  ],
+  courierLeft: [
+    'The Courier has completed its round. Clause has left you a card.',
+    'Delivered elsewhere. The better half of your reward sends its regards.',
+  ],
+  reviverBroken: [
+    'Perseverance has given up. Everybody else may now follow its example.',
+    'Morale has been removed from the wall. The floor will do for the rest.',
+  ],
+  groundHeld: [
+    'Time. The remaining parties have remembered another appointment.',
+    'You were asked to stay, and you stayed. Clause finds this suspicious.',
+  ],
   termWarning: [
     'Your Term is nearly up. An extension was granted, to somebody else.',
     'Please conclude your business, {name}. The building has another booking.',

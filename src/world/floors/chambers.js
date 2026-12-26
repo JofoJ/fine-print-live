@@ -88,9 +88,11 @@ function scatter(rng, rows, mark, count, clearOf) {
  * One arena with these monsters in it, at posts that the seed picks. `contracts` is how many are on
  * its doors out: door `contract: 0` has the first. With none, one plain door leads out of the run.
  * `terms` is what its fine print does to the room: `dark`, how many `spikes` more it has and the
- * `trapPace` of them all, and whether the last of `monsters` is `rated`, a guest. `later` has the kinds of monster that come in once the rest are down.
+ * `trapPace` of them all, and whether the last of `monsters` is `rated`, a guest. `later` has the kinds
+ * of monster that come in once the rest are down, and `goal` is what the room asks for besides being
+ * cleared, from goals.js.
  */
-export function buildChamber({ arena: id, monsters, contracts = 0, later = [], terms = {}, seed }) {
+export function buildChamber({ arena: id, monsters, contracts = 0, later = [], goal = null, terms = {}, seed }) {
   const { room: index, kind, without, enter, leave } = arenaById(id);
   const exits = leave.slice(0, Math.max(1, contracts));
   const { map, rooms, objects, furniture } = ORIENTATION;
@@ -122,5 +124,5 @@ export function buildChamber({ arena: id, monsters, contracts = 0, later = [], t
   for (const trap of dungeon.plans.get(0).trapSlots) {
     if (lent.chosen.some((tile) => tile.x + AT + 0.5 === trap.x && tile.z + AT + 0.5 === trap.z)) trap.lent = true;
   }
-  return { ...dungeon, chamber: true, entry, later: [...later], trapPace: terms.trapPace ?? 1 };
+  return { ...dungeon, chamber: true, entry, later: [...later], goal, trapPace: terms.trapPace ?? 1 };
 }

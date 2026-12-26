@@ -124,9 +124,24 @@
 #room-card.terms { width: 21em; }
 #room-card.terms .facts { flex-flow: row wrap; column-gap: 0.9em; }
 #room-card.terms ul { gap: 0.35em; }
-@media (max-height: 640px) { #room-card.terms .facts { display: none; } }
+@media (max-height: 760px) {
+  /* With a goal or a price to read as well, the rest is put more shortly, and what the sponsor likes can wait. */
+  #room-card.terms:has(.goal, .price) .likes { display: none; }
+  #room-card.terms:has(.goal, .price) ul { display: flex; flex-wrap: wrap; column-gap: 1em; }
+  #room-card.terms:has(.goal, .price) .foe { display: flex; gap: 0.4em; font-size: var(--small); }
+  #room-card.terms:has(.goal, .price) .facts { display: none; }
+}
+@media (max-height: 640px) {
+  #room-card.terms { top: 8.2em; padding-block: 0.5em; }
+  #room-card.terms .facts { display: none; }
+}
 #room-card .likes { color: var(--arc); }
 #room-card .venture { margin-top: 0.3em; color: #ffcf5c; }
+#room-card .goal { margin-top: 0.4em; }
+#room-card .goal b { color: #ffc23a; }
+#room-card .price { margin-top: 0.4em; }
+#room-card .price b { color: var(--bad); }
+#room-card .price.short { color: var(--bad); }
 #room-card .fine-print { margin-top: 0.6em; color: var(--muted); font-size: var(--small); font-style: italic; }
 #room-card .fine-print.signed { padding: 0.5em 0.6em; border-left: 3px solid var(--bad); background: rgb(0 0 0 / 0.28); }
 #room-card .fine-print .does { margin: 0.25em 0; color: var(--ink); font-size: 1rem; font-style: normal; }

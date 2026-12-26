@@ -2,6 +2,8 @@
 // for this contestant. And what the thing at hand does when E is pressed.
 
 import { readAddendum } from '../../game/content/live/addenda.js';
+import { GOALS } from '../../game/content/live/goals.js';
+import { LIVE_MONSTERS } from '../../game/content/live/monsters.js';
 import { SKILLS } from '../../game/content/index.js';
 import { rewardName } from '../../game/objective.js';
 import { milestonesOf } from '../../game/subscriberPerks.js';
@@ -20,13 +22,14 @@ const REWARDS = Object.freeze({ gold: WAITING, first_aid: '#8fe08a', addendum: '
 const SKILL = REWARDS.coaching;
 export const RARITY_COLORS = Object.freeze({ common: '#d8d1c2', uncommon: '#8fe06a', rare: '#74b6ff', joint: '#ffcf5c' });
 const FINE_PRINT = '#ff8a6a';
+const PRICED = Object.freeze({ health: 'COSTS HEALTH', gold: 'COSTS GOLD', addendum: 'COSTS AN ADDENDUM' });
 const HEIGHT = 2.1; // metres over the floor
 const ELBOW_ROOM = 3; // metres round the thing at hand in which only its hint is up
 
 const count = (many, one) => `${many} ${one}${many === 1 ? '' : 's'}`;
 
 /** The part of the screen that a label is kept in, clear of the bars above it and the skills below. */
-const KEPT = Object.freeze({ x: [0.07, 0.93], y: [0.215, 0.76] });
+const KEPT = Object.freeze({ x: [0.1, 0.9], y: [0.215, 0.76] });
 const within = (value, [least, most]) => Math.min(most, Math.max(least, value));
 
 /**
@@ -69,9 +72,21 @@ export function stationSigns({ stations, roomId, sheet, atHand = null }) {
 export function contractSigns({ doors, contracts, atHand = null }) {
   return doors.filter((door) => door.way === 'out' && door.contract !== null && !door.barred && door.collider && door.id !== atHand?.id)
     .map(({ x, z, contract }) => {
-      const { reward, clause } = contracts[contract];
-      return { x, y: HEIGHT, z, kept: true, lines: [...(clause ? [{ text: 'FINE PRINT', color: FINE_PRINT }] : []), { text: rewardName(reward).toUpperCase(), color: REWARDS[reward.kind] }] };
+      const { reward, clause, goal, price, rated } = contracts[contract];
+      const terms = [clause && 'FINE PRINT', price && PRICED[price.kind], rated && 'RATED', goal && GOALS[goal].name.toUpperCase()].filter(Boolean);
+      return { x, y: HEIGHT, z, kept: true, lines: [...terms.map((text) => ({ text, color: FINE_PRINT })), { text: rewardName(reward).toUpperCase(), color: REWARDS[reward.kind] }] };
     });
+}
+
+/** Over whoever a room's goal is about, for as long as it stands: what is to be done about it, and how long there is. */
+export function goalSigns(enemies) {
+  return [...enemies].filter(({ alive }) => alive).flatMap(({ kind, x, z, errand }) => {
+    const { revives } = LIVE_MONSTERS[kind] ?? {};
+    if (!errand && !revives) return [];
+    const stops = errand ? errand.stops.length - 1 : 0;
+    const text = revives ? 'BREAK THIS FIRST' : stops === 0 ? 'LEAVING NOW' : `${stops} ${stops === 1 ? 'STOP' : 'STOPS'} LEFT`;
+    return [{ x, y: HEIGHT, z, kept: true, lines: [{ text, color: revives || stops > 1 ? WAITING : FINE_PRINT }] }];
+  });
 }
 
 /** Which slot each Addendum laid out is for, over it, in the colour of its rarity, or the name of a skill. The one at hand is on the prompt instead. */

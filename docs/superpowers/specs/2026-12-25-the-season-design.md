@@ -84,6 +84,34 @@ drawn separately from the room:
 Rewards: an **Addendum** (one of three from the named sponsor), **Coaching** (one of three class skills), a
 **Parcel** (sealed until the safe room), an **Upgrade**, **gold**, or **First Aid** (30% Health).
 
+### What a better door costs
+
+Added 2026-12-26, so that rooms differ and a door is a choice. One door of a set is always clean. Each other pays
+better for one of these.
+
+| On the door | What it is | Pays |
+| --- | --- | --- |
+| Fine print | One of the twelve clauses below | One step up |
+| Costs Health | 20% of your maximum on signing, 25% after the safe room | One step up |
+| Costs gold | 60 on signing, 150 after the safe room | One step up |
+| Costs an Addendum | The least rare one you hold. After the safe room, and only for another Addendum | Two steps up |
+| Rated | A mini-boss kind of monster with company, on one door in each of the last two fights | One step up |
+
+A step is a rarity, a level of Coaching, half as much gold again, or 20% more First Aid. One door of a set at most has a
+price, from the third room on, and a door you cannot pay for does not open.
+
+### Goals
+
+Any door to a fight after the first may have one, and the card says so. About half have none.
+
+| Goal | What happens |
+| --- | --- |
+| Stand Your Ground | Last 30 seconds. More keep arriving while fewer than three are standing, worth nothing. Whoever is left goes home |
+| Stop the Courier | The Interoffice Courier makes three stops and leaves. Beat it first and the reward goes up a step |
+| Nobody Quits | Whoever falls is up again in 5 seconds at half Health, until Perseverance, Framed is broken |
+
+No group of monsters is met twice in a run. The Performance Review and The Regional Manager are the same every run.
+
 ### Clauses
 
 A clause that no build wants is cut.

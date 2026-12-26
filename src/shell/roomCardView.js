@@ -4,6 +4,7 @@
 import { SPONSORS } from '../game/content/live/sponsors.js';
 import { rewardName } from '../game/objective.js';
 import { CLAUSES } from '../game/content/live/clauses.js';
+import { GOALS } from '../game/content/live/goals.js';
 import { foesInside } from '../game/roomCard.js';
 import { PARCELS } from '../game/content/index.js';
 import { firstAidOf, parcelOf } from '../game/season.js';
@@ -27,11 +28,11 @@ function foeRow({ name, count, boss, weak, resist }) {
 /** What a contract pays, and for what: `room` is the name of the next one. Fine print raises it. */
 function terms({ reward, premium, venture, room }) {
   const pays = {
-    gold: premium ? 'Half as much gold again' : 'Paid in gold',
+    gold: premium ? 'Paid in gold, with extra on top' : 'Paid in gold',
     first_aid: `${Math.round(firstAidOf({ premium }) * 100)}% of your Health back`,
-    addendum: premium ? 'Your pick of three Addenda, each a rarity up' : 'Your pick of three Addenda',
-    upgrade: premium ? 'One of your Addenda made two rarities rarer' : 'One of your Addenda made rarer',
-    coaching: `Your pick of three skills${premium ? ', a level up' : ''}`,
+    addendum: `Your pick of three Addenda${premium ? `, each ${premium > 1 ? 'two rarities' : 'a rarity'} up` : ''}`,
+    upgrade: premium ? 'One of your Addenda made as rare as they get' : 'One of your Addenda made rarer',
+    coaching: `Your pick of three skills${premium ? `, ${premium > 1 ? 'two levels' : 'a level'} up` : ''}`,
     parcel: `${/^[AEIOU]/.test(PARCELS[parcelOf({ premium })].name) ? 'An' : 'A'} ${PARCELS[parcelOf({ premium })].name}, for the mail slot in the Break Room`,
   }[reward.kind];
   if (reward.kind === 'rest') {
@@ -54,10 +55,20 @@ const PLAIN = Object.freeze({
   review: 'none. Attendance is mandatory, which was in the large print.',
 });
 
+/** What a door asks for besides a clear room: the price of signing, a rated group, or a goal. */
+function asks({ goal, price, rated }) {
+  return [
+    ...(price ? [el('p', { className: price.short ? 'price short' : 'price' }, el('b', {}, `Costs ${price.text}`), price.short ? '. You do not have it.' : ', on signing.')] : []),
+    ...(rated ? [el('p', { className: 'goal' }, el('b', {}, 'Rated'), '. Worse company, better pay.')] : []),
+    ...(goal ? [el('p', { className: 'goal' }, el('b', {}, GOALS[goal].name), `. ${GOALS[goal].text}.`)] : []),
+  ];
+}
+
 /** The small letters: Clause's sentence, what it does, and who comes late. */
-function finePrint({ reward, premium, clause, later }) {
-  const plain = PLAIN[reward.kind] ?? (premium && !clause ? PLAIN.review : null);
+function finePrint({ reward, premium, price, rated, clause, later }) {
+  const plain = PLAIN[reward.kind] ?? (premium && !clause && !price && !rated ? PLAIN.review : null);
   if (plain) return [el('p', { className: 'fine-print' }, `Fine print: ${plain}`)];
+  if (!clause && (price || rated)) return [];
   if (!clause) return [el('p', { className: 'fine-print' }, 'Fine print: none. Clause has asked twice.')];
   const { fine, text } = CLAUSES[clause];
   return [el('div', { className: 'fine-print signed' },
@@ -73,7 +84,7 @@ export function createRoomCardView(parent) {
   return {
     /**
      * `card` is roomCard's, or null. `title` is the room's name, if it has one. A season's card is
-     * { foes, contract: { reward, premium, venture, clause, later, room, key } }, with the key that signs it.
+     * { foes, contract: { reward, premium, venture, clause, later, goal, price, rated, room, key } }, with the key that signs it.
      */
     sync(card, title = null) {
       const key = JSON.stringify([card, title]);
@@ -85,6 +96,7 @@ export function createRoomCardView(parent) {
       if (card.contract) {
         root.replaceChildren(
           ...terms(card.contract),
+          ...asks(card.contract),
           ...finePrint(card.contract),
           el('ul', {}, ...card.foes.map(foeRow)),
           el('p', { className: 'tip' }, el('kbd', {}, card.contract.key), card.contract.reward.kind === 'rest' || card.contract.reward.kind === 'release' ? ' Go on' : ' Sign'),
@@ -104,7 +116,7 @@ export function createRoomCardView(parent) {
       );
     },
     /** What it says, a string for each piece of text; nothing while it is away. */
-    text: () => (root.hidden ? [] : [...root.querySelectorAll('h2, strong, .chips, .hazards li, .placed, .no-escape, .fine-print')]
+    text: () => (root.hidden ? [] : [...root.querySelectorAll('h2, strong, .chips, .hazards li, .placed, .no-escape, .price, .goal, .fine-print')]
       .map((node) => node.textContent)),
   };
 }

@@ -10,7 +10,7 @@ import { ADDENDA, JOINT, RARITIES, addendumById, venturesFor } from './content/l
 import { layOut } from './offers.js';
 import { changeGold } from './pack.js';
 import { grantParcel } from './parcels.js';
-import { firstAidOf, liftOf, parcelOf } from './season.js';
+import { firstAidOf, liftOf, parcelOf, raised } from './season.js';
 import { teachSkill, usesForLevel } from './sheet.js';
 
 const CHOICES = 3;
@@ -97,6 +97,13 @@ export function installSeasonRewards(ctx) {
     rooms.interactables.barWaysOut(true);
     events.emit('rewardOffered', { roomId, things: structuredClone(things) });
   }
+
+  // Whoever runs an errand has the better half of the pay on it.
+  events.on('kill', ({ targetId, x, z }) => {
+    if (!rooms.enemies.enemies.get(targetId)?.errand) return;
+    game.season.contract = raised(game.season.contract);
+    events.emit('courierStopped', { x, z });
+  });
 
   events.on('roomCleared', ({ roomId }) => {
     const { run, stop, contract } = game.season;
