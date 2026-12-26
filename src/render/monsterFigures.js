@@ -10,11 +10,12 @@ import { EVICTION_FIGURES } from './evictionFigures.js';
 import { FAIR_FIGURES } from './fairFigures.js';
 import { GLASSHOUSE_FIGURES } from './glasshouseFigures.js';
 import { HOLDING_FIGURES } from './holdingFigures.js';
+import { KITCHEN_FIGURES } from './kitchenFigures.js';
 import { ORBIT_FIGURES } from './orbitFigures.js';
 import { SHIP_FIGURES } from './shipFigures.js';
 import { UNDERTOW_FIGURES } from './undertowFigures.js';
 
-const ALL = { ...OFFICE_FIGURES, ...SHIP_FIGURES, ...FAIR_FIGURES, ...ARCHIVE_FIGURES, ...DEPARTURES_FIGURES, ...ESTATE_FIGURES, ...BLOCKS_FIGURES, ...BACKSTAGE_FIGURES, ...EVICTION_FIGURES, ...UNDERTOW_FIGURES, ...ORBIT_FIGURES, ...HOLDING_FIGURES, ...GLASSHOUSE_FIGURES };
+const ALL = { ...OFFICE_FIGURES, ...SHIP_FIGURES, ...FAIR_FIGURES, ...ARCHIVE_FIGURES, ...DEPARTURES_FIGURES, ...ESTATE_FIGURES, ...BLOCKS_FIGURES, ...BACKSTAGE_FIGURES, ...EVICTION_FIGURES, ...UNDERTOW_FIGURES, ...ORBIT_FIGURES, ...HOLDING_FIGURES, ...GLASSHOUSE_FIGURES, ...KITCHEN_FIGURES };
 
 export const FIGURE_NAMES = Object.freeze(Object.keys(ALL));
 

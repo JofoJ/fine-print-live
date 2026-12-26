@@ -11,6 +11,8 @@ import { recordById } from '../game/items.js';
 import { STATUS_COLORS } from './combatView.js';
 import { HazardView } from './hazardView.js';
 import { requireIsHidden } from './hidden.js';
+import { blackbird, breadArm, greatSpoon, peppercorn, tumbler } from './kitchenFigures.js';
+import { solidMaterial } from './paint.js';
 import { createEdges, fitEdges } from './roomEdges.js';
 import { classColor } from './classColors.js';
 import { DANGER, ours } from './sides.js';
@@ -37,6 +39,20 @@ const FAINT = Object.freeze({ slow_minute: 0.4 });
 
 /** What a monster spills that neither hurts nor wets anybody. */
 const SPILL_COLORS = Object.freeze({ spilled_ink: '#5a5ae0' });
+
+/** What a monster's move looks like in the air, by its id: one that `drops` comes straight down onto its mark, a metre of it for each metre of that. */
+const THINGS = Object.freeze({
+  four_of_the_twenty: { shape: blackbird, flaps: true },
+  freshly_ground: { shape: peppercorn, rolls: true },
+  parts_with_an_arm: { shape: breadArm },
+  under_glass: { shape: tumbler, drops: true, size: 1.7 },
+  rest_of_the_set: { shape: tumbler, drops: true, size: 1.7 },
+  mind_the_spoon: { shape: greatSpoon, drops: true, size: 1.5 },
+  somebody_elses_spoon: { shape: greatSpoon, drops: true, size: 1.5 },
+});
+/** How high above its mark one begins that drops, and the share of the wait it is out of sight for. */
+const DROP_HEIGHT = 7;
+const DROPS_AFTER = 0.5;
 
 export const typeColor = (type) => ours(TYPE_COLORS[type] ?? DEFAULT_COLOR);
 
@@ -106,12 +122,24 @@ export class FieldView {
     this.tailGeometry = new THREE.ConeGeometry(BALL_RADIUS * 1.1, 1.1, 7, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.55);
     this.bladeGeometry = new THREE.OctahedronGeometry(0.5).scale(0.95, 0.12, 0.3);
     this.spokeGeometry = new THREE.RingGeometry(0.62, 0.72, 5, 1, -0.32, 0.64).rotateX(-Math.PI / 2);
+    this.solid = solidMaterial();
+    this.things = new Map(); // the shape of a thing -> its geometry
     this.zones = new Map(); // zone id -> its drawing
     this.waves = new Map(); // wave id -> its drawing
     this.projectiles = new Map(); // projectile id -> its drawing
     this.hazards = new Map(); // hazard id -> its drawing
     this.hazardView = new HazardView();
     this.tubeGeometry = new THREE.TorusGeometry(0.34, 0.11, 8, 20).rotateX(Math.PI / 2);
+  }
+
+  /** What a move throws or drops, if it is a thing of its own. */
+  #thingOf(skillId) {
+    const thing = THINGS[skillId];
+    if (!thing) return null;
+    if (!this.things.has(thing.shape)) this.things.set(thing.shape, thing.shape());
+    const mesh = new THREE.Mesh(this.things.get(thing.shape), this.solid);
+    mesh.castShadow = true;
+    return mesh;
   }
 
   /** The edges of the room a mark lies in, which it is cut off at. */
@@ -161,7 +189,17 @@ export class FieldView {
       root.add(view.turning);
       view.owned.push(material);
     }
+    if (THINGS[skillId]?.drops) {
+      view.falling = this.#thingOf(skillId);
+      view.falling.scale.setScalar(radius * THINGS[skillId].size);
+      root.add(view.falling);
+    }
     if (throwX === undefined) return view;
+    if (THINGS[skillId]) {
+      view.ball = this.#thingOf(skillId);
+      root.add(view.ball);
+      return view;
+    }
     view.ball = this.#createThrown(skillId);
     view.ball.scale.setScalar(radius * 1.2); // The bigger the crater, the bigger the thing.
     root.add(view.ball);
@@ -222,6 +260,11 @@ export class FieldView {
     const root = new THREE.Group();
     const color = shotColor({ skillId, effects });
     root.rotation.y = Math.atan2(dirX, dirZ);
+    const thing = this.#thingOf(skillId);
+    if (thing) {
+      root.add(thing);
+      return { root, thing, looks: THINGS[skillId], owned: [] };
+    }
     if (wall > 0) return this.#createWall(root, color, wall);
     const ballMaterial = new THREE.MeshBasicMaterial({ color: '#fff3d6', toneMapped: false });
     const glowMaterial = this.materials.getSprite('glint').clone();
@@ -278,7 +321,7 @@ export class FieldView {
     this.#match(this.zones, zones, (zone) => this.#createZone(zone));
     for (const { id, x, z, delay, duration, time, harmless, throwX, throwZ, lit = 0 } of zones) {
       const view = this.zones.get(id);
-      const { root, discMaterial, ball, turning, turnSpeed } = view;
+      const { root, discMaterial, ball, falling, turning, turnSpeed } = view;
       root.visible = time >= lit && !this.isHidden({ x, z });
       root.position.set(x, 0.05, z);
       fitEdges(view.edges, this.roomAt(x, z)); // One that follows somebody may go from room to room.
@@ -299,6 +342,11 @@ export class FieldView {
       }
       const along = Math.min(1, (time - lit) / Math.max(1e-6, delay - lit));
       discMaterial.opacity = 0.2 + 0.6 * along;
+      if (falling) {
+        const down = Math.max(0, (along - DROPS_AFTER) / (1 - DROPS_AFTER));
+        falling.visible = down > 0;
+        falling.position.y = DROP_HEIGHT * (1 - down * down);
+      }
       // From the thrower's hand to the middle of the shadow, turning as it goes.
       ball?.rotation.set(along * 9, along * 5, 0);
       ball?.position.set(
@@ -316,11 +364,14 @@ export class FieldView {
     }
 
     this.#match(this.projectiles, projectiles, (projectile) => this.#createProjectile(projectile));
-    for (const { id, x, z } of projectiles) {
-      const { root, spins } = this.projectiles.get(id);
+    for (const { id, x, z, dirX, dirZ } of projectiles) {
+      const { root, spins, thing, looks } = this.projectiles.get(id);
       root.visible = !this.isHidden({ x, z });
       root.position.set(x, FLIGHT_HEIGHT, z);
       if (spins) root.rotation.y = this.game.time * spins;
+      if (thing) root.rotation.y = Math.atan2(dirX, dirZ);
+      if (looks?.flaps) { thing.rotation.z = 0.35 * Math.sin(this.game.time * 22 + id); thing.position.y = 0.12 * Math.sin(this.game.time * 11 + id); }
+      if (looks?.rolls) thing.rotation.x = this.game.time * 16;
     }
 
     this.#match(this.hazards, hazards, (hazard) => this.hazardView.create(hazard));

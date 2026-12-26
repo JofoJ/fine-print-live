@@ -2,6 +2,7 @@
 // spotlight, a wall of shelves or of water. Each has a red mark on the floor under it, which is what hurts.
 
 import * as THREE from 'three';
+import { rollingPlate } from './kitchenFigures.js';
 import { ball, box, cone, merged, paint, rod, solidMaterial } from './paint.js';
 
 const MARK = '#ff4326';
@@ -96,7 +97,7 @@ export class HazardView {
     const palette = { cart: CARTS, dancer: SHIRTS, shelf: [0, 1, 2, 3], shuttle: SHIPS, swell: SEAS, pollen: POLLENS }[looks] ?? [0];
     const color = palette[i % palette.length];
     const key = `${looks}:${color}`;
-    if (!this.shapes.has(key)) this.shapes.set(key, { cart, dancer, shelf, shuttle, well: pit, swell, eddy, pollen, spotlight: light }[looks](color));
+    if (!this.shapes.has(key)) this.shapes.set(key, { cart, dancer, plate: rollingPlate, shelf, shuttle, well: pit, swell, eddy, pollen, spotlight: light }[looks](color));
     return this.shapes.get(key);
   }
 
@@ -149,6 +150,10 @@ export class HazardView {
         mesh.rotation.z = 0.2 * Math.sin(time * 6 + i * 0.5);
       }
       if (looks === 'well' || looks === 'eddy') mesh.rotation.y = time * 2.4;
+      if (looks === 'plate') {
+        mesh.rotation.x = time * 5.4;
+        mesh.position.y = 0.78 * Math.max(0.01, here);
+      }
       if (looks === 'shuttle') mesh.rotation.z = -0.22;
       mesh.scale.setScalar(looks === 'spotlight' ? 1 : Math.max(0.01, here));
     });
