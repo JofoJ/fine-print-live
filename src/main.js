@@ -41,6 +41,7 @@ import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
+import { PossessionView } from './render/possessionView.js';
 import { FindView } from './render/findView.js';
 import { OfferView } from './render/offerView.js';
 import { PartnerView } from './render/partnerView.js';
@@ -232,6 +233,7 @@ let glimpses = null; // the rooms that have been made out through glass
 let revolveView = null;
 let tideView = null;
 let gravityView = null;
+let possessionView = null;
 let walkwayView = null;
 let weatherView = null;
 let liveDropView = null;
@@ -411,6 +413,7 @@ function clearFloorView() {
   revolveView.dispose();
   tideView.dispose();
   gravityView.dispose();
+  possessionView.dispose();
   walkwayView.dispose();
   weatherView.dispose();
   liveDropView.dispose();
@@ -510,6 +513,7 @@ function showFloor() {
     scene: pipeline.scene, dungeon: floor.dungeon, waterOf, groundOf: lowGroundOf, isHidden, events: game.events, recipes: vfx.impacts.recipes,
   });
   gravityView = new GravityView({ scene: pipeline.scene, dungeon: floor.dungeon, isHidden, events: game.events, recipes: vfx.impacts.recipes });
+  possessionView = new PossessionView({ scene: pipeline.scene, isHidden });
   walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
   turfView = new TurfView({ scene: pipeline.scene, turf: game.turf, dungeon: floor.dungeon, doors: floor.interactables.doors, stations: floorView.stations });
   weatherView = new WeatherView({ scene: pipeline.scene, dungeon: floor.dungeon });
@@ -1216,6 +1220,7 @@ function frame(now) {
   safely('revolveView', () => revolveView.sync(game.revolves, seconds));
   safely('tideView', () => tideView.sync(game.tide, floor.enemies.enemies, seconds));
   safely('gravityView', () => gravityView.sync({ game, enemies: floor.enemies.enemies, doors: floor.interactables.doors ?? [], rooms: game.rooms }, seconds));
+  safely('possessionView', () => possessionView.sync({ contestants: game.contestants, enemies: floor.enemies.enemies }, seconds));
   safely('walkwayView', () => walkwayView.sync(floor.time));
   safely('weatherView', () => weatherView.sync(cameraFollow.current, seconds, pipeline.targetHeight / pipeline.isoCamera.viewHeight));
   safely('floor', () => floorView.animate?.(seconds));
