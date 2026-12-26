@@ -198,6 +198,11 @@ What to know about these:
 - Some margins reach past the limit, so those are likely inside it, not proven to be.
 - **No bot had both** a Retainer and another way to start, or a Rerun.
 
+**These were measured with bots that never shopped.** Until later that day a fault kept every bot in a season from buying, opening
+Parcels or refilling its belt. With that put right, the bot that plays like a person wins 262 of 300 runs, where it won 239 on
+the same seeds. The table has not been measured again, and Petty Cash and Catering are the likeliest to have changed.
+Milestone perks, which can be picked since then, make no difference that shows: 262 of 300 with them and without (±2.6 in 100).
+
 ## Settled
 
 1. One Retainer comes along at a time.
