@@ -30,6 +30,12 @@ const BEAT = 0.5;
 /** How large one is who has been made small, and how much larger for each enemy that makes one larger. Only the picture changes. */
 const SMALL = 0.6;
 const LARGER = 0.05;
+/** How long the hits of one moment are counted together, for applause. */
+const MOMENT = 0.3;
+/** How far from the edge of a mark somebody has to have been for it to be coming back. */
+const AWAY = 1.2;
+/** What the wheel gives, in turn. */
+export const PRIZES = Object.freeze(['blast', 'health', 'mp', 'time']);
 const EPSILON = 1e-6;
 
 const bestStat = ({ stats }) => STAT_NAMES.reduce((best, name) => (stats[name] > stats[best] ? name : best));
@@ -60,6 +66,12 @@ export class OddPerks {
     this.tiny = {}; // contestant id -> seconds left of being small
     this.kept = {}; // contestant id -> the Health it has been healed past full, and has yet to have
     this.counted = {}; // contestant id -> aimed skills since the last that was done over
+    this.hitLast = {}; // contestant id -> the id of the enemy it hit last
+    this.met = {}; // contestant id -> ids of the living enemies it has hit
+    this.clapped = {}; // contestant id -> { time, ids }: who it has hit in this moment, and what is left of it
+    this.laps = {}; // contestant id -> true once it has gone from the mark it left
+    this.wheel = {}; // contestant id -> how many prizes it has won
+    this.serves = null; // the contestant whose hit, in this very call, `sendback` has halved
     this.shares = []; // { id, targetId, amount, type }: what joined foes have coming
     const { events, combat } = ctx;
     events.on('dodge', (dodge) => this.#onDodge(dodge));
@@ -77,7 +89,7 @@ export class OddPerks {
   }
 
   #clear() {
-    Object.assign(this, { still: {}, paid: {}, rolled: {}, waits: {}, joined: {}, covered: {}, school: {}, changed: {}, owed: {}, was: {}, last: {}, swung: {}, tiny: {}, kept: {}, counted: {}, shares: [] });
+    Object.assign(this, { still: {}, paid: {}, rolled: {}, waits: {}, joined: {}, covered: {}, school: {}, changed: {}, owed: {}, was: {}, last: {}, swung: {}, tiny: {}, kept: {}, counted: {}, hitLast: {}, met: {}, clapped: {}, laps: {}, wheel: {}, shares: [] });
   }
 
   #contestant(id) {
@@ -118,23 +130,26 @@ export class OddPerks {
     return contestant?.body.alive ? 1 + LARGER * this.#crowd(contestant) : 1;
   }
 
-  /** What the size of a crowd, and how far off the one that is hit stands, are worth to a hit. */
+  /** What the size of a crowd, how far off the one that is hit stands, and not having hit it last, are worth to a hit. */
   #sized(source, target) {
     const contestant = this.#contestant(source?.id);
     if (!contestant) return 1;
-    const { body, derived: { odd: { crowded, far } } } = contestant;
+    const { body, derived: { odd: { crowded, far, other } } } = contestant;
     // From where they are: what they left on the floor is a source too, and has no place of its own.
     const off = far ? Math.min(1, Math.max(0, (Math.hypot(target.x - body.x, target.z - body.z) - far.from) / (far.to - far.from))) : 0;
-    return (crowded ? 1 + crowded.each * this.#crowd(contestant) : 1) * (far ? 1 + (far.dealt - 1) * off : 1);
+    return (crowded ? 1 + crowded.each * this.#crowd(contestant) : 1) * (far ? 1 + (far.dealt - 1) * off : 1)
+      * (other && this.hitLast[source.id] !== target.id ? other.dealt : 1);
   }
 
   /** And what the first two of those are worth against one, what being small is, and what one puts off. */
   #taken(target) {
     const odd = this.#contestant(target?.id)?.derived.odd;
     if (!odd) return 1;
-    const { stance, cover, defer, small } = odd;
+    const { stance, cover, defer, small, sendback } = odd;
     if (defer) this.softened = target.id;
-    return (defer ? 1 - defer.share : 1) * (small && this.tiny[target.id] > 0 ? small.taken : 1) * (this.#stands(target.id, stance) ? stance.taken : 1) * (cover && this.covered[target.id] ? cover.taken : 1);
+    const serves = Boolean(sendback) && !(this.waits[`${target.id} sendback`] > 0);
+    if (serves) this.serves = target.id;
+    return (serves ? sendback.taken : 1) * (defer ? 1 - defer.share : 1) * (small && this.tiny[target.id] > 0 ? small.taken : 1) * (this.#stands(target.id, stance) ? stance.taken : 1) * (cover && this.covered[target.id] ? cover.taken : 1);
   }
 
   /** Whether a dodge may do this again yet, and if so, from when. */
@@ -166,15 +181,34 @@ export class OddPerks {
   }
 
   /** Put off the rest of a hit, of which only a part has come off. */
-  #onContestantHit({ id, damage, dot, killed }) {
+  #onContestantHit(hit) {
+    const { id, damage, dot, killed } = hit;
     const defer = this.#contestant(id)?.derived.odd.defer;
     const isLess = this.softened === id && !dot;
     this.softened = null;
+    const serves = this.serves === id && !dot;
+    this.serves = null;
+    if (serves && !killed) this.#sendBack(hit);
     if (killed) delete this.owed[id];
     if (!dot && !killed) this.#giveBack(id, damage);
     if (!defer || !isLess || killed) return;
     const { amount = 0, next = BEAT } = this.owed[id] ?? {};
     this.owed[id] = { amount: amount + (damage * defer.share) / (1 - defer.share), time: defer.over, next };
+  }
+
+  /** Send the half of a hit that was not taken back along the way it came. */
+  #sendBack({ id, sourceId, type, dirX, dirZ }) {
+    const contestant = this.#contestant(id);
+    const sendback = contestant?.derived.odd.sendback;
+    if (!sendback || !this.#ready(id, 'sendback', sendback.every)) return;
+    const { body } = contestant;
+    const { x, z } = this.ctx.combat.byId(sourceId) ?? { x: body.x - dirX, z: body.z - dirZ };
+    const gap = Math.hypot(x - body.x, z - body.z);
+    const [toX, toZ] = gap > EPSILON ? [(x - body.x) / gap, (z - body.z) / gap] : [Math.sin(body.facing), Math.cos(body.facing)];
+    const record = recordFor(contestant, 'sent_back', sendback.power);
+    const effects = record.effects.map((effect) => (effect.kind === 'damage' ? { ...effect, type } : effect));
+    this.ctx.fields.spawnProjectile({ source: body, record: { ...record, effects }, x: body.x, z: body.z, dirX: toX, dirZ: toZ });
+    this.ctx.events.emit('sentBack', { id, x: body.x, z: body.z });
   }
 
   /** Keep what somebody is healed past full, as much as they have room for. */
@@ -288,8 +322,14 @@ export class OddPerks {
   #onHit({ sourceId, targetId, damage, type, dot, proc = false, comboStep }) {
     const contestant = this.#contestant(sourceId);
     if (!contestant || dot || proc) return;
-    const { swingHaste, joined, limelight, tread } = contestant.derived.odd;
+    const { swingHaste, joined, limelight, tread, other, firsts, applause } = contestant.derived.odd;
     const { combat, fields } = this.ctx;
+    if (other) this.hitLast[sourceId] = targetId;
+    if (firsts && !this.met[sourceId]?.includes(targetId)) {
+      (this.met[sourceId] ??= []).push(targetId);
+      hasten(contestant, firsts.hasten);
+    }
+    if (applause) this.#clap(contestant, targetId, applause);
     if (tread && this.#ready(sourceId, 'tread', tread.every)) {
       const { x, z } = combat.byId(targetId);
       fields.spawnZone({ source: contestant.body, record: recordFor(contestant, 'tread', tread.power), x, z });
@@ -311,11 +351,63 @@ export class OddPerks {
     held[targetId] = joined.seconds;
   }
 
+  /** Count who is hit in one moment, and applaud once there are enough. */
+  #clap({ id, body }, targetId, { least, hp, mp, every }) {
+    if (this.waits[`${id} applause`] > 0) return;
+    const { ids } = this.clapped[id] ??= { time: MOMENT, ids: [] };
+    if (!ids.includes(targetId)) ids.push(targetId);
+    if (ids.length < least) return;
+    delete this.clapped[id];
+    this.#ready(id, 'applause', every);
+    this.ctx.combat.heal(body, body.maxHp * hp);
+    body.mp = Math.min(body.maxMp, body.mp + mp);
+    this.ctx.events.emit('applauded', { id, x: body.x, z: body.z });
+  }
+
+  #markOf(id) {
+    return this.ctx.fields.zones.find(({ skillId, sourceId }) => skillId === 'lap_mark' && sourceId === id) ?? null;
+  }
+
+  /** Let somebody who has been away from their mark, and is back on it, have what it is worth. */
+  #lap(contestant) {
+    const { ctx } = this;
+    const { id, body, derived: { odd: { lap } } } = contestant;
+    if (!lap) return;
+    const mark = this.#markOf(id);
+    if (!mark || !body.alive) {
+      delete this.laps[id];
+      return;
+    }
+    const off = Math.hypot(body.x - mark.x, body.z - mark.z);
+    if (off > mark.radius + AWAY) this.laps[id] = true;
+    if (!this.laps[id] || off > mark.radius) return;
+    delete this.laps[id];
+    mark.duration = 0; // It is used up, and ends with the step.
+    const { x, z } = mark;
+    const record = recordFor(contestant, 'lap_run', lap.power);
+    resolveAttack(ctx, { source: body, record, origin: { x, z }, facing: body.facing });
+    body.mp = Math.min(body.maxMp, body.mp + lap.mp);
+    ctx.events.emit('gearWentOff', { id, on: 'lap', type: 'shock', x, z, radius: record.shape.radius, points: null });
+  }
+
+  /** Give the next prize of the four. */
+  #spin(contestant, { x, z }, { power, hp, mp, hasten: seconds }) {
+    const { id, body } = contestant;
+    const won = this.wheel[id] ?? 0;
+    this.wheel[id] = won + 1;
+    const prize = PRIZES[won % PRIZES.length];
+    if (prize === 'blast') this.ctx.fields.spawnZone({ source: body, record: recordFor(contestant, 'first_prize', power), x, z });
+    else if (prize === 'health') this.ctx.combat.heal(body, body.maxHp * hp);
+    else if (prize === 'mp') body.mp = Math.min(body.maxMp, body.mp + mp);
+    else hasten(contestant, seconds);
+    this.ctx.events.emit('wheelWon', { id, prize, x: body.x, z: body.z });
+  }
+
   #onCast({ id, skillId, x, z, aimX = x, aimZ = z }) {
     const contestant = this.#contestant(id);
     if (!contestant) return;
     const { body, derived } = contestant;
-    const { paid, rain, alternate, claim, large } = derived.odd;
+    const { paid, rain, alternate, claim, large, lap, wheel } = derived.odd;
     const { fields } = this.ctx;
     const cast = skillById(skillId);
     if (cast && canRepeat(cast)) {
@@ -323,6 +415,10 @@ export class OddPerks {
       if (large) this.#count(contestant, cast, { x: aimX, z: aimZ }, large);
     }
     if (rain && this.#ready(id, 'rain', rain.every)) fields.spawnZone({ source: body, record: ODD_RECORDS.own_rain, x: aimX, z: aimZ });
+    if (wheel && this.#ready(id, 'wheel', wheel.every)) this.#spin(contestant, { x: aimX, z: aimZ }, wheel);
+    if (lap && !this.#markOf(id) && this.#ready(id, 'lap', lap.every)) {
+      fields.spawnZone({ source: body, record: ODD_RECORDS.lap_mark, x: body.x, z: body.z });
+    }
     if (claim && this.#ready(id, 'claim', claim.every)) {
       fields.spawnZone({ source: body, record: recordFor(contestant, 'claimed_ground', claim.power), x: body.x, z: body.z });
     }
@@ -451,6 +547,11 @@ export class OddPerks {
     for (const held of Object.values(this.joined)) {
       for (const id of Object.keys(held)) if (!this.ctx.combat.byId(id)?.alive) delete held[id];
     }
+    for (const [id, clapped] of Object.entries(this.clapped)) {
+      clapped.time -= dt;
+      if (clapped.time <= EPSILON) delete this.clapped[id];
+    }
+    for (const [id, met] of Object.entries(this.met)) this.met[id] = met.filter((each) => this.ctx.combat.byId(each)?.alive);
     this.#share();
     this.#owe(dt);
     for (const contestant of this.ctx.game.contestants) {
@@ -458,6 +559,7 @@ export class OddPerks {
       this.#lean(contestant);
       this.#roll(contestant);
       this.#carry(contestant);
+      this.#lap(contestant);
       this.#late(contestant);
       this.#undo(contestant, dt);
       this.#solo(contestant, dt);
@@ -465,7 +567,7 @@ export class OddPerks {
   }
 
   snapshot() {
-    const { still, paid, rolled, waits, joined, covered, school, changed, owed, was, last, swung, tiny, kept, counted, shares } = this;
-    return structuredClone({ still, paid, rolled, waits, joined, covered, school, changed, owed, was, last, swung, tiny, kept, counted, shares });
+    const { still, paid, rolled, waits, joined, covered, school, changed, owed, was, last, swung, tiny, kept, counted, hitLast, met, clapped, laps, wheel, shares } = this;
+    return structuredClone({ still, paid, rolled, waits, joined, covered, school, changed, owed, was, last, swung, tiny, kept, counted, hitLast, met, clapped, laps, wheel, shares });
   }
 }

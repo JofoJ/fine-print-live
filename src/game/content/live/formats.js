@@ -41,4 +41,5 @@ export const ODD_KEYS = Object.freeze([
   'stance', 'rain', 'limelight', 'cover', 'alternate', 'claim',
   'late', 'defer', 'minute', 'undo', 'again',
   'far', 'tread', 'crowded', 'small', 'kept', 'fall', 'large',
+  'other', 'lap', 'sendback', 'firsts', 'applause', 'wheel',
 ]);
