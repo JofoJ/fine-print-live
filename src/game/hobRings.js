@@ -6,7 +6,8 @@
 // is that lingers, once for each side: so it is drawn and heard as any other warning is, a dodge takes one through
 // it, and monsters burn on it as well. All that is kept is plain data, `game.rings`:
 //   { roomId, at, id, phase: 'glow' | 'hot', clock }
-// where `at` is whose turn it is and `clock` the seconds of its phase, or null when no ring is on.
+// where `at` is whose turn it is and `clock` the seconds of its phase. It is there only while the room is being fought
+// in, so that no other floor's hash knows of it. No fight is ever saved, so a save holds nothing of it.
 
 /** The numbers to turn. `damage` is what each `tick` takes from a contestant, and `toMonsters` how many times that from the rest. */
 export const RINGS = Object.freeze({ first: 3, glow: 3, hot: 2.4, tick: 0.6, damage: 24, toMonsters: 8, burning: 2 });
@@ -29,11 +30,9 @@ export class HobRings {
     this.rings = [];
   }
 
-  /** `game.rings` stays null on a floor that has none. */
   load(dungeon) {
     this.rings = dungeon?.rings ?? [];
-    this.ctx.game.rings = null;
-    this.wait = RINGS.first;
+    delete this.ctx.game.rings;
   }
 
   update(dt) {
@@ -63,7 +62,7 @@ export class HobRings {
   /** The room is won, or everybody has gone: the gas is off, and nobody is burnt by a room that is over. */
   #putOut() {
     const { game, fields } = this.ctx;
-    game.rings = null;
+    delete game.rings;
     for (const zone of fields.zones) if (zone.skillId === SKILL) zone.harmless = true;
   }
 }

@@ -58,7 +58,6 @@ export class Game {
     this.gravity = newGravity(null); // which way the switches of the floor stand, where it has any: gravity.js
     this.tide = null; // { phase, clock } on a floor that the sea comes into: tide.js
     this.growth = null; // the lamps, and what has grown where none of them reaches, on a floor that has them: growth.js
-    this.rings = null; // which ring of the Hob is on, on the floor that has one: hobRings.js
     this.hardship = createHardship(); // who keeps falling where: hardship.js
     this.controlIdleSeconds = 0;
     this.progressAge = 0;

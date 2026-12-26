@@ -151,7 +151,7 @@ export const KITCHEN_SHAPES = {
   bigBanana: () => ({ solid: [tube(0xf0cc48, 0.27, [[-1.24, 0.5, 0.06], [-0.7, 0.3, 0.02], [0, 0.26, -0.04], [0.7, 0.32, 0], [1.2, 0.56, 0.08]], 12, 6), disc(WOOD_DARK, 0.1, 0.14, 0.22, [1.3, 0.64, 0.09], [0, 0, -0.9], 6), ball(0x5c4428, 0.15, [-1.28, 0.53, 0.06])], glow: [] }),
 
   // ---- The Cookery Books ---------------------------------------------------------------
-  bookPile: (n) => ({ solid: upTo(4, (i) => bookOn(CLOTHS[(n + i) % 5], [2.7 - i * 0.16, 0.42, 1.76 - i * 0.1], [some(i, n) * 0.1, i * 0.43, 0], (some(i, n + 1) - 0.5) * 0.14)), glow: [] }),
+  cookeryPile: (n) => ({ solid: upTo(4, (i) => bookOn(CLOTHS[(n + i) % 5], [2.7 - i * 0.16, 0.42, 1.76 - i * 0.1], [some(i, n) * 0.1, i * 0.43, 0], (some(i, n + 1) - 0.5) * 0.14)), glow: [] }),
   standingBooks: (n) => ({
     solid: upTo(5, (i) => { const [x, tall] = [-1.15 + i * 0.575, 2.3 + ((n + i * 3) % 4) * 0.2]; const color = CLOTHS[(n + i * 2) % 5]; return [box(color, [0.55, tall, 0.84], [x, tall / 2, 0]), box(PAPER, [0.42, 0.04, 0.72], [x, tall + 0.01, -0.03]), ...[0.32, 0.72, 0.8].map((y) => box(0xd8b050, [0.56, 0.05, 0.02], [x, tall * y, 0.425])), box(PAPER, [0.36, tall * 0.2, 0.02], [x, tall * 0.55, 0.425])]; }),
     glow: [],
@@ -275,7 +275,7 @@ export const KITCHEN_SHAPES = {
   },
   // One lamp, on a long flex. It hangs a little to the side of where it lights, as nobody would see the pie for it.
   tableLamp: () => ({
-    solid: [rod(IRON, 0.05, 5, [0, 13.2, 0]), disc(COPPER, 0.3, 1.9, 1.3, [0, 10, 0], undefined, 24), disc(COPPER_DARK, 0.34, 0.4, 0.5, [0, 10.8, 0]), ring(CHINA, 1.9, 0.08, [0, 9.36, 0], undefined, undefined, 24)],
+    solid: [rod(IRON, 0.05, 2.3, [0, 12.1, 0]), disc(COPPER, 0.3, 1.9, 1.3, [0, 10, 0], undefined, 24), disc(COPPER_DARK, 0.34, 0.4, 0.5, [0, 10.8, 0]), ring(CHINA, 1.9, 0.08, [0, 9.36, 0], undefined, undefined, 24)],
     glow: [ball(0xfff0c0, 0.62, [0, 9.36, 0]), disc(0xffd890, 1.7, 1.7, 0.04, [0, 9.4, 0], undefined, 24)],
   }),
   // The back of a chair pushed in at the table, a long way down.

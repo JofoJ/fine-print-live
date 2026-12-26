@@ -715,7 +715,7 @@ const FURNITURE = Object.freeze({
   a: { type: 'bigApple', width: 2, depth: 2, solid: { radius: 0.82 } },
   x: { type: 'plumPile', width: 2, depth: 2, solid: { radius: 0.84 }, low: true },
   z: { type: 'bigBanana', width: 3, depth: 1, solid: { halfX: 1.3, halfZ: 0.36 }, low: true },
-  Y: { type: 'bookPile', width: 3, depth: 2, solid: { halfX: 1.4, halfZ: 0.9 } },
+  Y: { type: 'cookeryPile', width: 3, depth: 2, solid: { halfX: 1.4, halfZ: 0.9 } },
   Q: { type: 'standingBooks', width: 3, depth: 1, solid: { halfX: 1.45, halfZ: 0.44 } },
   W: { type: 'recipeCard', width: 3, depth: 1, solid: { halfX: 1.3, halfZ: 0.3 }, low: true },
   w: { type: 'sinkPuddle', width: 4, depth: 3, pool: true },
@@ -770,11 +770,11 @@ function permitOf({ rooms, corridors }) {
  */
 const top = (x, z, width, depth) => ({ type: 'worktop', x: x + width / 2, z: z + depth / 2, width, depth });
 const tiles = (x, z, more = {}) => ({ type: 'tiledWall', x, z, ...more });
-/** Where the sun gets to, all of it from the one window. Painted on the ground, over the halls. */
+/** Where the sun gets to, all of it through the one pane. Painted on the ground, over the halls. */
 const sun = (x, z) => ({ type: 'sunPatch', x, z, halo: { pool: 11, glow: 'sunPatch' } });
 const LANDMARKS = Object.freeze([
   top(1, 20, 110, 31), top(1, 51, 33, 43), top(79, 51, 32, 33), top(8, 0, 22, 20), top(66, 10, 20, 10),
-  { type: 'sinkWindow', x: 46, z: 20.4 },
+  { type: 'sinkWindow', x: 48, z: 20.4 },
   tiles(63, 20), tiles(93, 20), tiles(107, 20),
   ...[32, 46, 60, 74, 88].map((z) => tiles(1.6, z, { runs: 'z' })),
   { type: 'greatKettle', x: 74, z: 16.6 },

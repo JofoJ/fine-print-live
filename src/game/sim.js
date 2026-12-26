@@ -904,6 +904,7 @@ export function createSim({
     tide,
     gravity,
     growth,
+    hobRings,
     /** What has been lobbed into a room, as [{ itemId }]. */
     placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,
