@@ -40,9 +40,9 @@ const shade = (radius) => paint(new THREE.CircleGeometry(radius, 24), SHADE, [0,
 const SHAPES = {
   // Upside down to dry, on three lumps of sugar.
   upturnedCup: (n) => [
-    turned(CHINA, [[1.5, 1], [1.54, 1.06], [1.44, 1.5], [1.22, 2.3], [0.86, 2.86], [0.72, 2.92]]), disc(CHINA, 0.7, 0.72, 0.1, [0, 2.95, 0]), ring(CHINA, 0.66, 0.07, [0, 3.02, 0]), ring(BLUE, 1.5, 0.05, [0, 1.2, 0]), ring(BLUE, 1.29, 0.035, [0, 2.1, 0]),
-    ...upTo(8, (i) => { const turn = i * 0.785 + n; return [ball(BLUE, 0.2, [Math.sin(turn) * 1.27, 1.66, Math.cos(turn) * 1.27])]; }),
-    ring(CHINA, 0.46, 0.12, [1.24, 1.9, 0.3], [0, -0.25, -1.45], 3.1, 14), ...props(1.3, (x, z, i) => [box(SUGAR, [0.44, 0.98, 0.44], [x, 0.49, z], [0, i * 0.7, 0])]),
+    turned(CHINA, [[1.5, 1], [1.54, 1.06], [1.44, 1.5], [1.22, 2.3], [0.86, 2.86], [0.72, 2.92]]), disc(CHINA, 0.7, 0.72, 0.1, [0, 2.95, 0], undefined, 16), ring(CHINA, 0.66, 0.07, [0, 3.02, 0], LYING, undefined, 16), ring(BLUE, 1.5, 0.05, [0, 1.2, 0], LYING, undefined, 22), ring(BLUE, 1.29, 0.035, [0, 2.1, 0], LYING, undefined, 22),
+    ...upTo(8, (i) => { const turn = i * 0.785 + n; return [paint(new THREE.SphereGeometry(0.2, 6, 3), BLUE, [Math.sin(turn) * 1.27, 1.66, Math.cos(turn) * 1.27])]; }),
+    ring(CHINA, 0.46, 0.12, [1.24, 1.9, 0.3], [0, -0.25, -1.45], 3.1, 10), ...props(1.3, (x, z, i) => [box(SUGAR, [0.44, 0.98, 0.44], [x, 0.49, z], [0, i * 0.7, 0])]),
   ],
   colander: () => [
     turned(COPPER, [[1.58, 1], [1.6, 1.08], [1.46, 1.5], [1.14, 2.2], [0.62, 2.66], [0.02, 2.78]]), ring(COPPER_DARK, 1.58, 0.075, [0, 1.05, 0]), ring(COPPER_DARK, 0.6, 0.09, [0, 2.76, 0]),

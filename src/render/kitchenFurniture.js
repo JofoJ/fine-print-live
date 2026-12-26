@@ -101,12 +101,68 @@ export const KITCHEN_SHAPES = {
     glow: [],
   }),
   // A plate that a pond would fit in, and a fork and a knife, for one. It is what the last fight is fought on.
-  placeSetting: () => ({
+  placeSetting: (n, { width, depth }) => {
+    const [halfX, halfZ] = [width / 2, depth / 2];
+    // Where it was folded in the press: a soft dip, with a dark side to it and a light one.
+    const crease = (along, at) => [[0.8, 0.003, 0, 0x9a9486], [0.11, 0.004, -0.06, 0x837d70], [0.12, 0.004, 0.07, 0xb8b2a4]].map(([wide, y, off, color]) => (
+      along ? sheet(color, [width - 0.2, wide], [0, y, at + off]) : sheet(color, [wide, depth - 0.2], [at + off, y, 0])));
+    const border = (inset, wide, color) => [-1, 1].flatMap((side) => [
+      sheet(color, [width - inset * 2 + wide, wide], [0, 0.005, side * (halfZ - inset)]), sheet(color, [wide, depth - inset * 2 - wide], [side * (halfX - inset), 0.005, 0]),
+    ]);
+    return {
+      solid: [
+        ...each([-7, 0, 7], (x) => crease(false, x)), ...each([-3.7, 3.7], (z) => crease(true, z)), ...border(1.3, 0.34, 0x5c78a4), ...border(1.75, 0.1, 0x7c92b4),
+        flat(0x8e887c, 5.2, [0.06, 0.006, 0.1], 48), flat(0xd8d6ce, 5.1, [0, 0.007, 0], 48), ...[[4.5, 4.86, BLUE], [4.2, 4.28, 0x6c90c4], [3.36, 3.42, 0x9ab0cc]].map(([from, to, color]) => paint(new THREE.RingGeometry(from, to, 48), color, [0, 0.009, 0], FLAT)),
+        ...upTo(16, (i) => [paint(new THREE.CircleGeometry(0.2, 10).scale(1, 1.7, 1), 0x6c90c4, [Math.sin(i * 0.3927) * 3.8, 0.009, Math.cos(i * 0.3927) * 3.8], [-Math.PI / 2, 0, i * 0.3927])]),
+      ],
+      glow: [],
+    };
+  },
+  // What it is laid with, each about as long as a tree is tall. The fork's points and the knife's lie to the north.
+  tableFork: () => ({
     solid: [
-      flat(0xb4b0a8, 5.16, [0, 0.003, 0.05], 48), flat(0xd8d6ce, 5.1, [0, 0.004, 0], 48), ...[[4.5, 4.86, BLUE], [4.2, 4.28, 0x6c90c4], [3.36, 3.42, 0x9ab0cc]].map(([from, to, color]) => paint(new THREE.RingGeometry(from, to, 48), color, [0, 0.006, 0], FLAT)),
-      ...upTo(16, (i) => [paint(new THREE.CircleGeometry(0.2, 10).scale(1, 1.7, 1), 0x6c90c4, [Math.sin(i * 0.3927) * 3.8, 0.006, Math.cos(i * 0.3927) * 3.8], [-Math.PI / 2, 0, i * 0.3927])]),
-      ...upTo(4, (i) => [sheet(0xa4acb2, [0.26, 2.9], [-8.22 + i * 0.48, 0.006, -3.9])]), sheet(0xa4acb2, [1.7, 1.5], [-7.5, 0.006, -1.9]), sheet(0xa4acb2, [0.52, 5], [-7.5, 0.007, 1.2]), flat(0xa4acb2, 0.74, [-7.5, 0.008, 4.2], 16),
-      sheet(0xa4acb2, [1.1, 5.4], [7.4, 0.006, -2.8]), sheet(0xc4ccd0, [0.24, 5.4], [6.96, 0.008, -2.8]), sheet(0xb8a888, [0.86, 4.6], [7.4, 0.007, 2.3]),
+      ...[-0.57, -0.19, 0.19, 0.57].flatMap((x) => [box(STEEL, [0.2, 0.2, 2.1], [x, 0.42, -3], [0.06, 0, 0]), ball(STEEL, 0.1, [x, 0.48, -4.06], [1, 1, 1.8])]),
+      box(STEEL, [1.36, 0.24, 0.7], [0, 0.38, -1.7]), ball(STEEL, 0.6, [0, 0.36, -1.2], [1, 0.34, 1.1]), box(STEEL, [0.3, 0.24, 3], [0, 0.42, 0.3], [-0.03, 0, 0]),
+      box(STEEL, [0.62, 0.24, 2.3], [0, 0.46, 2.7]), ball(STEEL, 0.5, [0, 0.46, 3.84], [1, 0.4, 0.9]), box(0xe8eef0, [0.09, 0.03, 4.6], [-0.1, 0.59, 1.6]), box(STEEL_DARK, [0.34, 0.03, 1.5], [0.04, 0.585, 3]),
+    ],
+    glow: [],
+  }),
+  tableKnife: () => ({
+    solid: [
+      box(STEEL, [0.96, 0.14, 5], [0, 0.34, -1.6], [0, 0, 0.1]), ball(STEEL, 0.48, [0, 0.34, -4.1], [1, 0.2, 1.36]), box(0xe8eef0, [0.1, 0.05, 5.4], [-0.45, 0.31, -1.7]), box(STEEL_DARK, [0.14, 0.2, 4.8], [0.44, 0.4, -1.5]),
+      box(COPPER_DARK, [0.86, 0.5, 0.3], [0, 0.36, 1.04]), box(0xe6d6b4, [0.8, 0.5, 3.1], [0, 0.36, 2.7]), ball(0xe6d6b4, 0.5, [0, 0.36, 4.24], [0.8, 0.5, 0.9]), ...[1.7, 3.6].map((z) => ball(COPPER, 0.13, [0, 0.62, z], [1, 0.4, 1])),
+    ],
+    glow: [],
+  }),
+  soupSpoon: () => ({
+    solid: [
+      ball(STEEL, 1, [-2, 0.36, 0], [1.3, 0.36, 0.74]), ball(0x98a4ac, 0.9, [-2.02, 0.56, 0], [1.24, 0.2, 0.66]), ball(0xe8eef0, 0.2, [-2.5, 0.73, -0.2], [2, 0.2, 0.7]),
+      box(STEEL, [2.6, 0.22, 0.28], [0.4, 0.46, 0], [0, 0, 0.03]), box(STEEL, [1.6, 0.22, 0.58], [2.2, 0.5, 0]), ball(STEEL, 0.46, [2.92, 0.5, 0], [0.9, 0.4, 0.92]), box(0xe8eef0, [3.4, 0.03, 0.08], [1.2, 0.62, -0.08]),
+    ],
+    glow: [],
+  }),
+  // Half full. Above the water one sees only its edges.
+  waterGlass: () => ({
+    solid: [
+      disc(0xc8dce2, 0.98, 0.92, 0.34, [0, 0.17, 0], undefined, 12), disc(0x8cb8ca, 1.08, 0.98, 2.1, [0, 1.38, 0], undefined, 12), flat(0xc4e2ea, 1.07, [0, 2.44, 0], 12), ring(0xecf6f8, 1.07, 0.045, [0, 2.44, 0], LYING, undefined, 12),
+      ...upTo(6, (i) => { const turn = i * 1.047 + 0.3; return [tube(0xdcecf0, 0.045, [[Math.sin(turn) * 0.97, 0.3, Math.cos(turn) * 0.97], [Math.sin(turn) * 1.12, 2.4, Math.cos(turn) * 1.12], [Math.sin(turn) * 1.2, 4, Math.cos(turn) * 1.2]], 3, 4)]; }),
+      ring(0xecf6f8, 1.2, 0.07, [0, 4, 0], LYING, undefined, 24),
+    ],
+    glow: [],
+  }),
+  tableCandle: () => ({
+    solid: [
+      turned(STEEL, [[0.86, 0], [0.88, 0.12], [0.5, 0.34], [0.2, 0.6], [0.3, 0.84], [0.2, 1.06], [0.56, 1.34], [0.62, 1.42], [0.4, 1.44]], [0, 0, 0], 14), ring(STEEL_DARK, 0.88, 0.05, [0, 0.12, 0], LYING, undefined, 14),
+      disc(0xf6ead0, 0.36, 0.4, 2.9, [0, 2.88, 0], undefined, 12), flat(0xfff2cc, 0.35, [0, 4.335, 0], 12), rod(IRON, 0.04, 0.3, [0, 4.46, 0]),
+      ...upTo(5, (i) => { const [turn, long] = [i * 1.3, 0.5 + some(i, 5) * 1]; return [ball(0xfdf4de, 0.11, [Math.sin(turn) * 0.38, 4.3 - long / 2, Math.cos(turn) * 0.38], [1, long * 4.6, 1])]; }),
+    ],
+    glow: [ball(FLAME, 0.2, [0, 4.86, 0], [0.8, 1.9, 0.8]), ball(0xff9a3a, 0.13, [0, 4.64, 0])],
+  }),
+  // Linen, rolled, with a ring to keep it so. The ring has somebody's initial on it, worn nearly flat.
+  rolledNapkin: () => ({
+    solid: [
+      disc(0xe4dfd2, 0.56, 0.6, 5.4, [0, 0.56, 0], ACROSS, 12), ...each([-2.3, -2.02, 2.02, 2.3], (x) => [disc(0x5c78a4, 0.605, 0.605, 0.1, [x, 0.56, 0], ACROSS, 12)]), ...each([-2.71, 2.71], (x) => [ring(0xb0a898, 0.36, 0.05, [x, 0.56, 0], [0, Math.PI / 2, 0], undefined, 10), ring(0xb0a898, 0.16, 0.05, [x, 0.56, 0], [0, Math.PI / 2, 0], undefined, 8)]),
+      box(0xcfc8b8, [5.2, 0.05, 0.1], [0, 1.02, 0.36], [0.7, 0, 0]), disc(STEEL, 0.66, 0.66, 0.7, [0, 0.7, 0], ACROSS, 16), ...each([-0.35, 0.35], (x) => [ring(STEEL_DARK, 0.66, 0.045, [x, 0.7, 0], [0, Math.PI / 2, 0], undefined, 16)]), box(STEEL_DARK, [0.3, 0.02, 0.05], [0, 1.37, 0]), box(STEEL_DARK, [0.05, 0.02, 0.3], [0, 1.37, 0]),
     ],
     glow: [],
   }),
@@ -116,7 +172,7 @@ export const KITCHEN_SHAPES = {
     solid: [
       ...[[0, 0, 1.24, 1.48], [-0.8, -0.3, 0.98, 1.1], [0.85, 0.3, 0.98, 1.08]].map(([x, z, r, wide], i) => paint(new THREE.CircleGeometry(r, 22).scale(wide * 0.86, 1, 1), 0x86b4c8, [x, 0.006 + i * 0.001, z], FLAT)),
       paint(new THREE.CircleGeometry(0.86, 18).scale(1.6, 0.7, 1), 0xa2ccd8, [0.05, 0.011, -0.1], FLAT), sheet(0xe6f6f8, [0.9, 0.05], [-0.5, 0.014, -0.7], 0.2), sheet(0xe6f6f8, [0.4, 0.04], [0.2, 0.014, -0.86], 0.1),
-      ...LIDS.flatMap(({ x, z, radius }, i) => [disc(i ? COPPER : STEEL, radius - 0.03, radius, 0.05, [x, 0.03, z], undefined, 20), ring(i ? COPPER_DARK : STEEL_DARK, radius * 0.72, 0.02, [x, 0.056, z])]), ...upTo(3, (i) => [ball(0xb8dce6, 0.07, [Math.sin(i * 2.2 + n) * 1.7, 0.02, 1.2 - i * 0.1], [1.3, 0.4, 1])]),
+      ...LIDS.flatMap(({ x, z, radius }, i) => [disc(i ? COPPER : STEEL, radius - 0.03, radius, 0.05, [x, 0.03, z], undefined, 20), paint(new THREE.RingGeometry(radius * 0.69, radius * 0.75, 16), i ? COPPER_DARK : STEEL_DARK, [x, 0.058, z], FLAT)]), ...upTo(3, (i) => [ball(0xb8dce6, 0.07, [Math.sin(i * 2.2 + n) * 1.7, 0.02, 1.2 - i * 0.1], [1.3, 0.4, 1])]),
     ],
     glow: [],
   }),
@@ -163,7 +219,7 @@ export const KITCHEN_SHAPES = {
   }),
 
   // ---- The Draining Board ----------------------------------------------------------------
-  plateRack: (n) => ({ solid: [...[-0.32, 0.32].flatMap((z) => [box(WOOD, [3.8, 0.12, 0.1], [0, 0.14, z]), box(WOOD, [3.8, 0.1, 0.08], [0, 1.1, z])]), ...upTo(6, (i) => each([-0.32, 0.32], (z) => [rod(WOOD, 0.045, 1.1, [-1.8 + i * 0.72, 0.6, z])])), ...upTo(4, (i) => { const x = -1.44 + i * 0.72 + (i > 1 ? 0.72 : 0); return [disc(CHINA, 1, 1, 0.07, [x, 1.16, 0], [0, 0, Math.PI / 2 - 0.12], 20).scale(1, 1, 0.42), disc((n + i) % 2 ? BLUE : BLUE_DARK, 0.84, 0.84, 0.085, [x, 1.16, 0], [0, 0, Math.PI / 2 - 0.12], 20).scale(1, 1, 0.42)]; })], glow: [] }),
+  plateRack: (n) => ({ solid: [...[-0.32, 0.32].flatMap((z) => [box(WOOD, [3.8, 0.12, 0.1], [0, 0.14, z]), box(WOOD, [3.8, 0.1, 0.08], [0, 1.1, z])]), ...upTo(6, (i) => each([-0.32, 0.32], (z) => [box(WOOD, [0.08, 1.1, 0.08], [-1.8 + i * 0.72, 0.6, z])])), ...upTo(4, (i) => { const x = -1.44 + i * 0.72 + (i > 1 ? 0.72 : 0); return [disc(CHINA, 1, 1, 0.07, [x, 1.16, 0], [0, 0, Math.PI / 2 - 0.12], 14).scale(1, 1, 0.42), disc((n + i) % 2 ? BLUE : BLUE_DARK, 0.84, 0.84, 0.085, [x, 1.16, 0], [0, 0, Math.PI / 2 - 0.12], 14).scale(1, 1, 0.42)]; })], glow: [] }),
   bigSponge: (n) => ({ solid: [box(0xf0c84c, [2.54, 0.62, 0.86], [0, 0.31, 0]), box(0x4c8a58, [2.56, 0.16, 0.88], [0, 0.7, 0]), ...upTo(10, (i) => [ball(0xc89a2e, 0.06 + some(i, n) * 0.04, [(some(i, n + 2) - 0.5) * 2.2, 0.14 + some(i, n + 3) * 0.36, 0.43], [1, 1, 0.3])]), ...upTo(4, (i) => [ball(0xe8f4f8, 0.13, [(some(i, n + 4) - 0.5) * 2, 0.8, (some(i, 6) - 0.5) * 0.6])])], glow: [] }),
 
   // ---- The Cold Shelf ----------------------------------------------------------------------
@@ -184,7 +240,7 @@ export const KITCHEN_SHAPES = {
   breadCrust: (n) => ({ solid: [ball(CRUST, 0.96, [0, 0.52, 0], [1.42, 0.62, 0.84]), ball(CRUMB, 0.8, [0.72, 0.48, 0.12], [0.66, 0.68, 0.84]), ...upTo(3, (i) => [box(0xd89c54, [0.13, 0.05, 1.0], [-0.72 + i * 0.42, 1.06 - Math.abs(i - 1) * 0.04, 0], [0, 0.4, 0.2 - i * 0.16])]), ...upTo(5, (i) => [crumb(i, n, 2.8, 1.7)])], glow: [] }),
 
   // ---- All over ---------------------------------------------------------------------------------
-  cottonReel: (n) => ({ solid: [disc(WOOD_PALE, 0.76, 0.76, 0.16, [0, 0.08, 0], undefined, 18), disc(THREADS[n % 4], 0.6, 0.6, 0.94, [0, 0.62, 0], undefined, 18), ...upTo(4, (i) => [ring(THREADS[n % 4], 0.6, 0.04, [0, 0.28 + i * 0.22, 0], [Math.PI / 2 + 0.05, 0, 0])]), disc(WOOD_PALE, 0.76, 0.76, 0.16, [0, 1.16, 0], undefined, 18), flat(WOOD_DARK, 0.16, [0, 1.245, 0], 12)], glow: [] }),
+  cottonReel: (n) => ({ solid: [disc(WOOD_PALE, 0.76, 0.76, 0.16, [0, 0.08, 0], undefined, 18), disc(THREADS[n % 4], 0.6, 0.6, 0.94, [0, 0.62, 0], undefined, 18), ...upTo(4, (i) => [ring(THREADS[n % 4], 0.6, 0.04, [0, 0.28 + i * 0.22, 0], [Math.PI / 2 + 0.05, 0, 0], undefined, 14)]), disc(WOOD_PALE, 0.76, 0.76, 0.16, [0, 1.16, 0], undefined, 18), flat(WOOD_DARK, 0.16, [0, 1.245, 0], 12)], glow: [] }),
   matchbox: (n) => ({ solid: [box(n % 2 ? 0xd8a23c : 0x3a6a9a, [1.5, 0.48, 0.82], [-0.08, 0.24, 0]), box(PAPER, [0.9, 0.012, 0.56], [-0.08, 0.487, 0]), box(RED, [0.5, 0.014, 0.3], [-0.08, 0.49, 0]), box(0x5c4434, [1.5, 0.3, 0.02], [-0.08, 0.24, 0.415]), box(WOOD_PALE, [0.24, 0.34, 0.7], [0.76, 0.2, 0]), ...[-0.2, 0, 0.2].map((z) => ball(RED, 0.055, [0.82, 0.4, z]))], glow: [] }),
   clothesPeg: () => ({ solid: [box(WOOD_PALE, [1.76, 0.14, 0.18], [0, 0.18, -0.12], [0, 0.07, 0]), box(WOOD_PALE, [1.76, 0.14, 0.18], [0, 0.18, 0.12], [0, -0.07, 0]), ring(STEEL_DARK, 0.17, 0.04, [0.1, 0.18, 0], [0, Math.PI / 2, 0], undefined, 12), box(STEEL_DARK, [0.34, 0.05, 0.42], [0.1, 0.28, 0])], glow: [] }),
   saltCellar: (n) => ({ solid: [turned(n % 2 ? CHINA : 0xdce4e8, [[0.62, 0], [0.66, 0.1], [0.56, 1.1], [0.44, 1.5]], [0, 0, 0], 8), turned(STEEL, [[0.48, 1.5], [0.48, 1.66], [0.3, 1.92], [0.02, 2]], [0, 0, 0], 12), ring(BLUE, 0.6, 0.04, [0, 0.5, 0]), ...upTo(5, (i) => [ball(IRON, 0.04, [Math.sin(i * 1.257) * 0.17, 1.96, Math.cos(i * 1.257) * 0.17])])], glow: [] }),
@@ -206,13 +262,14 @@ export const KITCHEN_SHAPES = {
   worktop: (n, { width, depth }) => {
     const [half, deep, UNDER] = [width / 2, depth / 2, -17.4];
     const boards = Math.round(depth / 2.6);
+    const knob = (radius, at) => paint(new THREE.SphereGeometry(radius, 6, 3), COPPER, at); // Never seen from nearer than 15 metres.
     const front = (long, at, turn) => {
       const doors = Math.max(1, Math.round(long / 7));
       const wide = long / doors;
       const place = (part) => part.rotateY(turn).translate(...at);
       return [place(box(0x9a744a, [long, 0.7, 0.3], [0, -0.42, 0.06])), place(box(0x5a7a88, [long, 16.6, 0.1], [0, -9, -0.12])), ...upTo(doors, (i) => {
         const x = -long / 2 + (i + 0.5) * wide;
-        return [place(box(0x86a4ac, [wide - 0.5, 11.4, 0.14], [x, -9.6, 0])), place(box(0x749299, [wide - 2, 9.6, 0.1], [x, -9.6, 0.06])), place(box(0x86a4ac, [wide - 0.5, 2.1, 0.14], [x, -2.3, 0])), place(ball(COPPER, 0.34, [x + (i % 2 ? -1 : 1) * (wide / 2 - 0.9), -5.4, 0.3])), place(ball(COPPER, 0.3, [x, -2.3, 0.3]))];
+        return [place(box(0x86a4ac, [wide - 0.5, 11.4, 0.14], [x, -9.6, 0])), place(box(0x749299, [wide - 2, 9.6, 0.1], [x, -9.6, 0.06])), place(box(0x86a4ac, [wide - 0.5, 2.1, 0.14], [x, -2.3, 0])), place(knob(0.34, [x + (i % 2 ? -1 : 1) * (wide / 2 - 0.9), -5.4, 0.3])), place(knob(0.3, [x, -2.3, 0.3]))];
       })];
     };
     return {
@@ -235,7 +292,7 @@ export const KITCHEN_SHAPES = {
       box(CHINA, [17.4, 0.5, 1.5], [0, 0.66, 0]), box(0xb8b4a4, [17, 0.6, 0.2], [0, 0.2, -0.3]), ...[-8.2, 8.2].map((x) => box(CHINA, [0.7, 12, 0.6], [x, 6.6, -0.4])), box(CHINA, [17.1, 0.7, 0.6], [0, 12.4, -0.4]), ...[-2.7, 2.7].map((x) => box(CHINA, [0.36, 11.4, 0.4], [x, 6.6, -0.4])), box(CHINA, [16, 0.36, 0.4], [0, 4.5, -0.4]), box(CHINA, [16, 0.36, 0.4], [0, 8.4, -0.4]),
       ...each([-9.1, 9.1], (x) => upTo(3, (i) => [box(i % 2 ? 0xc84a3a : 0xe8e0cc, [0.8, 11.4, 0.24], [x + (i - 1) * 0.7, 6.8, 0.1 + (i % 2) * 0.16])])), rod(COPPER, 0.13, 20.6, [0, 12.8, 0.4], ACROSS),
       // Two pots of herbs on the sill, and the tap.
-      ...each([-6.6, 6.7], (x) => [disc(0xb8683c, 0.6, 0.46, 1.1, [x, 1.4, 0.1]), ...upTo(6, (i) => [ball(i % 2 ? GREEN : 0x7aa850, 0.44, [x + Math.sin(i * 1.05) * 0.42, 2.3 + (i % 3) * 0.26, 0.1 + Math.cos(i * 1.05) * 0.34])])]),
+      ...each([-6.6, 6.7], (x) => [disc(0xb8683c, 0.6, 0.46, 1.1, [x, 1.4, 0.1]), ...upTo(6, (i) => [paint(new THREE.SphereGeometry(0.44, 6, 4), i % 2 ? GREEN : 0x7aa850, [x + Math.sin(i * 1.05) * 0.42, 2.3 + (i % 3) * 0.26, 0.1 + Math.cos(i * 1.05) * 0.34])])]),
       tube(COPPER, 0.3, [[0, 0, 0.9], [0, 2.4, 0.9], [0, 3.4, 1.2], [0, 3.2, 1.9], [0, 2.7, 2.1]], 16, 8), ...each([-1.6, 1.6], (x) => [rod(COPPER_DARK, 0.2, 1, [x, 0.5, 0.9]), box(CHINA, [1, 0.22, 0.22], [x, 1.1, 0.9]), box(CHINA, [0.22, 0.22, 1], [x, 1.1, 0.9])]),
     ],
     // The sky a while before eight, from the hills up. The sun is low, and is going down behind the tap.
