@@ -51,6 +51,16 @@ test('what a crate of any floor holds can be used', () => {
   }
 });
 
+test('from Floor 10 on, five crates or more of a floor hold gear of that floor, and no two the same', () => {
+  for (const { number, build } of Object.values(FLOORS).filter((floor) => floor.number >= 10)) {
+    const crates = [...build({ seed: 'crates' }).plans.values()].flatMap(({ chestSlots }) => chestSlots);
+    const held = crates.flatMap(({ loot }) => loot?.gear ?? []);
+    assert.ok(held.length >= 5, `Floor ${number} has ${held.length}`);
+    assert.equal(new Set(held).size, held.length, `Floor ${number}`);
+    for (const id of held) assert.equal(GEAR[id].floor, number, `Floor ${number}: ${id}`);
+  }
+});
+
 test('an item that does nothing yet does not come out of a crate', () => {
   const sim = floorSim();
   assert.equal(ITEMS.toner_cartridge.live, false);
