@@ -222,6 +222,22 @@ test('Low Orbit has a piece for what it breathes by, and one for whoever is coun
   assert.ok(apart > 1 && apart < 1.05, `nearly a second, and not one: ${apart}`);
 });
 
+test('the Glasshouse has a tune that ends and comes up again higher, and a dance for its gardener', () => {
+  const songs = songsOf(13);
+  assert.deepEqual(Object.keys(songs), ['floor', 'boss', 'head_gardener']);
+  for (const layer of PARTS.last.layers) assert.ok(songs.head_gardener.layers[layer], layer);
+  assert.ok(songs.head_gardener.bpm > songs.floor.bpm * 1.2);
+  const { bpm, beats, layers: { boss: { notes } } } = songs.boss;
+  const bar = (beats * 60) / bpm;
+  const bedOf = ({ start }) => Math.floor(start / (bar * 8) + 1e-6);
+  const beds = [0, 1, 2].map((bed) => notes.filter((note) => note.voice === 'brass' && bedOf(note) === bed).map(({ midi }) => midi));
+  assert.ok(beds[0].length > 20);
+  assert.deepEqual(beds.slice(1), [3, 6].map((up) => beds[0].map((midi) => midi + up)));
+  // Once the last bar of each has begun, only the roots go on, and what stirs in the next bed.
+  const after = notes.filter(({ start }) => (start / bar + 1e-6) % 8 > 7.01);
+  assert.deepEqual([...new Set(after.map(({ voice, drum }) => voice ?? drum))].sort(), ['bass', 'glock']);
+});
+
 test('the music is told by the rooms, the bosses and who is down', () => {
   const body = { alive: true };
   const enemies = new Map([['b', { boss: true, alive: true, roomId: 2, phase: 1 }]]);
