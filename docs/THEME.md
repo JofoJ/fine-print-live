@@ -449,6 +449,11 @@ where the detail lives.
   the Ground, the Gardener and the Off-Duty Astronaut. What the Gardener gives is a Seed, Mind Made
   Up. Nobody up there says how long they have been, and nobody is a joke about anybody who has
   really gone. Claude's calls.
+- 2026-12-25: Floor 12, Holding Over, in pictures and sound. The village has put the show's machines to
+  work: flight cases are houses, hens live in monitors, the till sells turnips. The Receiver's things are
+  tied in pink ribbon with a bow, and he is courteous on paper ("Received, with thanks."). The floor's
+  tune is Lesser Haven's in a major key, on brass; the Receiver has it in the minor, in tune. The line
+  under the title is "The lease has ended. Nobody has left." Claude's calls.
 
 ## Sources
 

@@ -245,6 +245,17 @@ A piece of furniture whose drawing gives `gravity: { light }` is a switch, one t
 
 A look may give `across` to its `around`, the metres to a picture, and a `glow`, the paint of the light under lamps that name none. `STYLES_OF` in `traces.js` is for a look whose rooms have the names of another's.
 
+### Holding Over, as it is seen and heard
+
+All of it follows from `game.holding` each frame, so a saved floor is drawn as it stands; only a machine's first start, the outcome on the notice and the sounds come from events. Nothing here changes state, and a floor with no `game.holding` has none of it.
+
+- **The greens.** `holdingView.js` stands lamps along a green's edges. Held: lamps up and lit, bunting hoisted, the machine going. Lost: lamps drooped and dark, a ribbon crossed round it with a bow on each length, the stations of its town done up. Yet to be won: neither. `holdingMachines.js` moves the machines; each finds its prop by type (`MACHINE_PROPS`), so a map only has to place one in the plan of a room or a hall. A town is matched to a green by the id or the name of one in `dungeon.world.towns`.
+- **The hour** is `hourOf`, the share of greens ever won. The view glides to it, and `main.js` hands it to `lightAt` and to the country's `setHour`. The mood of the world has to be `'afternoon'`. A look with no `late` has the light it always had.
+- **On the screen.** `noticeCard.js` is the paper; `floorMap.js` has the marks and the hands. The sounds are in `sounds.js` by the names of the events, and a held green hums in `scene.js`.
+- **To see it** without the rule or the map: `node scripts/show-holding.mjs <folder>` puts a stand-in where Floor 9 is and takes pictures of made-up states. `scripts/holding/standIn.js` has what each piece of the furniture blocks.
+
+`holdingSights.test.mjs` asks the shapes, the states, the count of meshes and the card; `holdingSounds.test.mjs` the events and the hum. Neither can say whether a lost green is told from a held one at a glance: look at the pictures.
+
 ### Halls, glass and ways back
 
 A drawn floor has more than rooms, for any floor that asks for it:
