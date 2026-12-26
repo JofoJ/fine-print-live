@@ -9,10 +9,10 @@
 // the key is, is shut until five of the nine have been won, whichever they are. The Deed Hall is
 // the last.
 //
-//   d, f, n  what the three machines are drawn as until they have looks of their own
-//   u  a measuring stick   H  hay, stacked   the rest: demisedPremises.js and hillEstate.js
+//   H  hay, stacked   a Greek letter  what the show left: HOLDING_FURNITURE   the rest: demisedPremises.js and hillEstate.js
 
 import { HELD_TOWNS, HOLDING_MONSTERS } from '../../game/content/live/holding.js';
+import { HOLDING_SIGNS } from '../../game/content/live/people/holdingOver.js';
 import { residentsOn } from '../../game/content/live/people/index.js';
 import { HOLDING_THEME } from '../themes.js';
 import { worldFloor } from '../worldFloor.js';
@@ -30,11 +30,11 @@ function laid(width, depth, marks) {
 const TOWNS = Object.freeze([
   {
     name: 'Lesser Haven', role: 'start', style: 'town', town: 'lesser_haven',
-    over: laid(38, 22, [[12, 1, '####'], [12, 2, '####'], [12, 3, '####'], [13, 4, 'C6'], [31, 9, 'K'], [26, 21, 'zz']]),
+    over: laid(38, 22, [[12, 1, '####'], [12, 2, '####'], [12, 3, '####'], [9, 1, 'A'], [13, 4, 'C6'], [31, 9, 'K'], [26, 21, 'zz'], [2, 8, 'ξ'], [22, 10, 'β_'], [35, 11, 'α'], [27, 12, 'γ__']]),
   },
-  { name: 'The Lower Town', role: 'safe', style: 'town', town: 'lower_town', over: laid(34, 16, [[30, 4, 'K']]) },
-  { name: 'Keepside', role: 'safe', style: 'town', town: 'keepside', over: laid(34, 18, [[31, 5, 'K'], [26, 8, 'U_H'], [26, 9, 'U_']]) },
-  { name: 'Makeshift', role: 'safe', style: 'town', town: 'makeshift', over: laid(34, 16, [[28, 4, 'K']]) },
+  { name: 'The Lower Town', role: 'safe', style: 'town', town: 'lower_town', over: laid(34, 16, [[30, 4, 'K'], [2, 7, 'β_'], [7, 7, 'λ'], [18, 7, 'α'], [13, 13, 'γ__'], [30, 12, 'κ_'], [29, 14, 'ι']]) },
+  { name: 'Keepside', role: 'safe', style: 'town', town: 'keepside', over: laid(34, 18, [[31, 5, 'K'], [26, 8, 'U_H'], [26, 9, 'U_'], [5, 9, 'δ_'], [16, 7, 'ζ'], [20, 7, 'θ'], [9, 14, 'ν__'], [13, 16, 'μ']]) },
+  { name: 'Makeshift', role: 'safe', style: 'town', town: 'makeshift', over: laid(34, 16, [[28, 4, 'K'], [4, 9, 'η'], [6, 7, 'θ'], [18, 6, 'μ'], [23, 8, 'ζ'], [25, 6, 'κ_'], [28, 10, 'γ__']]) },
 ]);
 
 /** A green has a machine standing on it, and posts for six. */
@@ -47,11 +47,11 @@ const GREENS = Object.freeze([
       '...................',
       '...*.....*.....*...',
       '...................',
+      '................δ_.',
+      '........σ__........',
+      '........___........',
       '...................',
-      '...................',
-      '.............d.....',
-      '...................',
-      '...................',
+      '.κ_................',
       '...................',
       '...*.....*.....*...',
       '.......X...........',
@@ -67,8 +67,8 @@ const GREENS = Object.freeze([
       '...*...*....*...',
       '................',
       '................',
-      '..........f.....',
-      '................',
+      '.......τ_.......',
+      '.λ.....__.....μ.',
       '................',
       '................',
       '...*...*....*...',
@@ -84,12 +84,12 @@ const GREENS = Object.freeze([
       '..............',
       '..*...*....*..',
       '..............',
+      '.....υ__......',
+      '.θ...___....η.',
+      '.....___......',
       '..............',
-      '........n.....',
       '..............',
-      '..............',
-      '..............',
-      '..*...*....*..',
+      '..*...*....*.J',
       '....X.........',
       '.............x',
     ],
@@ -100,7 +100,7 @@ const GREENS = Object.freeze([
 const COUNTRY_ROOMS = Object.freeze([
   {
     name: 'The Turnip Barn', x: 172, z: 72, style: 'open', helps: 'lower_town',
-    loot: { gold: 390, items: { stim_injector: 1, frag_grenade: 1 } },
+    loot: { gold: 390, items: { stim_injector: 1, frag_grenade: 1 }, gear: ['charged_turnip'] },
     rows: [
       '..............',
       '..H........H..',
@@ -111,7 +111,7 @@ const COUNTRY_ROOMS = Object.freeze([
       '..............',
       '..............',
       '...*......*...',
-      '..............',
+      '............β_',
       '.......X......',
       '..H........H..',
       '..............',
@@ -119,21 +119,21 @@ const COUNTRY_ROOMS = Object.freeze([
   },
   {
     name: 'The Revolving Mill', x: 111, z: 53, style: 'open', helps: 'lower_town',
-    loot: { gold: 390, items: { stasis_plate: 1, stim_injector: 1 } },
+    loot: { gold: 390, items: { stasis_plate: 1, stim_injector: 1 }, gear: ['force_field_smock'] },
     rows: [
       'x...........x',
       '.............',
       '..*......*...',
+      '.....ε__.....',
+      '.....___.....',
+      '..*..___.*...',
       '.............',
-      '.............',
-      '..*......*...',
-      '......X......',
-      '.............',
+      '...X.........',
     ],
   },
   {
     name: 'The Lost Flock', x: 87, z: 96, style: 'open', helps: 'keepside',
-    loot: { gold: 400, items: { panacea: 1, explosive_rune: 1 } },
+    loot: { gold: 400, items: { panacea: 1, explosive_rune: 1 }, gear: ['following_lantern'] },
     rows: [
       'x............x',
       '..............',
@@ -143,7 +143,7 @@ const COUNTRY_ROOMS = Object.freeze([
       '......H.......',
       '..............',
       '...*......*...',
-      '..............',
+      '............ι.',
       '...X..........',
       '..............',
       'x............x',
@@ -151,14 +151,14 @@ const COUNTRY_ROOMS = Object.freeze([
   },
   {
     name: 'The Lit Beans', x: 68, z: 79, style: 'open', helps: 'keepside',
-    loot: { gold: 410, items: { healing_potion: 1, pocket_storm: 1 } },
+    loot: { gold: 410, items: { healing_potion: 1, pocket_storm: 1 }, gear: ['raining_hat'] },
     rows: [
       'x.............x',
       '...............',
       '...............',
       '...*.......*...',
-      '...............',
-      '....j.....j....',
+      '.ζ...........ζ.',
+      '....δ_...δ_....',
       '...............',
       '...............',
       '...*.......*...',
@@ -169,10 +169,10 @@ const COUNTRY_ROOMS = Object.freeze([
   },
   {
     name: 'The Show Castle, Let', x: 44, z: 122, style: 'castle', indoors: true, doors: [{ side: 'east', at: 6 }], helps: 'makeshift',
-    loot: { gold: 440, items: { phoenix_feather: 1 } },
+    loot: { gold: 440, items: { phoenix_feather: 1 }, gear: ['both_hands'] },
     rows: [
       'a...............a',
-      '.................',
+      '.ρ.............ρ.',
       '.................',
       '...*.........*...',
       '.................',
@@ -183,26 +183,26 @@ const COUNTRY_ROOMS = Object.freeze([
       '.................',
       '...*.........*...',
       '......X..........',
-      '.................',
+      '.ξ...........ν__.',
       'a...............a',
     ],
   },
   {
     name: 'The Rigging Yard', x: 42, z: 150, style: 'open', helps: 'makeshift',
-    loot: { gold: 410, items: { frag_grenade: 1, panacea: 1 } },
+    loot: { gold: 410, items: { frag_grenade: 1, panacea: 1 }, gear: ['wall_backed_boots'] },
     rows: [
       'x...............x',
       '.................',
       '.................',
       '...*.........*...',
       '.................',
-      '.....H...........',
-      '...........H.....',
+      '.....η...........',
+      '...........η.....',
       '.................',
       '...*.........*...',
       '.................',
       '.......X.........',
-      '.................',
+      '.θ............μ..',
       'x...............x',
     ],
   },
@@ -235,19 +235,19 @@ const LAST_TWO = Object.freeze([
     rows: [
       'x..........E...........x',
       '........................',
+      '.........ο____..........',
+      '........._____..........',
       '........................',
-      '........................',
-      '........................',
+      '...ρ................ρ...',
       '...........*............',
       '........................',
+      '....π..............π....',
       '........................',
       '........................',
       '........................',
+      '....π..............π....',
       '........................',
-      '........................',
-      '........................',
-      '........................',
-      '........................',
+      '...ρ................ρ...',
       '........................',
       'x......................x',
     ],
@@ -276,6 +276,8 @@ const COUNTRY = Object.freeze([
     [105, 101], [77, 74], [72, 61], [63, 39], [66, 113], [72, 138], [86, 138], [108, 133],
   ),
   ...all('1', [158, 69]), ...all('2', [110, 127]), ...all('3', [64, 43]), ...all('7', [154, 88]),
+  // Its people's own signs, by HOLDING_SIGNS; the first is in Lesser Haven and the last in Makeshift Green.
+  ...all('B', [155, 104]), ...all('D', [145, 51]), ...all('F', [95, 49]), ...all('G', [91, 149]), ...all('I', [96, 154]),
 ]);
 
 const sign = (id, name, lines, more = { post: true }) => ({ kind: 'sign', ...more, id: `f12_sign_${id}`, name, lines });
@@ -295,6 +297,7 @@ const OBJECTS = Object.freeze({
     'If you are a Receiver, it is the other way. It is a long way, the other way.',
   ]),
   3: sign('keep_road', 'The Keep Road', ['THE KEEP, to let. Viewings by arrangement with the Receiver, who is in there now, arranging.']),
+  ...Object.fromEntries(HOLDING_SIGNS.map(({ id, name, lines }, i) => ['ABDFGIJ'[i], { kind: 'sign', post: true, id, name, lines }])),
   6: sign('hr', 'HUMAN RESOURCES', ['STILL OPEN. The Show left the desk, the pen and the forms. We have read the pen.'], {}),
   7: {
     ...sign('toll_house', 'The Toll House', [
@@ -305,13 +308,35 @@ const OBJECTS = Object.freeze({
   },
 });
 
+/** What the show left behind, and what each piece of it blocks. The last three are the machines, one to a green. */
+export const HOLDING_FURNITURE = Object.freeze({
+  α: { type: 'tillRobot', solid: { halfX: 0.36, halfZ: 0.34 }, low: true },
+  β: { type: 'turnipStall', width: 2, depth: 1, solid: { halfX: 0.92, halfZ: 0.4 } },
+  γ: { type: 'washingLine', width: 3, depth: 1, solid: { halfX: 1.36, halfZ: 0.18 }, low: true },
+  δ: { type: 'beanRow', width: 2, depth: 1, solid: { halfX: 0.94, halfZ: 0.36 }, low: true },
+  ε: { type: 'millRevolve', width: 3, depth: 3, solid: { radius: 1.32 } },
+  ζ: { type: 'setLamp', solid: { radius: 0.24 }, light: { color: 0xffd08a, intensity: 32, distance: 10, y: 2.1 } },
+  η: { type: 'cableDrum', solid: { radius: 0.42 }, low: true },
+  θ: { type: 'cameraTrolley', solid: { halfX: 0.32, halfZ: 0.44 }, low: true },
+  ι: { type: 'speakerHives', solid: { halfX: 0.42, halfZ: 0.34 }, low: true },
+  κ: { type: 'henMonitors', width: 2, depth: 1, solid: { halfX: 0.92, halfZ: 0.34 }, low: true },
+  λ: { type: 'autocueBoard', solid: { halfX: 0.44, halfZ: 0.18 } },
+  μ: { type: 'flightCases', solid: { halfX: 0.45, halfZ: 0.38 }, low: true },
+  ν: { type: 'greenScreen', width: 3, depth: 1, solid: { halfX: 1.42, halfZ: 0.3 } },
+  ξ: { type: 'applauseSign', solid: { radius: 0.24 } },
+  ο: { type: 'receiverTable', width: 5, depth: 2, solid: { halfX: 2.36, halfZ: 0.78 }, low: true },
+  π: { type: 'ribbonPost', solid: { radius: 0.2 }, low: true },
+  ρ: { type: 'receivedGoods', solid: { halfX: 0.42, halfZ: 0.32 }, low: true },
+  σ: { type: 'weatherMachine', width: 3, depth: 2, solid: { halfX: 1.36, halfZ: 0.78 } },
+  τ: { type: 'followSpot', width: 2, depth: 2, solid: { radius: 0.96 } },
+  υ: { type: 'bigCrane', width: 3, depth: 3, solid: { halfX: 1.2, halfZ: 1.2 } },
+});
+
 const FURNITURE = Object.freeze({
   ...ESTATE_FURNITURE,
   ...TOWN_FURNITURE,
   H: { type: 'hayStack', solid: { halfX: 0.49, halfZ: 0.46 } },
-  d: { type: 'cauldron', solid: { radius: 0.45 } },
-  f: { type: 'floodlight', solid: { radius: 0.35 } },
-  n: { type: 'antennaMast', solid: { radius: 0.45 } },
+  ...HOLDING_FURNITURE,
 });
 
 /** A room as `worldFloor` takes it, with who is in it. */
@@ -319,7 +344,7 @@ const peopled = (room) => ({ ...room, monsters: [...HOLDING_MONSTERS.rooms[room.
 
 export const VISIT = Object.freeze({
   floor: 12,
-  mood: 'evening',
+  mood: 'afternoon',
   theme: HOLDING_THEME,
   rooms: [
     ...TOWNS,

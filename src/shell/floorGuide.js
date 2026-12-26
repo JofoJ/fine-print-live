@@ -17,6 +17,7 @@ const AHEAD = 7; // how far along the way the arrow points, in metres
 const LEGEND = Object.freeze([
   ['unfought', 'Not cleared'], ['cleared', 'Cleared'], ['live', 'Fighting'], ['safe', 'Safe'],
   ['shut', 'Shut door'], ['locked', 'Locked door'], ['unleased', 'Not leased'],
+  ['held', 'Held'], ['lost', 'Lost'], ['notice', 'Notice'], ['hand', 'Hands'],
 ]);
 const isTyping = (node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
 
@@ -92,6 +93,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
     const { doors, stairs, chests } = sim.floor.interactables;
     const facts = objectiveFacts(sim);
     objective = objectiveOf(facts);
+    root.classList.toggle('holding', Boolean(game.holding));
     // Whoever is under the map in a fight must be seen, and hit by a click on them.
     root.classList.toggle('fight', facts.rooms.some(({ state }) => state === 'live'));
     if (words.textContent !== (objective?.text ?? '')) words.textContent = objective?.text ?? '';

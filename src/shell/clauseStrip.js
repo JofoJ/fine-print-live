@@ -6,7 +6,7 @@ import { el } from './dom.js';
 const SECONDS = 4;
 const LETTERS_PER_SECOND = 90;
 /** What may talk over what: a line gives way only to one that matters as much or more. */
-const WEIGHT = Object.freeze({ combo: 0, tideTurned: 0, causewayRidden: 0, switchThrown: 0, switchHeld: 0, slammed: 0, contestantDied: 3, liveDrop: 3, classSigned: 3, victory: 3, bossLive: 2, bossCleared: 2, roomLive: 2, blockTaken: 2, gangBroken: 2, raidCalled: 2, raidWon: 2, blockLost: 2, towerUnsealed: 3, hardshipLive: 3, 'neighbour.cart': 2 });
+const WEIGHT = Object.freeze({ combo: 0, tideTurned: 0, causewayRidden: 0, switchThrown: 0, switchHeld: 0, slammed: 0, contestantDied: 3, liveDrop: 3, classSigned: 3, victory: 3, bossLive: 2, bossCleared: 2, roomLive: 2, blockTaken: 2, gangBroken: 2, raidCalled: 2, raidWon: 2, blockLost: 2, towerUnsealed: 3, hardshipLive: 3, 'neighbour.cart': 2, noticeServed: 3, greenHeld: 2, greenLost: 3, greenRetaken: 2, machineStarted: 2 });
 /** What is said of one in particular, `slammed.monster`, matters as much as what is said of any, unless it has a weight of its own. */
 const weightOf = (event) => WEIGHT[event] ?? WEIGHT[event.split('.')[0]] ?? 1;
 /** Whether the line of one event may be talked over by the line of another. */

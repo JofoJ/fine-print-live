@@ -320,6 +320,8 @@ const ODD_PERKS = {
   rolled: 'let go', // who the roll under way has hit
   waits: 'let go', // seconds until a dodge does its trick again
   joined: 'let go', shares: 'let go', // monsters of a live room
+  covered: 'let go', // asked anew every step
+  school: 'let go', changed: 'let go', // which class the last skill was of, and seconds left of a bonus for another
 };
 const PEOPLE = {
   slain: 'rebuilt', // counted from the rooms

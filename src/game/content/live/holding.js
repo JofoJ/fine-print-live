@@ -2,6 +2,7 @@
 // floor's own drawing (world/floors/holdingOver.js); the rule is game/holding.js.
 
 import { deepFreeze } from '../../../core/freeze.js';
+import { HOLDING_HANDS } from './people/holdingOver.js';
 
 /**
  * STAND-INS, until the creatures of Floor 12 are here: Floor 9's kinds, and its bosses. This table is
@@ -31,30 +32,17 @@ export const HOLDING_MONSTERS = deepFreeze({
 /**
  * The towns that can be lost, by the id the world has them by, each with the `green` that is fought for
  * it, the `machine` that is started when it is held, and who of it remembers being helped: `person` as in
- * content/live/people, `record` what the run wrote down then.
+ * content/live/people, which has the list, and `record` what the run wrote down then.
  */
 export const HELD_TOWNS = deepFreeze({
   lower_town: {
-    name: 'The Lower Town', green: 'the_lower_green', machine: 'weather',
-    hands: [
-      { person: 'haven_ostler', record: 'f3:favour:haven_oats:done' },
-      { person: 'haven_bridgewarden', record: 'f6:favour:haven_toll:done' },
-    ],
+    name: 'The Lower Town', green: 'the_lower_green', machine: 'weather', hands: HOLDING_HANDS.weather,
   },
   keepside: {
-    name: 'Keepside', green: 'keepside_green', machine: 'spot',
-    hands: [
-      { person: 'haven_post', record: 'f3:favour:haven_letters:done' },
-      { person: 'haven_gateguard', record: 'f9:favour:haven_page:done' },
-    ],
+    name: 'Keepside', green: 'keepside_green', machine: 'spot', hands: HOLDING_HANDS.spot,
   },
   makeshift: {
-    name: 'Makeshift', green: 'makeshift_green', machine: 'crane',
-    hands: [
-      { person: 'haven_sexton', record: 'f3:favour:haven_bell:done' },
-      { person: 'haven_hedgewitch', record: 'f6:favour:haven_petition:done' },
-      { person: 'haven_child', record: 'f3:favour:haven_light:done' },
-    ],
+    name: 'Makeshift', green: 'makeshift_green', machine: 'crane', hands: HOLDING_HANDS.crane,
   },
 });
 

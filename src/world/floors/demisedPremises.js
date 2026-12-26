@@ -361,14 +361,14 @@ export const PREMISES = Object.freeze({
     from(12, {
       id: 'makeshift', name: 'Makeshift', x: 62, z: 150, rows: MAKESHIFT,
       buildings: [
-        { id: 'flats', name: 'The Flats', x: 0, z: 0, width: 5, depth: 4, style: 'shack', height: 3.2 },
-        { id: 'crate_row', name: 'Crate Row', x: 8, z: 0, width: 8, depth: 4, style: 'shack', height: 2.6 },
-        { id: 'rig_house', name: 'The Rig House', x: 19, z: 0, width: 6, depth: 4, style: 'barn', height: 3 },
-        { id: 'prompt_corner', name: 'Prompt Corner', x: 28, z: 0, width: 4, depth: 4, style: 'shack', height: 2.4 },
-        { id: 'makeshift_1', x: 0, z: 11, width: 5, depth: 3, style: 'shack', height: 1.9 },
-        { id: 'makeshift_2', x: 8, z: 11, width: 6, depth: 3, style: 'shack', height: 1.9 },
-        { id: 'makeshift_3', x: 20, z: 11, width: 5, depth: 3, style: 'shack', height: 1.9 },
-        { id: 'makeshift_4', x: 28, z: 11, width: 5, depth: 3, style: 'shack', height: 1.9 },
+        { id: 'flats', name: 'The Flats', x: 0, z: 0, width: 5, depth: 4, style: 'flats', height: 2.3 },
+        { id: 'crate_row', name: 'Crate Row', x: 8, z: 0, width: 8, depth: 4, style: 'cases', height: 3.2 },
+        { id: 'rig_house', name: 'The Rig House', x: 19, z: 0, width: 6, depth: 4, style: 'rig', height: 2.6 },
+        { id: 'prompt_corner', name: 'Prompt Corner', x: 28, z: 0, width: 4, depth: 4, style: 'gantry', height: 3.2 },
+        { id: 'makeshift_1', x: 0, z: 11, width: 5, depth: 3, style: 'rig', height: 2.2 },
+        { id: 'makeshift_2', x: 8, z: 11, width: 6, depth: 3, style: 'flats', height: 2 },
+        { id: 'makeshift_3', x: 20, z: 11, width: 5, depth: 3, style: 'gantry', height: 2.4 },
+        { id: 'makeshift_4', x: 28, z: 11, width: 5, depth: 3, style: 'flats', height: 2 },
       ],
       spots: [
         { id: 'flats_step', x: 2, z: 5, facing: 0 },
@@ -383,6 +383,7 @@ export const PREMISES = Object.freeze({
   // The same, for whoever lives out of town. In tiles of the world.
   spots: [
     { id: 'bridge_foot', x: 152, z: 67, facing: 0 }, // on this bank, whether there is a bridge or not
+    from(12, { id: 'career_desk', x: 148, z: 115, facing: 0 }), // whoever has the desk of the Career Fair
     from(6, { id: 'estate_gate', x: 109, z: 119, facing: 0 }), // the side of the gate that the Gatekeeper has not got
   ],
 

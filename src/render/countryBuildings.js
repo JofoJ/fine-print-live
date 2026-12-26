@@ -8,11 +8,13 @@ import {
   STONE, STONE_DARK, TEAL, timbers, WOOD, WOOD_DARK,
 } from './buildingBits.js';
 import { HILL_STYLES, letterParts } from './hillBuildings.js';
+import { MAKESHIFT_STYLES, landingLight } from './holdingCountry.js';
 import { ball, box, cone, paint, rod } from './paint.js';
 
 /** Each takes { width, depth, height, n }; `n` tells one of a kind from another. */
 const STYLES = {
   ...HILL_STYLES,
+  ...MAKESHIFT_STYLES,
   cottage({ width, depth, height, n }) {
     const wall = [0xe0cfae, 0xc9a890, 0xb9c0ae, 0xd8b98a][n % 4];
     const roof = [0x74443c, 0x4a5a6e, 0x6a5038, 0x5c4468][n % 4];
@@ -282,6 +284,7 @@ export function bridgeParts({ x, z, width, depth, state, decks }) {
 
 /** What is in sight and out of reach, by kind. */
 export const SIGHTS = {
+  landingLight,
   crate: () => ({
     solid: [box(0x6a4a9c, [0.9, 0.55, 0.62], [0, 0.28, 0]), box(0x7a58b0, [0.94, 0.2, 0.66], [0, 0.63, 0]), ...[-0.3, 0.3].map((x) => box(GOLD, [0.09, 0.76, 0.7], [x, 0.38, 0])), box(GOLD, [0.2, 0.22, 0.06], [0, 0.5, 0.34])],
     glow: [box(0xffe28a, [0.96, 0.04, 0.68], [0, 0.53, 0]), bulb([0, 1.35, 0], 0xffe28a, 0.12)],

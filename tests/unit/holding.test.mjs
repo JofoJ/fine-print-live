@@ -478,7 +478,7 @@ test('the Follow Spot shows who is in every place that is still to be won, while
   win(KEEPSIDE);
   assert.equal(nameOf('The Turnip Barn'), 'The Turnip Barn, 4 there');
   assert.equal(nameOf('The Deed Hall'), 'The Deed Hall, 1 there');
-  assert.equal(nameOf(LOWER), 'The Lower Green, 0 hands, 4 there');
+  assert.equal(nameOf(LOWER), 'The Lower Green, 4 there');
   assert.ok(isKnown(sim.rooms.byId(idOf('The Toll House'))));
   win(LOWER, ...COUNTRY.makeshift);
   holding().notice.left = 0.01;

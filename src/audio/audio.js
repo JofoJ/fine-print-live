@@ -178,6 +178,7 @@ export class AudioSystem {
       'blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost',
       'revolveWarned', 'revolveTurning', 'revolveSet', 'tideTurning', 'bossEbbed', 'bossReturned',
       'switchThrown', 'gravitySet', 'switchHeld', 'slammed',
+      'noticeServed', 'noticeAnswered', 'greenHeld', 'greenLost', 'greenRetaken', 'machineStarted',
       'boxTaken', 'boxDropped', 'boxDelivered', 'rowsLit', 'rowsLanded', 'runnerCaught', 'plateLit', 'plateRight', 'plateWrong',
     );
     this.#hearLocal(

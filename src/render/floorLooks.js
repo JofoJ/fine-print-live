@@ -214,6 +214,25 @@ const LOOKS = Object.freeze({
       town: { edge: 'fence' },
     },
   },
+  // The same country put back up out of what the show left behind. It is a long afternoon, and the light goes as the towns are held.
+  holding: {
+    wall: 'timberWall',
+    cap: 'timberTrim',
+    floor: 'cobbles',
+    corridor: 'gravelPath',
+    corridorEdge: 'fence',
+    rubble: ['castleWall', 'timberTrim', 'castleWall'],
+    around: { material: 'grass', y: -0.04 },
+    light: { key: 0xffe4b4, power: 1.9 },
+    late: { key: 0xff9e68, power: 0.85 },
+    styles: {
+      flats: { wall: 'flatsWall', upper: 'flatsNumbered', every: 2, floor: 'stageBoards' },
+      castle: { wall: 'bannerWall', cap: 'castleTrim', floor: 'marbleHall' },
+      hall: { wall: 'bannerWall', cap: 'castleTrim', upper: 'houseDrape', every: 3, floor: 'marbleHall' },
+      open: { edge: 'fence' },
+      town: { edge: 'fence' },
+    },
+  },
   // A town that went under with its churches on. What is gold went black, and what is lit is lit by candles.
   undertow: {
     wall: 'tideWall',
@@ -265,10 +284,19 @@ const LOOKS = Object.freeze({
   },
 });
 
-/** Floor 12 is drawn as Floor 9 is, until it has a look of its own. */
-const BORROWED = Object.freeze({ holding: LOOKS.eviction });
+export const lookOf = (theme) => LOOKS[theme.look] ?? LOOKS.dungeon;
 
-export const lookOf = (theme) => LOOKS[theme.look] ?? BORROWED[theme.look] ?? LOOKS.dungeon;
+/**
+ * The light of a floor, as `setAmbient` of the lighting takes it, `hour` of the way from the time it
+ * starts at to the last there is. A look with no `late` has the one hour.
+ */
+export function lightAt(theme, hour = 0) {
+  const { light = {}, late = light } = lookOf(theme);
+  const mix = (a, b) => (a === b ? a : [16, 8, 0].reduce((sum, bits) => sum + (Math.round((a >> bits & 255) + ((b >> bits & 255) - (a >> bits & 255)) * hour) << bits), 0));
+  const day = { tint: mix(theme.ambientTint, theme.ambientLate ?? theme.ambientTint), scale: theme.ambientScale, ...light };
+  if (late !== light) Object.assign(day, { key: mix(light.key, late.key), power: light.power + (late.power - light.power) * hour });
+  return day;
+}
 
 /** What a room is made of, or, with no style, a corridor or whatever stands between two rooms. */
 export function styleOf(look, room = null) {

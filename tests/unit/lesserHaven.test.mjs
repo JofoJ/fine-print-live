@@ -1,7 +1,9 @@
-// The residents of Lesser Haven, who are met three times: Floors 3, 6 and 9.
+// The residents of Lesser Haven, who are met on Floors 3, 6, 9 and 12. What is Floor 12's alone is
+// in holdingPeople.test.mjs.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { HOLDING_PEOPLE } from '../../src/game/content/live/people/holdingOver.js';
 import { FAVOURS, PEOPLE, personMark, residentsOn } from '../../src/game/content/live/people/index.js';
 import { HAVEN_PEOPLE, HAVEN_PLACES, HAVEN_STANDS } from '../../src/game/content/live/people/lesserHaven.js';
 import { favourEntry } from '../../src/game/record.js';
@@ -13,17 +15,17 @@ import { local, send } from './helpers.mjs';
 
 const VISITS = [3, 6, 9];
 const factsOn = (floor, facts = {}) => ({
-  record: [], isCleared: () => false, isLight: () => false, floor, race: 'human', cls: null, held: [], health: 1, talked: 0, moved: false, company: false, deaths: 0,
+  record: [], isCleared: () => false, isLight: () => false, greenOf: () => null, second: null, floor, race: 'human', cls: null, held: [], health: 1, talked: 0, moved: false, company: false, deaths: 0,
   favourState: () => 'gone', ...facts,
 });
 const entryOf = ({ id, floor }) => favourEntry(floor, id);
 
-test('ten residents, each with something new to say on each of three visits', () => {
+test('ten residents, each with something new to say on each of four visits', () => {
   assert.equal(HAVEN_PEOPLE.length, 10);
   for (const person of HAVEN_PEOPLE) {
     assert.equal(PEOPLE[person.id], person);
     assert.deepEqual(personMark(person.id, { facing: 1 }), { kind: 'person', id: person.id, name: person.name, facing: 1 });
-    for (const floor of VISITS) {
+    for (const floor of [...VISITS, 12]) {
       assert.match(nextWords(person, factsOn(floor)).group.id, new RegExp(`^f${floor}_`), `${person.id} on ${floor}`);
       assert.ok(nextWords({ idle: person.idle }, factsOn(floor))?.idle, `${person.id} has nothing small to say on ${floor}`);
     }
@@ -67,7 +69,7 @@ test('who stands with the contestants on Floor 9 is whoever was done a favour', 
 // ---- Where they stand ----
 
 /** The floors that are a visit to the town so far. */
-const BUILT = VISITS.map((floor) => FLOORS[floor].build({ seed: 'residents' }));
+const BUILT = [...VISITS, 12].filter((floor) => FLOORS[floor]).map((floor) => FLOORS[floor].build({ seed: 'residents' }));
 /** How far a door is from the middle of a house's front, as a share of it: countryBuildings.js draws them so. */
 const DOORS = { inn: -0.12, cottage: -0.08, shop: 0.3, stone: 0, chapel: 0.27, shack: 0.18 };
 
@@ -84,7 +86,8 @@ function offRoad({ points }, { x, z }) {
 test('all ten stand somewhere on every visit, once each, at a spot the map keeps for them', () => {
   for (const { depth, speakers, world } of BUILT) {
     const residents = residentsOn(depth);
-    assert.deepEqual(residents.map(({ id }) => id).sort(), HAVEN_PEOPLE.map(({ id }) => id).sort());
+    const known = [...HAVEN_PEOPLE, ...(depth === 12 ? HOLDING_PEOPLE : [])];
+    assert.deepEqual(residents.map(({ id }) => id).sort(), known.map(({ id }) => id).sort());
     for (const { id, spot } of residents) {
       const [here, ...more] = speakers.filter((speaker) => speaker.id === id);
       assert.ok(here && more.length === 0, `${id} on ${depth}`);

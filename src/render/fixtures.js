@@ -111,6 +111,15 @@ const DOORS = {
     ]),
     glow: leaves(width, (x) => faces((z, way) => box(0xff5a4a, [0.3, 0.05, 0.006], [x, 1.36, z + way * 0.026], [0, 0, x > 0 ? 0.05 : -0.04]))),
   }),
+  // Planks, off a stage. One leaf has a peephole at a child's height, and the other a ribbon, tied in a bow.
+  holding: (width) => ({
+    solid: leaves(width, (x, w) => [
+      box(0x9a7048, [w - 0.02, 2, THICK], [x, 1, 0]), ...[-0.3, -0.1, 0.1, 0.3].flatMap((by) => faces((z) => box(0x6a4a30, [0.02, 1.96, 0.012], [x + by * w, 1, z]))), ...[0.35, 1.7].flatMap((y) => faces((z) => box(0x2b2c36, [w - 0.08, 0.12, 0.028], [x, y, z]))),
+      ...(x > 0 ? faces((z, way) => box(0xe2507e, [w - 0.02, 0.13, 0.012], [x, 1.08, z + way * 0.016])) : []), ...(x > 0 ? [-1, 1].flatMap((s) => faces((z, way) => box(0xe2507e, [0.2, 0.12, 0.014], [x + s * 0.11, 1.12, z + way * 0.026], [0, 0, s * 0.45]))) : []),
+      ...faces((z) => box(0xd8a23c, [0.05, 0.16, 0.05], [x - Math.sign(x || 1) * w * 0.36, 0.92, z * 1.1])),
+    ]),
+    glow: leaves(width, (x) => (x > 0 ? [] : faces((z, way) => box(0xffd890, [0.09, 0.09, 0.008], [x, 1.28, z + way * 0.014])))),
+  }),
 };
 
 /** Dropped by the show, so the same on every floor. */
@@ -243,16 +252,22 @@ const STAIRS = {
     ],
     glow: [box(0xff5a4a, [0.34, 0.04, 0.006], [0.2, 0.82, -0.938]), ...[-0.92, 0.92].map((x) => ball(0xffc070, 0.09, [x, 1.1, 0.85], [1, 1.4, 1]))],
   }),
+  // Under the long table, once it has been moved. There was a trap there, and there is a sign to say where it goes.
+  holding: () => ({
+    solid: [
+      ...well(0x8a7460, 0x5c4a3a), ...[-0.95, 0.95].flatMap((x) => [box(0x2b2c36, [0.12, 2.1, 0.12], [x, 1.05, -0.95]), box(0xa9b0ba, [0.16, 0.05, 0.16], [x, 1.2, -0.95]), box(0x9a7048, [0.14, 0.86, 0.14], [x, 0.43, 0.9]), ball(0xd8a23c, 0.09, [x, 0.92, 0.9])]),
+      box(0x2b2c36, [2.02, 0.4, 0.14], [0, 2.02, -0.95]),
+      // The ribbon that was across it, cut.
+      ...[-1, 1].flatMap((s) => [box(0xe2507e, [0.5, 0.11, 0.02], [s * 0.72, 0.66, 0.92], [0, 0, s * 0.3]), box(0xe2507e, [0.1, 0.36, 0.02], [s * 0.5, 0.4, 0.93], [0, 0, s * 0.16])]),
+    ],
+    glow: [box(0xffb45a, [1.7, 0.24, 0.02], [0, 2.02, -0.87]), box(0x3a2418, [0.05, 0.16, 0.012], [0, 2.05, -0.855]), ...[-1, 1].map((s) => box(0x3a2418, [0.05, 0.14, 0.012], [s * 0.05, 1.98, -0.855], [0, 0, -s * 0.8]))],
+  }),
 };
 
 const spent = ({ solid, glow }) => ({ solid: merged(solid), glow: glow.length ? merged(glow) : null });
 
-/** Floor 12 has the doors and the stairs of Floor 9, until it has some of its own. */
-const BORROWED = Object.freeze({ holding: 'eviction' });
-
 /** What to draw for a look, as functions giving { solid, glow }, or null for the dungeon's own wood and stone. */
-export function fixturesOf(floorLook) {
-  const look = BORROWED[floorLook] ?? floorLook;
+export function fixturesOf(look) {
   if (!DOORS[look]) return null;
   return {
     door: (width) => spent(DOORS[look](width)),
