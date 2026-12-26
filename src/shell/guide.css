@@ -101,3 +101,5 @@ body:has(#guide.large) #ui .lower { visibility: hidden; }
   #guide:not(.large) .map { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #way i, #guide .goal { animation: none; } }
+/* A paused floor is hardly drawn (pauseRest.js), and these would keep the screen busy without it. */
+.recess :is(#way i, #guide .goal) { animation-play-state: paused; }

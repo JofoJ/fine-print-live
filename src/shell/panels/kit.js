@@ -1,7 +1,7 @@
 // What the panels are built from: pictures, rows and small marks that look the same in all of them.
 
 import { CLASSES, GEAR, ITEMS, RACES, SKILLS, hasId } from '../../game/content/index.js';
-import { ICON_SIZE, drawSkillIcon } from '../../render/skillIcons.js';
+import { ICON_SIZE, drawSkillIcon, iconFor } from '../../render/skillIcons.js';
 import { drawItemIcon } from '../../render/itemIcons.js';
 import { PICTURE_SIZE, drawSwings } from '../../render/swingPicture.js';
 import { classColor } from '../../render/classColors.js';
@@ -13,12 +13,21 @@ import { gearChanges, gearLines, skillDoes, skillPrice } from './words.js';
 
 const pictures = new Map(); // key -> data URL
 
-function picture(key, draw) {
+const blank = (options) => el('canvas', { width: ICON_SIZE * 4, height: ICON_SIZE * 4 }).getContext('2d', options);
+let easel = null;
+
+/**
+ * `solid` is a picture of whole pixels with nothing see-through. Those share one canvas that is kept where it
+ * is read: reading back a new one, or copying another onto it, costs far more than drawing on it. The others
+ * would come out a little different there, so each has a canvas of its own.
+ */
+function picture(key, draw, { solid = false } = {}) {
   if (!pictures.has(key)) {
-    const canvas = el('canvas', { width: ICON_SIZE * 4, height: ICON_SIZE * 4 });
-    const ctx = canvas.getContext('2d');
+    if (solid) easel ??= blank({ willReadFrequently: true });
+    const ctx = solid ? easel : blank();
+    if (solid) ctx.canvas.width = ICON_SIZE * 4; // This wipes it.
     draw(ctx);
-    pictures.set(key, canvas.toDataURL('image/png'));
+    pictures.set(key, ctx.canvas.toDataURL('image/png'));
   }
   return pictures.get(key);
 }
@@ -42,13 +51,13 @@ function drawPlainSkill(ctx, id) {
 export function skillIcon(id, className = '') {
   if (!id) return el('span', { className: `icon empty ${className}` });
   return image(picture(`skill:${id}`, (ctx) => {
-    if (!drawSkillIcon(ctx, id, 0, 0, 4)) drawPlainSkill(ctx, id);
-  }), className);
+    if (!drawSkillIcon(ctx, id, 0, 0, 4, { once: true })) drawPlainSkill(ctx, id);
+  }, { solid: iconFor(id) !== null }), className);
 }
 
 export function itemIcon(id, className = '') {
   if (!id) return el('span', { className: `icon empty ${className}` });
-  return image(picture(`item:${id}`, (ctx) => drawItemIcon(ctx, id, 0, 0, 4)), className);
+  return image(picture(`item:${id}`, (ctx) => drawItemIcon(ctx, id, 0, 0, 4), { solid: true }), className);
 }
 
 /** What a weapon's swings cover, from above, over the outline of those of whatever this sheet has in hand. */
@@ -127,9 +136,9 @@ export function gearBlock(id, { sheet = null, slot = null, extra = [] } = {}) {
   ];
 }
 
-export const crestIcon = (sponsor, className = '') => image(picture(`crest:${sponsor.id}`, (ctx) => drawCrest(ctx, sponsor, 4)), className);
+export const crestIcon = (sponsor, className = '') => image(picture(`crest:${sponsor.id}`, (ctx) => drawCrest(ctx, sponsor, 4), { solid: true }), className);
 export const parcelIcon = (tier, { open = false, className = '' } = {}) => (
-  image(picture(`parcel:${tier}:${open}`, (ctx) => drawParcel(ctx, tier, 4, { open })), `parcel-art ${className}`));
+  image(picture(`parcel:${tier}:${open}`, (ctx) => drawParcel(ctx, tier, 4, { open }), { solid: true }), `parcel-art ${className}`));
 
 /** The top of a panel: its name, Clause's word on it, what is told on the right, and the way out. */
 export function panelHead({ title, line, close, out, aside = [] }) {

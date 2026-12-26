@@ -432,3 +432,9 @@ test('the other contestant is drawn in what they have signed for, from the momen
   changeSheet(ctx, ben, { ...ben.sheet, second: 'electrician' });
   assert.ok(plain < one && one < drawn());
 });
+
+test('a portrait that is kept is drawn again once a second class is signed', async () => {
+  const { kitKey } = await import('../../src/render/contestantRig.js');
+  const derived = { attack: { weapon: 'fists', kind: 'melee', type: 'blunt' } };
+  assert.notEqual(kitKey({ sheet: { cls: 'bouncer', second: null }, derived }), kitKey({ sheet: { cls: 'bouncer', second: 'pyromancer' }, derived }));
+});

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DEFAULT_VIEW_HEIGHT, IsoCamera } from './camera.js';
 import { createPostPass } from './post.js';
+import { ShaderShelf } from './shaderShelf.js';
 
 export const TARGET_SCALE = 0.5;
 export const MAX_TARGET_WIDTH = 1280;
@@ -113,6 +114,10 @@ export class RenderPipeline {
     this.targetScale = TARGET_SCALE;
     this.lastStats = { drawCalls: 0, triangles: 0, points: 0, lines: 0 };
 
+    this.shelf = new ShaderShelf({ renderer: this.renderer, scene: this.scene, ask: (object) => this.warm(object) });
+    // The graphics card was lost, and came back with nothing.
+    canvas.addEventListener('webglcontextrestored', () => this.shelf.floorUp());
+
     this.resize();
   }
 
@@ -166,10 +171,13 @@ export class RenderPipeline {
   }
 
   /** Ask for the shaders the scene needs as it stands, without waiting for them. */
-  warm() {
+  warm(object = this.scene) { // or one thing, as the scene would light it
     this.renderer.setRenderTarget(this.sceneTarget); // what is drawn to is part of a shader
-    this.renderer.compile(this.scene, this.camera);
-    this.renderer.setRenderTarget(null);
+    try {
+      this.renderer.compile(object, this.camera, this.scene);
+    } finally {
+      this.renderer.setRenderTarget(null);
+    }
   }
 
   /** The same for what is thrown in a fight, whose material is made as it is thrown. */
@@ -238,6 +246,7 @@ export class RenderPipeline {
       points: this.renderer.info.render.points,
       lines: this.renderer.info.render.lines,
     };
+    this.shelf.frameDrawn();
   }
 
   setPostTuning(options = {}) {
@@ -271,6 +280,7 @@ export class RenderPipeline {
       post: this.post.getInfo(),
       camera: this.isoCamera.info(),
       stats: { ...this.lastStats },
+      shadersAhead: this.shelf.waiting.length, // still to be built
     };
   }
 }

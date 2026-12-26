@@ -131,13 +131,21 @@ test('two sit down, play, and one whose connection drops gets what it missed', a
   assert.deepEqual(await ana.until('game'), { t: 'left', tick: 6 });
 });
 
-test('a wrong code is refused, and a server that is not there is said to be lost', async (t) => {
+test('a wrong code is refused, and a server that is not there is said to be lost', { timeout: 30_000 }, async (t) => {
   const page = await relay(t);
   const ana = page('Ana');
   ana.table.join('AAAAA');
   assert.match(await ana.until('refused'), /\w/);
+  /** Node says only `error` of a server that is not there. A browser says `close` after it. */
+  class Closing extends WebSocket {
+    constructor(url) {
+      super(url);
+      this.addEventListener('error', () => this.dispatchEvent(new Event('close')));
+    }
+  }
+  // Its clock stands still, so it hears this from the socket and not from the 8 seconds of silence below.
   const lost = new Promise((resolve) => {
-    createTable({ url: 'ws://127.0.0.1:1/api/play', build: 'b1', me: {}, on: { lost: resolve } }).join('AAAAA');
+    createTable({ url: 'ws://127.0.0.1:1/api/play', build: 'b1', me: {}, on: { lost: resolve }, Socket: Closing, now: () => 0 }).join('AAAAA');
   });
   assert.match(await lost, /cannot be reached/);
 });
@@ -239,4 +247,17 @@ test('a server that turns everybody away is asked once a second, not by all at t
   assert.deepEqual(heard, []);
   pass(1000, () => { at += 50; turnAway(); });
   assert.deepEqual([tries.at(-1), heard], [18_750, [{ t: 'left', tick: null }]]);
+});
+
+test('a server that says nothing at all is given up after 8 seconds', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  class Silent { constructor() { this.readyState = 0; } close() {} }
+  let at = 0;
+  let lost = null;
+  createTable({ url: 'ws://silent/api/play', build: 'b1', me: {}, on: { lost: (words) => { lost = words; } }, Socket: Silent, now: () => at }).join('AAAAA');
+  const pass = (seconds) => { for (let i = 0; i < seconds; i += 2) { at += 2000; t.mock.timers.tick(2000); } };
+  pass(8);
+  assert.equal(lost, null);
+  pass(2);
+  assert.match(lost, /cannot be reached/);
 });
