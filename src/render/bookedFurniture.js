@@ -64,13 +64,13 @@ export const BOOKED_SHAPES = Object.freeze({
       ...upTo(7, (i) => { const along = (i - 3) * 1.22; return [cushion(i % 2 ? BEAN : BEAN_PALE, [1.62, 1.5 - Math.abs(i - 3) * 0.17, 1.42 - Math.abs(i - 3) * 0.13], [along, 0.86 + Math.abs(i - 3) ** 2 * 0.05, 0], { square: 0.1, round: 16, high: 10 })]; }),
       cone(LEAF_DARK, 0.24, 0.8, [-4.3, 1.5, 0], [0, 0, 1.1]), rod(LEAF_DARK, 0.07, 0.8, [-4.5, 1.75, 0], [0, 0, 0.5]), ...[-1, 1].map((s) => ball(LEAF, 0.42, [-4.0, 1.75, s * 0.34], [1.3, 0.2, 0.8])),
       ...[-2.9, 0, 2.9].flatMap((x) => [-1, 1].flatMap((s) => [rod(WOOD, 0.05, 2.1, [x + s * 0.1, 0.98, s * 0.42], [s * 0.34, 0, 0])])), ...[-2.9, 0, 2.9].flatMap((x, i) => [box([PINK, MILK, TURQUOISE][i], [0.5, 0.18, 0.05], [x, 1.98, 0.1], [0, 0, 0.2]), box([PINK, MILK, TURQUOISE][i], [0.08, 0.4, 0.04], [x + 0.14, 1.74, 0.16], [0, 0, 0.2])]),
-      ...upTo(9, (i) => [ball(0x5a3e2a, 0.24, [(i - 4) * 0.98, 0.03, (i % 2 ? 1 : -1) * 0.5], [1.6, 0.6, 1])]),
+      ...upTo(9, (i) => [ball(0x5a3e2a, 0.24, [(i - 4) * 0.98, 0.06, (i % 2 ? 1 : -1) * 0.5], [1.6, 0.6, 1])]),
     ],
     glow: [...upTo(5, (i) => [ball(0xe8ffc0, 0.09, [(i - 2) * 1.5, 1.52 - Math.abs(i - 2) * 0.05, 0.3], [2, 0.5, 0.6])])],
   }),
   // A boulder with a cushion on it, and flowers, and a flask. Whoever sits here is nervous.
   trollSeat: () => ({
-    solid: [cushion(0x7c7a88, [1.7, 1.0, 1.5], [0, 0.4, 0], { square: 0.3, round: 12, high: 7 }), cushion(0x9390a0, [0.7, 0.6, 0.6], [-0.58, 0.24, 0.46], { square: 0.3, round: 10, high: 6 }), pad(PINK, [1.2, 0.3, 1], [0, 0.98, 0]), ...buttons(PINK_DEEP, 3, 0.7, [0, 1.02, 0.49]), tube(TURQUOISE, 0.1, 0.1, 0.34, [0.62, 1.04, 0.3]), ...upTo(5, (i) => [rod(LEAF, 0.015, 0.4, [-0.6 + i * 0.05, 0.72, 0.52], [0.2, 0, (i - 2) * 0.14]), ball([0xf4ead2, 0xe8a0c0, HONEY][i % 3], 0.075, [-0.66 + i * 0.08, 0.94, 0.56])])],
+    solid: [cushion(0x7c7a88, [1.7, 0.9, 1.5], [0, 0.4, 0], { square: 0.3, round: 12, high: 7 }), cushion(0x9390a0, [0.7, 0.6, 0.6], [-0.58, 0.24, 0.46], { square: 0.3, round: 10, high: 6 }), pad(PINK, [1.2, 0.3, 1], [0, 0.98, 0]), ...buttons(PINK_DEEP, 3, 0.7, [0, 1.02, 0.49]), tube(TURQUOISE, 0.1, 0.1, 0.34, [0.62, 1.04, 0.3]), ...upTo(5, (i) => [rod(LEAF, 0.015, 0.4, [-0.6 + i * 0.05, 0.72, 0.52], [0.2, 0, (i - 2) * 0.14]), ball([0xf4ead2, 0xe8a0c0, HONEY][i % 3], 0.075, [-0.66 + i * 0.08, 0.94, 0.56])])],
     glow: [],
   }),
   // Three steps up, a cushion on each, and a stand for the words, which are not being used.

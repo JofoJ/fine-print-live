@@ -99,9 +99,13 @@ export function openWayTo(startAt, { game, rooms, floor, shortcuts, turf, holdin
   game.boss = enemies.getBossInfo();
 
   // A hall is made of several corridors, not all of which have a door, so it is the door that is looked for.
-  const door = interactables.doors.find(({ corridorId, roomId }) => roomId === targetId
+  const doors = interactables.doors.filter(({ corridorId, roomId }) => roomId === targetId
     && dungeon.corridors.find(({ id }) => id === corridorId).rooms.includes(way.at(-2)));
   const { cx, cz } = dungeon.rooms[targetId];
+  // Open ground has no door but edges, all on the same country: the one on the side that they would come from.
+  const from = dungeon.rooms[way.at(-2)];
+  const far = ({ x, z }) => Math.hypot(x - from.cx, z - from.cz);
+  const door = doors[0].edge ? doors.reduce((best, each) => (far(each) < far(best) ? each : best)) : doors[0];
   const inward = door.orientation === 'vertical' ? { x: Math.sign(cx - door.x), z: 0 } : { x: 0, z: Math.sign(cz - door.z) };
   return { x: door.x - inward.x * OUTSIDE, z: door.z - inward.z * OUTSIDE, facing: Math.atan2(inward.x, inward.z) };
 }

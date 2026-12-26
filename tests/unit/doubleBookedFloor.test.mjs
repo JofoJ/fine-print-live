@@ -146,7 +146,7 @@ test('its furniture is drawn on the tiles that it covers, and blocks no more tha
     }
     const [halfX, halfZ] = [width / 2 + 0.4, depth / 2 + 0.4];
     assert.ok(all.min.x >= -halfX && all.max.x <= halfX && all.min.z >= -halfZ && all.max.z <= halfZ, `${type} is too big: ${JSON.stringify(all)}`);
-    assert.ok(all.min.y >= -0.12 && all.max.y < 3.6, `${type} height ${all.max.y}`);
+    assert.ok(all.min.y >= -0.1 && all.max.y < 3.6, `${type} height ${all.max.y}`);
     assert.ok((blocks.radius ?? blocks.halfX) <= width / 2 && (blocks.radius ?? blocks.halfZ) <= depth / 2, `${type} blocks its own tiles`);
   }
 });
