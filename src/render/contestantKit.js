@@ -48,6 +48,16 @@ const WEAPONS = {
       add('sword', GOLD, [ball(0.11, [0, 0.42, 0.1], [1, 1, 0.5]), block([0.62, 0.07, 0.09], [0, 0.79, 0.05]), block([0.62, 0.07, 0.09], [0, 0.05, 0.05])]);
       return 0.85;
     }
+    if (id === 'late_scythe') {
+      // A long haft with two grips, and a blade that curves away from it. The one inside it is a little behind.
+      add('sword', HAFT, [rod(-0.42, 1.02, 0.03, 0.028), block([0.17, 0.035, 0.035], [0.08, 0.02, 0]), block([0.17, 0.035, 0.035], [0.08, 0.42, 0])]);
+      const curve = (drop, thick) => [[0.12, 1.0, 0.02], [0.32, 0.95, 0.3], [0.49, 0.82, 0.62], [0.61, 0.66, 0.95]]
+        .map(([x, y, tilt], i) => block([0.24, thick - i * 0.025, 0.028], [0, 0, 0]).rotateZ(-tilt).translate(x, y - drop, 0));
+      add('sword', edge, curve(0, 0.15), { castShadow: true });
+      add('sword', GOLD, [ball(0.055, [0, 1.02, 0])]);
+      add('sword', '#8fe3ff', curve(0.11, 0.06), { glow: true });
+      return 1.1;
+    }
     add('sword', HAFT, [rod(-0.2, 0.72, 0.034, 0.03)]);
     if (id === 'starter_club') add('sword', HAFT, [rod(0.3, 0.88, 0.12, 0.06, 8), ball(0.12, [0, 0.88, 0])], { castShadow: true });
     else add('sword', plain ? STEEL : edge, [block([0.46, 0.26, 0.26], [0, 0.78, 0])], { glow: !plain, castShadow: true });

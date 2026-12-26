@@ -36,6 +36,7 @@ export class OddPerkView {
       mesh.position.set(x, 0.07, z);
       this.tides.push({ mesh, age: 0, radius });
     });
+    game.events.on('undone', ({ x, z }) => this.sparks(x, 1, z, { color: PLANTED, count: 14 }));
     game.events.on('castPaid', ({ x, z }) => this.sparks(x, 1.1, z, { color: GOLD, count: 9 }));
   }
 
