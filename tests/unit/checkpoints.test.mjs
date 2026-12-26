@@ -694,7 +694,8 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     assert.deepEqual(Object.keys(snapshot.perks).sort(), names(PERKS));
     assert.deepEqual(Object.keys(snapshot.people).sort(), names(PEOPLE));
     assert.deepEqual(Object.keys(snapshot.floor.interactables).sort(), names(INTERACTABLES));
-    assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
+    // The Cook is let go of: she looks into a room that is being fought in, and no fight is saved. No other floor's state has her.
+    assert.deepEqual(Object.keys(snapshot.game).sort(), names({ ...GAME, ...(sim.floor.dungeon.covers && { cook: 'let go' }) }));
     if (snapshot.game.turf) assert.deepEqual(Object.keys(snapshot.game.turf).sort(), names(TURF));
     if (snapshot.game.holding) assert.deepEqual(Object.keys(snapshot.game.holding).sort(), names(HOLDING));
     for (const room of snapshot.rooms.rooms) {

@@ -32,6 +32,17 @@ for (const [who, classes] of [['somebody alone', ['lifeguard']], ['two together'
       /** Each of them south of a lamp of their own, or all of one. */
       const beside = (...at) => Object.fromEntries(classes.map((_, i) => { const lamp = at[i] ?? at[0]; return [`c${i + 1}`, { x: lamp.x + (at[i] ? 0 : 0.9), z: lamp.z + 1.1 }]; }));
       const press = async (page) => { await page.bringToFront(); await page.keyboard.press('KeyE', { delay: 60 }); };
+      /** In a fight a contestant is stunned, or pulled away from a lamp, and has to go back to it and press again. */
+      const lightInFight = async (...at) => {
+        for (let tries = 0; tries < 8; tries += 1) {
+          await soonTogether(pages, { places: beside(...at) });
+          for (const [i, page] of pages.entries()) if (!(await lit(page)).includes((at[i] ?? at[0]).id)) await press(page);
+          await pages[0].waitForTimeout(700);
+          const now = await lit(pages[0]);
+          if (at.every(({ id }) => now.includes(id))) break;
+        }
+        await areLit(at.map(({ id }) => id));
+      };
 
       // A lamp of the halls, by whoever comes second if there are two.
       await soonTogether(pages, { places: beside(hallLamp) });
@@ -44,14 +55,11 @@ for (const [who, classes] of [['somebody alone', ['lifeguard']], ['two together'
       const [first, second] = inRoom(decks.id);
       await soonTogether(pages, { doors: true, places: beside(first, second) });
       for (const page of pages) await roomIs(page, decks.id, 'live');
-      for (const page of pages) await press(page);
-      await areLit(two ? [first.id, second.id] : [first.id]);
+      await lightInFight(...(two ? [first, second] : [first]));
       await pages[0].waitForTimeout(4000); // The leaves come in.
       await saveScreenshot(pages[0], `glasshouse-growth-${classes.length}.png`);
       if (!two) {
-        await soonTogether(pages, { places: beside(second) });
-        await press(pages[0]);
-        await areLit([second.id]);
+        await lightInFight(second);
         await areLit([first.id], false);
       }
       await areLit([bedLamp('mushrooms').id], false);
@@ -65,8 +73,7 @@ for (const [who, classes] of [['somebody alone', ['lifeguard']], ['two together'
       const bed = bedLamp('orchard');
       await soonTogether(pages, { places: beside(bed) });
       for (const page of pages) await roomIs(page, exitRoomId, 'live');
-      await press(pages[0]);
-      await areLit([bed.id]);
+      await lightInFight(bed);
       let ends = 0;
       const isOver = async () => (await stateOf(pages[0])).rooms.find(({ id }) => id === exitRoomId).state === 'cleared';
       while (ends < 5 && !(await isOver())) {

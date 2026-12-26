@@ -51,6 +51,36 @@ function linen({ canvasOf, css, speckle, RNG }) {
   return canvas;
 }
 
+/** The best cloth: a check in it that has been washed until it is hardly there, with a sprig in every other square. */
+function damask(kit) {
+  const canvas = linen(kit);
+  const ctx = canvas.getContext('2d');
+  const { css } = kit;
+  for (const at of [0, 128]) {
+    ctx.fillStyle = css([92, 122, 168], 0.2);
+    ctx.fillRect(at + 52, 0, 24, 256);
+    ctx.fillRect(0, at + 52, 256, 24);
+    ctx.fillStyle = css([92, 122, 168], 0.3);
+    for (const line of [46, 80]) {
+      ctx.fillRect(at + line, 0, 2, 256);
+      ctx.fillRect(0, at + line, 256, 2);
+    }
+  }
+  ctx.fillStyle = css([84, 112, 156], 0.42);
+  for (const [x, y] of [[0, 0], [128, 128]]) {
+    for (let i = 0; i < 6; i += 1) {
+      const turn = i * Math.PI / 3;
+      // Over the edge and in again on the other side.
+      for (const [dx, dy] of [[0, 0], [256, 0], [0, 256], [256, 256]]) {
+        ctx.beginPath();
+        ctx.ellipse(x + dx + Math.cos(turn) * 10, y + dy + Math.sin(turn) * 10, 7, 3, turn, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  return canvas;
+}
+
 /** A page of the book, as far as one can see of it at a time. The ink is old and brown. */
 function recipe({ canvasOf, css, speckle, RNG }) {
   const rng = new RNG('texture:kitchen-recipe');
@@ -232,6 +262,7 @@ export function drawKitchenSurfaces(kit) {
   return {
     kitchenBoards: () => scrubbed(kit),
     kitchenLinen: () => linen(kit),
+    kitchenDamask: () => damask(kit),
     kitchenRecipe: () => recipe(kit),
     kitchenGlaze: () => glaze(kit),
     kitchenGrooves: () => grooves(kit),

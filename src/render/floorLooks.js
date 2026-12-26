@@ -322,6 +322,8 @@ const LOOKS = Object.freeze({
     around: { material: 'quarryTiles', y: -18, across: 30 },
     glow: 'lampGlow',
     fitted: true,
+    /** Nobody sees out through its walls: by the lantern, no other room's cast a shadow either. */
+    shut: true,
     light: { key: 0xffe2bc, power: 0.84 },
     styles: {
       bread: { floor: 'binBoards' },
@@ -334,7 +336,7 @@ const LOOKS = Object.freeze({
       cold: { wall: 'coldWall', floor: 'coldGlass' },
       caddy: { wall: 'caddyWall', cap: 'copperTrim', floor: 'caddyFoil' },
       dresser: { wall: 'dresserWall', floor: 'dresserBoards' },
-      table: { edge: 'clothHem', floor: 'tableCloth' },
+      table: { edge: 'clothHem', floor: 'tableCloth', byPlot: true }, // As wide as two rooms, and open: drawn where one looks.
     },
   },
 });

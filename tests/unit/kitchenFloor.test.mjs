@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { monstersOfFloor } from '../../src/game/content/live/monsters.js';
 import { RINGS } from '../../src/game/hobRings.js';
 import { createSim } from '../../src/game/sim.js';
+import { buildDungeonWorld } from '../../src/render/dungeonRenderer.js';
 import { FloorLife } from '../../src/render/floorLife.js';
 import { lookOf, styleOf } from '../../src/render/floorLooks.js';
 import { fixturesOf } from '../../src/render/fixtures.js';
@@ -32,6 +33,22 @@ function simHere() {
   const sim = createSim({ seed: 'kitchen', floor: 14 });
   sim.floor.interactables.openAllDoors();
   return sim;
+}
+
+/** Of the Dinner Table, and taller than whoever fights there: only ever along its north edge. */
+const ON_THE_FAR_SIDE = ['tableCandle', 'waterGlass'];
+
+/** The tiles of the floor that a prop hides. The camera looks from 16 up and 12 back each way: what is this high hides the ground so far north-west of it. */
+function hiddenBy(prop) {
+  const hidden = new Set();
+  for (const geometry of Object.values(furnish([prop])).filter(Boolean)) {
+    const at = geometry.getAttribute('position');
+    for (let i = 0; i < at.count; i += 1) {
+      const key = tileKey(Math.floor(at.getX(i) - at.getY(i) * 0.75), Math.floor(at.getZ(i) - at.getY(i) * 0.75));
+      if (at.getY(i) > 0.3 && floor.floorMap.has(key)) hidden.add(key);
+    }
+  }
+  return hidden;
 }
 
 /** Every tile that can be got to from a tile, with some of them shut. */
@@ -83,6 +100,17 @@ test('every such room has one board, in the middle, with clear floor for eight m
     }
     assert.ok(Math.PI * board.radius ** 2 > 10 * 1.2 ** 2, 'ten bodies');
     for (const cover of covers.filter(({ roomId }) => roomId === id)) assert.ok(gap(cover, board) - cover.radius - board.radius >= 1.5 && gap(cover, board) - board.radius >= 2.8, `${cover.id}: ${gap(cover, board).toFixed(1)}`);
+  }
+});
+
+test('the nearest cover is about 6 metres from the board, and at most one in a room is further than 7, so that one can hide and still hit', () => {
+  for (const board of boards) {
+    const { name, id } = rooms[board.roomId];
+    const far = covers.filter(({ roomId }) => roomId === id).map((cover) => gap(cover, board)).sort((a, b) => a - b);
+    assert.ok(far[0] >= 5.8 && far[0] <= 6.6, `${name}: ${far[0].toFixed(1)}`);
+    assert.ok(far.filter((each) => each > 7).length <= 1, `${name}: ${far.map((each) => each.toFixed(1))}`);
+    for (const ring of rings.filter(({ roomId }) => roomId === id)) for (const cover of covers) assert.ok(gap(cover, ring) > cover.radius + ring.radius + 0.5, `${cover.id} by a ring`);
+    for (const pool of pools.filter(({ roomId }) => roomId === id)) for (const cover of covers) assert.ok(gap(cover, pool) > cover.radius + 1.5, `${cover.id} by a puddle`);
   }
 });
 
@@ -275,24 +303,31 @@ test('its furniture is drawn on the tiles it covers, and a cover is nobody\'s fu
     const { min, max } = boxOf(Object.values(furnish([{ ...prop, width, depth, x: 0, z: 0, runs: 'x' }])));
     const [halfX, halfZ] = [width / 2 + 0.35, depth / 2 + 0.35];
     assert.ok(min.x >= -halfX && max.x <= halfX && min.z >= -halfZ && max.z <= halfZ, `${type} is too big: ${[min.x, max.x, min.z, max.z].map((each) => each.toFixed(2))}`);
-    assert.ok(min.y >= -0.1 && max.y < 3.4, `${type} height ${min.y} to ${max.y}`);
+    assert.ok(min.y >= -0.1 && max.y < (ON_THE_FAR_SIDE.includes(type) ? 5.4 : 3.4), `${type} height ${min.y} to ${max.y}`);
   }
 });
 
 test('nothing of a giant\'s own size comes between the camera and the floor', () => {
-  for (const prop of halls.props.filter(({ giant }) => giant)) {
-    const hidden = new Set();
-    for (const geometry of Object.values(furnish([prop])).filter(Boolean)) {
-      const at = geometry.getAttribute('position');
-      for (let i = 0; i < at.count; i += 1) {
-        // The camera looks from 16 up and 12 back each way: what is this high hides the ground so far north-west of it.
-        const [x, z] = [at.getX(i) - at.getY(i) * 0.75, at.getZ(i) - at.getY(i) * 0.75];
-        const key = tileKey(Math.floor(x), Math.floor(z));
-        if (at.getY(i) > 0.3 && floor.floorMap.has(key)) hidden.add(key);
-      }
+  for (const prop of halls.props.filter(({ giant }) => giant)) assert.deepEqual([...hiddenBy(prop)], [], prop.type);
+});
+
+test('the Dinner Table is laid round its edge, with its middle open and nothing on it between the camera and the fight', () => {
+  const { props } = plans.get(table.id);
+  const [board] = props.filter((prop) => prop.board);
+  const laid = ['tableFork', 'tableKnife', 'soupSpoon', 'waterGlass', 'tableCandle', 'rolledNapkin', 'saltCellar'];
+  for (const type of laid) {
+    const prop = props.find((each) => each.type === type);
+    assert.ok(prop, `there is no ${type}`);
+    // Seen from the board, and out of the way of it.
+    const { radius = 0, halfX = radius, halfZ = radius } = prop.solid;
+    const nearest = Math.hypot(Math.max(0, Math.abs(prop.x - board.x) - halfX), Math.max(0, Math.abs(prop.z - board.z) - halfZ));
+    assert.ok(nearest > 6 && nearest < 14, `${type}: ${nearest.toFixed(1)}`);
+    for (const key of hiddenBy(prop)) {
+      const [x, z] = key.split(',').map(Number);
+      assert.ok(floor.floorMap.get(key).type === 'room' && gap({ x: x + 0.5, z: z + 0.5 }, board) > 6, `${type} hides ${key}`);
     }
-    assert.deepEqual([...hidden], [], prop.type);
   }
+  for (const type of ON_THE_FAR_SIDE) for (const prop of props.filter((each) => each.type === type)) assert.ok(prop.z < table.z + 4, `${type} at ${prop.z}`);
 });
 
 test('each cover is drawn by itself, over all of its circle, and fades without the rest', () => {
@@ -338,4 +373,26 @@ test('its rooms, doors and stairs are drawn, and something lives in it', () => {
   const { door, stairs } = fixturesOf('kitchen');
   assert.ok(door(2).solid && stairs().solid);
   assert.ok(new FloorLife({ scene: new THREE.Scene(), dungeon: floor }).kinds.length > 0);
+});
+
+test('by the lantern alone, only what is in the Cutlery Drawer and its own walls cast a shadow, and afterwards all of it does again', () => {
+  const { dungeon, layout } = simHere().floor;
+  const plain = (Material) => () => new Material({ map: new THREE.Texture() });
+  const materials = { get: plain(THREE.MeshStandardMaterial), getBasic: plain(THREE.MeshBasicMaterial), getSprite: plain(THREE.SpriteMaterial) };
+  const world = buildDungeonWorld({ dungeon, layout, materials });
+  const casting = () => {
+    const meshes = [];
+    world.group.traverse((mesh) => { if (mesh.castShadow) meshes.push(mesh); });
+    return meshes;
+  };
+  const before = casting();
+  const dark = dungeon.rooms.find((room) => room.dark);
+  world.setDarkRoom(dark.id);
+  const its = casting();
+  // The furniture, the walls in one mesh and what stands on them in another, and three covers.
+  assert.ok(its.length >= 5 && its.length <= 8 && before.length > 60, `${its.length} of ${before.length}`);
+  for (const { parent } of its) assert.ok(parent === world.group || parent.name.includes(dark.name) || parent.name.split(':')[1].split(',').includes(String(dark.id)), parent.name);
+  world.setDarkRoom(null);
+  assert.deepEqual(casting().map(({ id }) => id), before.map(({ id }) => id));
+  world.dispose();
 });

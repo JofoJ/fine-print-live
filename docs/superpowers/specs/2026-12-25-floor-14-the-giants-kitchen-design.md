@@ -16,13 +16,13 @@ What makes it one place is **the worktop**. The whole floor is one long top that
 
 `src/game/cook.js`, state `game.cook`, null on a floor whose drawing gives no `covers`. Plain data; its clock has no randomness.
 
-- **When.** In a room that is being fought in, and nowhere else. First after 14 s, then every 20 s. Nothing happens in a hall, a won room or a safe one.
+- **When.** In a room that is being fought in, and nowhere else. First after 12 s, then every 16 s. Nothing happens in a hall, a won room or a safe one.
 - **It is told of, three times over.** 4 s before: steps, each louder than the last, crumbs that jump at each, and a mark at the top of the screen that fills. In the last second the light under the door goes across the floor. With the sound off it is as plain.
-- **Then the door opens, for a moment.** Whoever is **in the open**, contestant or monster, is picked up and **put back on the board**: the chopping board in the middle of every room. They are set down in a ring on it, a contestant stunned for 0.6 s and a monster for 2.2 s. No Health is lost by it.
-- **Cover.** `dungeon.covers`: `{ id, roomId, x, z, radius }`, three or four in a room: an upturned cup, a colander, a lettuce leaf, a sieve. Whoever is under one is not seen. It is no wall: one walks under, and it is drawn see-through while anybody of yours is there. Room for all of two contestants.
+- **Then the door opens, for a moment.** Whoever is **in the open**, contestant or monster, is picked up and **put back on the board**: the chopping board in the middle of every room. They are set down in a ring on it, a contestant stunned for 1 s and a monster for 1.8 s. No Health is lost by it. **If no contestant is caught**, the monsters lie there for 4.5 s and take 1.4 times the damage until they wake. (Built and measured on 25 December: with the seconds first written here, hiding was worth 2%.)
+- **Cover.** `dungeon.covers`: `{ id, roomId, x, z, radius }`, three or four in a room, the nearest about 6 m from its board: an upturned cup, a colander, a lettuce leaf, a sieve. Whoever is under one is not seen. It is no wall: one walks under, and it is drawn see-through while anybody of yours is there. Room for all of two contestants.
 - **Vermin know.** A kind with `scuttles: true` makes for cover as the steps begin, if one is near and nobody is in the way. Food does not: it has never been looked at in any other way.
 - **A boss** is too big to be put anywhere. Hers have uses of their own for it, below.
-- **What it is for.** Get under something and the room is served to you: everything else in a ring on the board, stunned, for two seconds. Be caught, and you are on it with them, and awake first. So both are something, and one is better.
+- **What it is for.** Get under something and the room is served to you: everything else in a ring on the board, asleep for four and a half seconds. Be caught, and you are on it with them, and awake first. So both are something, and one is better.
 - **Events:** `cookComes { roomId, seconds }`, `cookLooks { roomId, caught: [ids] }`.
 - **A save** holds nothing of it: no fight is ever saved.
 - **The bot** plays it by `ai.cookWay`: 'hide' (under the nearest cover if it can be there in time), or 'never'. Hiding should be worth a tenth to a quarter of a fight's time, as the lamps are.
