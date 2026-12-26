@@ -109,7 +109,7 @@ test('state lists every contestant as plain data', () => {
     hp: 64, maxHp: 64, mp: 32, maxMp: 32, stamina: 32, maxStamina: 32, level: 1,
     stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 }, dead: false,
     loadout: ['stapler', 'walk_it_off', null, null], spare: [null, null, null, null], bar: 0, cooldowns: {}, cast: null,
-    name: null, race: null, look: null, cls: null, xp: 0, unspent: 0,
+    name: null, race: null, look: null, cls: null, second: null, countersign: null, xp: 0, unspent: 0,
     gold: 0, banked: 0, items: { stale_bagel: 2, smelling_salts: 1, stasis_plate: 1 }, locker: {},
     belt: { restorative: 'stale_bagel', gadget: null }, gear: {}, equipped: {}, known: ['stapler', 'walk_it_off'],
     skillLevels: { attack: 1, stapler: 1, walk_it_off: 1 },

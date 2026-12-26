@@ -206,3 +206,21 @@ export function buildGarb(cls, add) {
   const { dept, color } = CLASSES[cls];
   GARB[dept](add, { color, dark: darker(color) });
 }
+
+const TRIM = '#fff4d6';
+
+/**
+ * Draw what a second class adds to the marks of the first: a sash from the left shoulder to the
+ * right hip, edged in white so that it shows on a garb of its own colour, and the four-cornered
+ * mark that stands for a second contract wherever there is one.
+ */
+export function buildSash(second, add) {
+  if (!second || !CLASSES[second].color) return;
+  const { color } = CLASSES[second];
+  const band = (radius, width) => new THREE.CylinderGeometry(radius, radius, width, 20, 1, true)
+    .rotateZ(0.72).scale(1.02, 1.2, 0.84).translate(0, 0.9, 0);
+  add('body', TRIM, [band(0.268, 0.125)]);
+  add('body', color, [band(0.276, 0.095)], { castShadow: true });
+  add('body', color, [block([0.09, 0.3, 0.03], [0, -0.15, 0]).rotateZ(-0.12).translate(-0.24, 0.68, 0.08)]);
+  add('body', TRIM, [new THREE.OctahedronGeometry(0.075).scale(1, 1.25, 0.5).translate(0.02, 0.96, 0.24)], { glow: true });
+}

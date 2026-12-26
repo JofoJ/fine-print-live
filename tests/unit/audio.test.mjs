@@ -6,9 +6,11 @@ import assert from 'node:assert/strict';
 import { AudioSystem } from '../../src/audio/audio.js';
 import { cheerFor, crowdLevel } from '../../src/audio/crowd.js';
 import { wakeAudio } from '../../src/audio/wake.js';
-import { SOUNDS, UI_SOUNDS, blastSound, comboSound, flightSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
+import { SOUNDS, UI_SOUNDS, blastSound, comboSound, countersignSound, flightSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
+import { noteOf } from '../../src/audio/skillSounds.js';
 import { EventBus } from '../../src/core/events.js';
 import { COMBOS } from '../../src/game/combos.js';
+import { CLASSES } from '../../src/game/content/index.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { DAMAGE_TYPES } from '../../src/game/statuses.js';
 
@@ -246,6 +248,17 @@ test('a skill\u2019s shot is heard as it goes, one that bursts wide as it ends, 
   game.events.emit('projectileBurst', { id: 'p2', x: 0, z: 0, radius: bolt.shape.burst });
   assert.equal(count('blast'), 1);
   assert.equal(audio.getInfo().errors, 0);
+});
+
+test('a Countersigned skill is heard, each way round of each pair in its own notes', () => {
+  const { audio, game } = listen();
+  const before = audio.getInfo().totalVoices;
+  game.events.emit('countersigned', { id: 'c1', cls: 'lifeguard', by: 'electrician', skillId: 'forked_lightning', x: 1, z: 0 });
+  assert.equal(audio.getInfo().totalVoices - before, countersignSound(1, 1).length);
+  const live = Object.values(CLASSES).filter((entry) => entry.live).map(({ id }) => id);
+  assert.equal(live.length, 24);
+  const heard = new Set(live.flatMap((cls) => live.filter((by) => by !== cls).map((by) => `${noteOf(cls)},${noteOf(by)}`)));
+  assert.ok(heard.size >= 60, `${heard.size} kinds`);
 });
 
 /** A Chromium page that has drawn nothing yet. `setSinkId` is what an audio element of it does with one. */
