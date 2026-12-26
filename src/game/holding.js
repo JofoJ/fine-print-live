@@ -231,7 +231,8 @@ export class HoldingSystem {
   #decide(by) {
     const { holding, ctx: { events, rooms } } = this;
     const { greens, at, both } = holding.notice;
-    holding.notice = null;
+    // What was won while it was out brings no other on its heels: the next thing won does.
+    Object.assign(holding, { notice: null, due: false });
     for (const green of greens.map((roomId) => greenAt(holding, roomId))) {
       const { roomId } = green;
       const holder = roomId === at ? by : at !== null && both ? 'contestants' : isManned(green) ? 'neighbours' : 'movers';
