@@ -512,8 +512,8 @@ where the detail lives.
   Cook lays for one, and there was a second plate. Whether to put it out is asked once, of whoever is asked
   first; nobody is told that there is a right answer, and no fight is easier or harder for it. Claude's calls.
 - 2026-12-26. The giant Cook is never explained and never wicked. She says one thing, "There you are.",
-  which is the last thing on the floor and the same whatever was done. Nobody quotes her, or says that she
-  has ever spoken. What the family gives for its crumb is Pride, Justified. Claude's calls.
+  which is the last thing on the floor and the same whatever was done. Nobody quotes her: she
+  hums, and has not said a word since. What the family gives for its crumb is Pride, Justified. Claude's calls.
 
 ## Sources
 
