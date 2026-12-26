@@ -1,6 +1,7 @@
 // The floor for two: drives the game through the lockstep, and says so when it waits, when
 // the other has left and when the two games have come apart.
 
+import { Ahead, carryOn } from '../net/ahead.js';
 import { firstDifference } from '../net/digest.js';
 import { Lockstep } from '../net/lockstep.js';
 import { button, el } from './dom.js';
@@ -34,6 +35,9 @@ export function createDuo({ sim, table, seat, readLocal }) {
       explain();
     },
   });
+
+  const ahead = new Ahead(game.contestants[seat], (body, seconds) => carryOn(sim, body, seconds));
+  game.events.on('tick', () => ahead.note(game.tick));
 
   alone.addEventListener('click', () => {
     table.leave();
@@ -109,6 +113,14 @@ export function createDuo({ sim, table, seat, readLocal }) {
       showMessage();
       return ran;
     },
+    /** Where and how to draw this page's own contestant, or null for as it was played: see net/ahead.js. */
+    look(seconds) {
+      if (game.gameState === 'playing') return ahead.look(lockstep.coming(), game.tick, seconds);
+      ahead.reset();
+      return null;
+    },
+    /** This page's own contestant has been put somewhere at once. */
+    moved: () => ahead.reset(),
     getInfo: () => lockstep.getInfo(),
   };
 }

@@ -391,6 +391,14 @@ export class SkillFx {
     }
   }
 
+  /** Put what stands round a contestant where its model is, when that is not where its body is. */
+  standAt(id, { x, z }) {
+    for (const mark of Object.values(this.marks.get(id) ?? {})) {
+      mark.position.x = x;
+      mark.position.z = z;
+    }
+  }
+
   update(dt, time) {
     this.#updateFlashes(dt);
     this.#updateDecoys(time);

@@ -35,6 +35,13 @@ const eased = (share) => share * share * (3 - 2 * share);
 /** How far round one is, by its quarter and how much of a turn is left. */
 const angleOf = ({ at, phase, clock }) => QUARTER * (at + (phase === 'turning' ? eased(1 - clock / TURN_SECONDS) : 0));
 
+/** How far round one goes in a step that ends `seconds` from now, if it is in the middle of a turn. For pictures drawn ahead. */
+export function turnIn(revolve, seconds, step) {
+  if (revolve.phase !== 'turning') return 0;
+  const at = (after) => angleOf({ ...revolve, clock: Math.max(0, revolve.clock - after) });
+  return at(seconds) - at(seconds - step);
+}
+
 /** A point that has gone this far round another. */
 export function turnedAbout({ x: cx, z: cz }, { x, z }, angle) {
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];

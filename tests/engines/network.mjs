@@ -1,5 +1,7 @@
 // Two real pages play one game over a connection made worse on purpose, on this computer alone:
 // node tests/engines/network.mjs [scenario,scenario] [chromium,webkit] [seconds]. Needs a build first.
+// `node tests/engines/network.mjs mine` opens both pages in windows, for you to play the left one with a bot beside you,
+// a key taking 120 ms to the other page. It ends when a window is closed.
 // Each page has a relay of its own before the server, which holds everything back for `delay` milliseconds and up to
 // `jitter` more, each way. WebKit is the Mac's own, shown by `webkitPage.swift`; nothing is downloaded.
 
@@ -119,8 +121,8 @@ const MEASURE = `
   window.__look = setInterval(look, 16);
   const count = () => { m.frames += 1; requestAnimationFrame(count); }; count();`;
 
-async function chromiumPage(url, frame) {
-  const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+async function chromiumPage(url, frame, { shown = null } = {}) {
+  const browser = await chromium.launch({ headless: shown === null, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...(shown === null ? [] : [`--window-position=${shown},40`])] });
   const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
   const errors = [];
   // What the server says beyond Intents, hashes and pongs.
@@ -136,7 +138,7 @@ async function chromiumPage(url, frame) {
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   await page.addInitScript(early(frame));
   await page.goto(url);
-  return { name: 'chromium', errors, heard, run: (body) => page.evaluate(`(async () => { ${body} })()`), close: () => browser.close() };
+  return { name: 'chromium', errors, heard, run: (body) => page.evaluate(`(async () => { ${body} })()`), close: () => browser.close(), gone: new Promise((resolve) => { page.once('close', resolve); }) };
 }
 
 let program = null;
@@ -192,22 +194,47 @@ async function signUp(page, name, race) {
   await press(page, 'create');
 }
 
+/** Open a page for each line, by `open`, and bring the two into one game. */
+async function meet(pages, lines, open) {
+  pages.push(await open[0](`${lines[0].origin}/?play=friend`));
+  await press(pages[0], 'start-table');
+  await signUp(pages[0], 'Ana', 'mothfolk');
+  await until(pages[0], `${ui('code')}?.textContent.length === 5`, 'code');
+  const code = await pages[0].run(`return ${ui('code')}.textContent`);
+  pages.push(await open[1](`${lines[1].origin}/?join=${code}`));
+  await signUp(pages[1], 'Ben', 'gargoyle');
+  for (const each of lines) each.slow();
+  for (const page of pages) await press(page, 'ready');
+  for (const page of pages) await until(page, 'window.__game && window.__game.state().tick > 120', 'game');
+}
+
+/** Two windows for a person: theirs on the left, and on the right a bot's, which shows them as they were played. */
+async function mine() {
+  const server = await startGameServer();
+  const lines = await Promise.all([0, 1].map(() => lineTo(Number(new URL(server.origin).port), { delay: 60, jitter: 5 })));
+  const pages = [];
+  try {
+    await meet(pages, lines, [
+      (address) => chromiumPage(address, null, { shown: 0 }), (address) => chromiumPage(`${address}&ai=1`, null, { shown: 820 }),
+    ]);
+    console.log('Play in the left window. Close it to end.');
+    await Promise.race(pages.map(({ gone }) => gone));
+  } finally {
+    await Promise.all(pages.map((page) => page.close()));
+    for (const each of lines) each.close();
+    await server.close().catch(() => {});
+  }
+}
+
 async function play(name, kinds, seconds) {
   const { during, event, frame = [], ...line } = SCENARIOS[name];
   const server = await startGameServer();
   const lines = await Promise.all([0, 1].map(() => lineTo(Number(new URL(server.origin).port), line)));
   const pages = [];
   try {
-    pages.push(await PAGES[kinds[0]](`${lines[0].origin}/?play=friend&ai=1`, frame[0]));
-    await press(pages[0], 'start-table');
-    await signUp(pages[0], 'Ana', 'mothfolk');
-    await until(pages[0], `${ui('code')}?.textContent.length === 5`, 'code');
-    const code = await pages[0].run(`return ${ui('code')}.textContent`);
-    pages.push(await PAGES[kinds[1]](`${lines[1].origin}/?join=${code}&ai=1`, frame[1]));
-    await signUp(pages[1], 'Ben', 'gargoyle');
-    for (const each of lines) each.slow();
-    for (const page of pages) await press(page, 'ready');
-    for (const page of pages) await until(page, 'window.__game && window.__game.state().tick > 120', 'game');
+    await meet(pages, lines, [
+      (address) => PAGES[kinds[0]](`${address}&ai=1`, frame[0]), (address) => PAGES[kinds[1]](`${address}&ai=1`, frame[1]),
+    ]);
     await pause(4000); // for the delay to settle
 
     for (const page of pages) await page.run(MEASURE);
@@ -270,6 +297,10 @@ async function play(name, kinds, seconds) {
 }
 
 const [names = '', kinds = 'chromium,chromium', seconds = '20'] = process.argv.slice(2);
+if (names === 'mine') {
+  await mine();
+  process.exit(0);
+}
 // Now, as nothing else is served while it compiles.
 if (kinds.includes('webkit')) webkitProgram();
 let bad = 0;

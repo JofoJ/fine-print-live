@@ -71,6 +71,12 @@ export function shutUnder(tide, tidal, body) {
   return isShutAt(tide) ? tidal.find((area) => area.flow && isIn(area, body)) ?? null : null;
 }
 
+/** The current that takes a body along `seconds` from now, in metres a second, or null. For pictures drawn ahead. */
+export function currentAt(tide, tidal, body, seconds) {
+  const isHigh = tide?.phase === 'high' ? tide.clock > seconds : tide?.phase === 'rising' && tide.clock <= seconds;
+  return isHigh ? tidal.find((area) => area.flow && isIn(area, body))?.flow ?? null : null;
+}
+
 export class TideSystem {
   constructor(ctx) {
     this.ctx = ctx;

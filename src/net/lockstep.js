@@ -272,6 +272,11 @@ export class Lockstep {
     this.onDesync({ tick, first, trace: `${first}|${digests.join(' ')}`, state: text });
   }
 
+  /** Our own frames that have been read and not yet played, the next to be played first. */
+  coming() {
+    return this.mine.slice(this.mine.length - (this.mineLast - this.tick));
+  }
+
   getInfo() {
     return {
       tick: this.tick,
