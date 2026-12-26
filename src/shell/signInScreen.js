@@ -20,7 +20,8 @@ function field({ label, hint, ...input }) {
 function playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend, onSettings }) {
   const again = last && button('play-again', '', { className: 'primary play' });
   if (again) {
-    again.append(faceOf(last, portrait),
+    // In a box of its own, which keeps its room where no face can be drawn.
+    again.append(el('span', { className: 'face' }, faceOf(last, portrait)),
       el('span', {}, el('strong', {}, `Go on as ${last.name}`), el('small', {}, `${RACES[last.race].name}. The Show kept the file. It always does.`)));
     again.addEventListener('click', onAgain);
   }

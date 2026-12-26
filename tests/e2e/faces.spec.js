@@ -147,6 +147,24 @@ test('the first screen does not wait for the face of the last walk-on, and nothi
   assertClean(diag);
 });
 
+test('where no face can be drawn, the words of the first screen stay where they are', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await watch(page);
+  await remember(page);
+  await page.addInitScript(() => {
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function without(kind, ...rest) {
+      return kind.includes('webgl') ? null : getContext.call(this, kind, ...rest);
+    };
+  });
+  await page.goto(fileUrl());
+  await expect(page.locator('#screens .play .face')).toHaveCount(1);
+  await expect(page.locator(FACES)).toHaveCount(0);
+  const [before, after] = await page.evaluate(() => [window.empty[0].places.filter((each) => !each.startsWith('IMG')), window.places()]);
+  expect(after).toEqual(before);
+  assertClean(diag);
+});
+
 test('the last walk-on goes on before the face is drawn, and it is not drawn over the floor', async ({ page }) => {
   const diag = attachDiagnostics(page);
   await watch(page);
