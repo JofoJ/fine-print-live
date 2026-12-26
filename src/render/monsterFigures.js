@@ -4,6 +4,7 @@ import { buildFrom, OFFICE_FIGURES } from './officeFigures.js';
 import { ARCHIVE_FIGURES } from './archiveFigures.js';
 import { BACKSTAGE_FIGURES } from './backstageFigures.js';
 import { BLOCKS_FIGURES } from './blocksFigures.js';
+import { BOOKED_FIGURES } from './bookedFigures.js';
 import { DEPARTURES_FIGURES } from './departuresFigures.js';
 import { ESTATE_FIGURES } from './estateFigures.js';
 import { EVICTION_FIGURES } from './evictionFigures.js';
@@ -15,7 +16,7 @@ import { ORBIT_FIGURES } from './orbitFigures.js';
 import { SHIP_FIGURES } from './shipFigures.js';
 import { UNDERTOW_FIGURES } from './undertowFigures.js';
 
-const ALL = { ...OFFICE_FIGURES, ...SHIP_FIGURES, ...FAIR_FIGURES, ...ARCHIVE_FIGURES, ...DEPARTURES_FIGURES, ...ESTATE_FIGURES, ...BLOCKS_FIGURES, ...BACKSTAGE_FIGURES, ...EVICTION_FIGURES, ...UNDERTOW_FIGURES, ...ORBIT_FIGURES, ...HOLDING_FIGURES, ...GLASSHOUSE_FIGURES, ...KITCHEN_FIGURES };
+const ALL = { ...OFFICE_FIGURES, ...SHIP_FIGURES, ...FAIR_FIGURES, ...ARCHIVE_FIGURES, ...DEPARTURES_FIGURES, ...ESTATE_FIGURES, ...BLOCKS_FIGURES, ...BACKSTAGE_FIGURES, ...EVICTION_FIGURES, ...UNDERTOW_FIGURES, ...ORBIT_FIGURES, ...HOLDING_FIGURES, ...GLASSHOUSE_FIGURES, ...KITCHEN_FIGURES, ...BOOKED_FIGURES };
 
 export const FIGURE_NAMES = Object.freeze(Object.keys(ALL));
 

@@ -9,6 +9,7 @@ import { CLASSES } from '../game/content/index.js';
 import { moveById } from '../game/content/live/monsters.js';
 import { recordById } from '../game/items.js';
 import { STATUS_COLORS } from './combatView.js';
+import { custardPie, gift } from './bookedFigures.js';
 import { HazardView } from './hazardView.js';
 import { requireIsHidden } from './hidden.js';
 import { blackbird, breadArm, greatSpoon, peppercorn, tumbler } from './kitchenFigures.js';
@@ -40,7 +41,7 @@ const FAINT = Object.freeze({ slow_minute: 0.4, tread: 0.5 });
 /** What a monster spills that neither hurts nor wets anybody. */
 const SPILL_COLORS = Object.freeze({ spilled_ink: '#5a5ae0' });
 
-/** What a monster's move looks like in the air, by its id: one that `drops` comes straight down onto its mark, a metre of it for each metre of that. */
+/** What a monster's move looks like in the air, by its id: one that `drops` comes straight down onto its mark, a metre of it for each metre of that, and one that `lands` is there after so many seconds, and lies there for the rest of its wait. */
 const THINGS = Object.freeze({
   four_of_the_twenty: { shape: blackbird, flaps: true },
   freshly_ground: { shape: peppercorn, rolls: true },
@@ -49,12 +50,18 @@ const THINGS = Object.freeze({
   rest_of_the_set: { shape: tumbler, drops: true, size: 1.7 },
   mind_the_spoon: { shape: greatSpoon, drops: true, size: 1.5 },
   somebody_elses_spoon: { shape: greatSpoon, drops: true, size: 1.5 },
+  something_for_you: { shape: gift, lands: 0.6 },
+  this_one_is_from_me: { shape: gift, lands: 0.6 },
+  sent_back: { shape: gift },
+  custard: { shape: custardPie, drops: true, size: 0.9 },
 });
 /** How high above its mark one begins that drops, and the share of the wait it is out of sight for. */
 const DROP_HEIGHT = 7;
 const DROPS_AFTER = 0.5;
 /** What the floor itself does, and is no monster's move. */
 const FLOOR_COLORS = Object.freeze({ hob_ring: '#ff6a1c' });
+/** What comes down for the contestants, and is no warning to them: a parcel on its way back. */
+const THEIRS = Object.freeze(['sent_back']);
 
 export const typeColor = (type) => ours(TYPE_COLORS[type] ?? DEFAULT_COLOR);
 
@@ -158,7 +165,7 @@ export class FieldView {
     root.add(floor);
     const color = harmless ? HARMLESS_COLOR : skillColor(skillId);
     // A delayed circle is the shadow of something on its way down, and red like any warning if a monster sent it.
-    const shadow = recordById(skillId) ? '#000000' : DANGER;
+    const shadow = recordById(skillId) || THEIRS.includes(skillId) ? '#000000' : DANGER;
     const under = recordById(skillId) ? UNDER : 0;
     const faint = FAINT[skillId] ?? 1;
     const clippingPlanes = this.#edgesAt(x, z);
@@ -321,7 +328,7 @@ export class FieldView {
   sync() {
     const { zones, waves, projectiles, hazards = [] } = this.fields;
     this.#match(this.zones, zones, (zone) => this.#createZone(zone));
-    for (const { id, x, z, delay, duration, time, harmless, throwX, throwZ, lit = 0 } of zones) {
+    for (const { id, skillId, x, z, delay, duration, time, harmless, throwX, throwZ, lit = 0 } of zones) {
       const view = this.zones.get(id);
       const { root, discMaterial, ball, falling, turning, turnSpeed } = view;
       root.visible = time >= lit && !this.isHidden({ x, z });
@@ -350,11 +357,18 @@ export class FieldView {
         falling.position.y = DROP_HEIGHT * (1 - down * down);
       }
       // From the thrower's hand to the middle of the shadow, turning as it goes.
-      ball?.rotation.set(along * 9, along * 5, 0);
-      ball?.position.set(
-        (throwX - x) * (1 - along), FLIGHT_HEIGHT * (1 - along) + LOB_ARC * 4 * along * (1 - along),
-        (throwZ - z) * (1 - along),
-      );
+      const { lands } = THINGS[skillId] ?? {};
+      if (ball && lands && time >= lands) {
+        // It lies there, and shakes harder as its time runs out.
+        const near = (time - lands) / Math.max(1e-6, delay - lands);
+        ball.rotation.set(0.12 * near * Math.sin(time * 34), 0.5, 0.12 * near * Math.sin(time * 41));
+        ball.position.set(0, 0, 0);
+        ball.scale.setScalar(1 + 0.16 * near * Math.abs(Math.sin(time * (6 + 8 * near))));
+        continue;
+      }
+      const gone = lands ? Math.min(1, time / lands) : along;
+      ball?.rotation.set(gone * 9, gone * 5, 0);
+      ball?.position.set((throwX - x) * (1 - gone), FLIGHT_HEIGHT * (1 - gone) + LOB_ARC * 4 * gone * (1 - gone), (throwZ - z) * (1 - gone));
     }
 
     this.#match(this.waves, waves, (wave) => this.#createWave(wave));

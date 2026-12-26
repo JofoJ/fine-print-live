@@ -15,6 +15,7 @@ import {
   pixelTextWidth,
 } from './pixelFont.js';
 import { deathLines, drawDeathCard, resultsLines } from './hud/cards.js';
+import { drawApplause } from './hud/applauseMark.js';
 import { CombatNumbers } from './hud/combatNumbers.js';
 import { localEntry } from './hud/local.js';
 import { SkillBar, nameplate } from './hud/skillBar.js';
@@ -387,11 +388,13 @@ export class Hud {
           maxHp: liveBoss.maxHp,
           enraged: Boolean(liveBoss.enraged),
           alpha: 0,
+          applause: liveBoss.applause,
         };
       } else {
         this.bossVisual.hp = liveBoss.hp;
         this.bossVisual.maxHp = liveBoss.maxHp;
         this.bossVisual.enraged = Boolean(liveBoss.enraged);
+        this.bossVisual.applause = liveBoss.applause;
       }
       this.bossVisual.alpha += (1 - this.bossVisual.alpha) * (1 - Math.exp(-11 * frameDt));
     } else if (this.bossVisual) {
@@ -422,6 +425,7 @@ export class Hud {
       ctx.fillRect(barX, barY, Math.round(barW * fraction), barH);
       ctx.fillStyle = 'rgba(255,230,190,0.35)';
       ctx.fillRect(barX, barY, Math.round(barW * fraction), Math.max(1, Math.floor(barH / 3)));
+      if (boss.applause !== undefined) drawApplause(ctx, boss.applause, { x: Math.round(width / 2), y: barY + barH + 6, scale });
       ctx.restore();
     }
 

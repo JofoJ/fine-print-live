@@ -3,6 +3,7 @@
 // listens and draws and nothing waits for it: the boss fights from the first tick, and what
 // is on the floor lies under the warnings.
 
+import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { lit } from './fxFamilies.js';
 import { GLYPHS } from './glyphs.js';
 import { comeApart } from './madeOf.js';
@@ -78,7 +79,7 @@ export class BossShow {
 
   #defeated(id) {
     const boss = this.enemies().get(id);
-    if (!boss?.boss) return;
+    if (!boss?.boss || LIVE_MONSTERS[boss.kind]?.act?.second) return; // One of a pair has the end for both.
     const { x, z, kind } = boss;
     if (this.entering?.id === id) this.entering = null;
     // Three pops as it gives way, each from another side of it.
@@ -91,7 +92,7 @@ export class BossShow {
       }
     }
     this.#burst(x, z);
-    this.cheering.push({ kind, x, z, left: CHEERS_FOR + BURST_AT, owed: 0, whole: true });
+    this.cheering.push({ kind, x, z, left: CHEERS_FOR + BURST_AT, owed: 0, whole: !LIVE_MONSTERS[kind]?.hosts }); // He is seen off, and in one piece.
     this.moment('defeated', { id, kind, name: boss.bossName ?? boss.name, x, z });
   }
 

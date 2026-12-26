@@ -280,6 +280,21 @@ The monsters of Floor 14 are in `kitchenMonsters.js`. A floor without one is the
 
 `kitchenMonsters.test.mjs` has each move and trait, and the vermin running for cover in the floor's own rooms. `helpings.test.mjs` has the last fight in its own room, with one contestant and two. Neither checks that a player understands that the pieces are to be cleared.
 
+### A crew that is delighted to see you, an act with one microphone, and a host
+
+The monsters of Floor 15 are No Strings' own, in `bookedMonsters.js`. A floor without one is the same bit for bit.
+
+- **`src/game/noStrings.js`** is what they do besides their moves, one word of a kind or a move for each. A lobbed zone that is `sentBack` lies there for the rest of its `delay`, and any harmful blow of a contestant's sends it back to go off by whoever gave it. One that `holds` keeps whoever its charge reached, and squeezes; a roll, a friend's blow or a stun ends it. In a room with one that `keepsTime`, nobody else begins a move but on its beat, and with it beaten they are all stunned. One that `wards` stands between the contestants and whoever was hit last. A move that `gives` hands an ally a `balloon`: it hits harder and is thrown twice as far (`BALLOON`). One that is `louder` has its moves that `grow` do so with each it gets through, until one is broken.
+- **One shape** is new: `dance` (`moveShapes.js`), legs of a line, all of them settled and drawn before the first step. Each leg can hit once.
+- **`src/game/doubleAct.js`** has the Warm-Up Act (`act`): two bodies with one bar of Health, `pool`. Whoever has the microphone is hurt by nothing. It is thrown on every few seconds, and a blow that reaches it in the air has it on the floor with both of them open. The second is sent in by the first, is paid for by nobody, and falls with it.
+- **`src/game/otherHost.js`** has the Other Host (`hosts`), whose state is `show`. The crowd goes from -3 to 3: to the contestants for a combo, a roll through something or a star beaten or stopped, and to him for a hit. All his, he is hurt by a third less for a while; all theirs, he takes a bow and is open until he is up. In a light it counts twice. The Wheel stands behind him, is settled as it is spun, and a blow that reaches it as it slows knocks it on by one. What it stops at happens to everybody.
+- **`src/game/stageProps.js`** is how a blow reaches a parcel, the microphone or the Wheel, by the same way as a piece of the pie: they are no combatants.
+- **The bot** (`botShow.js`) swings at a parcel near it, at the microphone in the air and at a Wheel that is about to stop at something bad, hits only whoever is open, and rolls out of a hug. With `ai.showWay` at `'never'` it leaves the three alone.
+- **What is told.** `hugged`, `hugEnds { broken }`, `beat { every }`, `outOfStep { ids }`, `balloonGiven { to }`, `balloonsUp { ids }`, `louder { loud }`, `quietAgain`, `danceEnds`, `parcelBack { by }`; `actMeets`, `micThrown { to, toX, toZ, seconds }`, `micCaught`, `micDropped { by }`, `micFetched`; `applause { applause, by, why }`, `crowdHis`, `crowdYours`, `wheelSpun { seconds }`, `wheelKnocked { prize }`, `wheelStopped { prize, name }` and `lightsGiven`. Nothing sounds them yet.
+- **`showView.js`** draws all of it from the monsters' own state: a pale ring is a thing to hit, a star on the floor somebody who is open, and bars round somebody that they are not. He is the only boss that does not fall over: `monsterView.js` sees him off.
+
+`bookedMonsters.test.mjs` has each move and trait, `doubleAct.test.mjs` and `otherHost.test.mjs` the two bosses in the practice room, and `showView.test.mjs` how many of each thing are drawn. None of them has the bosses in rooms of their own, nor checks that a player understands what the crowd is for.
+
 ### Holding Over
 
 Floor 12 (`holdingOver.js`) has three greens, each beside the town it is for and with one of the show's machines on it. `src/game/holding.js` has the rule, `machines.js` what the machines do, `content/live/holding.js` the numbers and who comes, and `game.holding` the state, null on every other floor. A room's `holds` makes it a green and its `helps` one of the two country rooms of a town. The Toll House, where the key is, is shut until any five of the other nine are won, two of them greens (`permit.among`), as a notice names two: so no run goes by with no notice.
@@ -333,7 +348,7 @@ What comes of each odd case:
 - **Events:** `vanSent { from, to }`, `vanWaits { roomId }`, `actWon { roomId, by }`, `crewPutOut { turns }`, `starEnters { roomId, kind }`, and `headlinerWorked { act, by, x, z, seconds }`.
 - **Saving it.** `sim.billing.record()` and `restore(record)`, as the field `billing` of a saved world, which older worlds lack. Rooms go by name. A place that is cleared is ours, whatever the record says; a name the floor lacks is dropped; and a van sent to a place that is not open is sent again.
 - **The bot** (`botBill.js`) goes by `ai.billWay`: `'race'` to where the van waits, `'away'` to the nearest open place where it does not, and `'near'`, as it does unless told, to the nearest that is not ours.
-- **`BOOKED_CREW`** is the only place that names the stars and the crew. They are stand-ins from Floor 12 until the floor's own are built.
+- **`BOOKED_CREW`** is the only place that names the stars and the crew, who are in `bookedMonsters.js`.
 
 `billing.test.mjs` has the rule, the save, the door and the headliners; `billingRun.test.mjs` the bot from the town to the stairs in each way, a save in the middle, and two pages. Both play Holding Over with eight of its places booked (`billingHelpers.mjs`), so neither says anything about Floor 15's own map. The runs refill Health and cut the monsters', so they do not say how hard it is, nor whether to race is worth it.
 

@@ -8,7 +8,7 @@
 // those they stand there for when it is hit away.
 //
 // What there is of it is plain data on the first of them: `mic`, { at: 'first' | 'second' | 'air' | 'floor', to, left, of, x, z,
-// fromX, fromZ }, and `pool`, the Health the two had as it was last looked at. `other` is the id each has of the other. The
+// fromX, fromZ }, `pool`, the Health the two had as it was last looked at, and `whole`, the most they had then. `other` is the id each has of the other. The
 // second one is sent in as the room goes live, is worth nothing, and falls with the first.
 //
 // Who is told of what: `micThrown`, `micCaught`, `micDropped` and `micFetched`, each with where.
@@ -28,7 +28,7 @@ const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** What a new one of a kind keeps for this, or nothing for anybody else. */
 export const actOf = ({ act }) => {
   if (!act) return {};
-  return act.second ? { other: null } : { other: null, pool: null, mic: { at: 'first', to: 'second', left: act.holds[0], of: act.holds[0], x: 0, z: 0, fromX: 0, fromZ: 0 } };
+  return act.second ? { other: null } : { other: null, pool: null, whole: null, mic: { at: 'first', to: 'second', left: act.holds[0], of: act.holds[0], x: 0, z: 0, fromX: 0, fromZ: 0 } };
 };
 
 /** The first of the two, given either, or null for anybody else. */
@@ -61,15 +61,19 @@ function meet(den, first) {
     return false;
   }
   Object.assign(second, { other: first.id, hp: first.hp, maxHp: first.maxHp });
-  Object.assign(first, { other: second.id, pool: first.hp });
+  Object.assign(first, { other: second.id, pool: first.hp, whole: first.maxHp });
   tell(den.ctx, 'actMeets', first, { other: second.id, x: second.x, z: second.z });
   return true;
 }
 
 /** What either has lost, both have. */
 function share(first, second) {
-  // Whoever leaves the game takes some of it with them: party.js. That is nobody's blow.
-  if (first.maxHp !== second.maxHp) second.maxHp = first.maxHp;
+  // Whoever leaves the game takes some of it with them: party.js. That is nobody's blow, and both have shrunk by it.
+  if (first.maxHp !== first.whole) {
+    Object.assign(first, { whole: first.maxHp, pool: first.hp });
+    Object.assign(second, { maxHp: first.maxHp, hp: first.hp });
+    return;
+  }
   const left = Math.max(0, first.pool - Math.max(0, first.pool - first.hp) - Math.max(0, first.pool - second.hp));
   Object.assign(first, { hp: left, pool: left });
   second.hp = left;

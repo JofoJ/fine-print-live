@@ -164,6 +164,17 @@ export const MADE_OF = Object.freeze({
   overworked_whisk: ['metal', 'plush'],
   resident_mouse: ['plush', 'metal'],
   second_helping: ['food', 'clay'],
+  // Floor 15, Lesser Haven: Double Booked
+  goody_bag: ['paper', 'party'],
+  fond_mascot: ['plush', 'party'],
+  keen_choreographer: ['cloth', 'party'],
+  load_bearing_letter: ['plush', 'metal'],
+  balloon_man: ['party', 'cloth'],
+  nightly_hoofer: ['cloth', 'glass'],
+  unabridged_soprano: ['cloth', 'metal'],
+  the_warm_up: ['cloth', 'party'],
+  rest_of_the_act: ['cloth', 'plush'],
+  the_other_host: ['cloth', 'party'],
 });
 
 const slugOf = (name) => name.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, '_');
