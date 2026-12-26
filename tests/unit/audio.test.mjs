@@ -261,12 +261,12 @@ test('a Countersigned skill is heard, each way round of each pair in its own not
   assert.ok(heard.size >= 60, `${heard.size} kinds`);
 });
 
-/** A Chromium page that has drawn nothing yet. `setSinkId` is what an audio element of it does with one. */
-function freshPage(setSinkId) {
+/** A Chromium page that has drawn nothing yet. `Audio` is what it makes an audio element with. */
+function freshPage(Audio) {
   const waiting = { requestAnimationFrame: [], requestIdleCallback: [] };
   return {
     navigator: { userAgentData: {} },
-    Audio: class { setSinkId = setSinkId; },
+    Audio,
     requestAnimationFrame: (fn) => waiting.requestAnimationFrame.push(fn),
     requestIdleCallback: (fn) => waiting.requestIdleCallback.push(fn),
     draw() { for (const fn of waiting.requestAnimationFrame.splice(0)) fn(); },
@@ -275,27 +275,38 @@ function freshPage(setSinkId) {
 }
 
 test('the audio service is woken once, when the page has drawn something and is idle', () => {
-  const asked = [];
-  const page = freshPage((id) => { asked.push(id); return new Promise(() => {}); });
+  const made = [];
+  const not = (what) => () => assert.fail(what);
+  const page = freshPage(class {
+    constructor(...given) { made.push(given); }
+
+    play = not('played');
+    setSinkId = not('setSinkId holds the page');
+  });
   wakeAudio(page);
   page.idle();
   page.draw();
-  assert.deepEqual(asked, [], 'not while the page opens');
+  assert.deepEqual(made, [], 'not while the page opens');
   page.idle();
   page.draw();
   page.idle();
-  assert.deepEqual(asked, [''], 'and with the speakers it has already');
+  assert.equal(made.length, 1);
+  const [[url, ...more]] = made;
+  assert.deepEqual(more, []);
+  const [type, data] = url.split(',');
+  assert.equal(type, 'data:audio/wav;base64');
+  const file = Buffer.from(data, 'base64');
+  assert.equal(file.readUInt32LE(4), file.length - 8, 'a whole file');
+  assert.equal(file.readUInt16LE(34), 8);
+  assert.deepEqual([...file.subarray(44)], [128, 128], 'of silence, which is the middle of 8 bits');
 });
 
-test('a browser that will not wake its audio service, or is not known to gain by it, goes on without', async () => {
-  const no = new Error('no');
-  // A rejection that nobody took would fail this file.
-  for (const setSinkId of [() => Promise.reject(no), () => { throw no; }, undefined]) {
-    const page = freshPage(setSinkId);
+test('a browser that will not wake its audio service, or is not known to gain by it, goes on without', () => {
+  for (const Audio of [class { constructor() { throw new Error('no'); } }, undefined]) {
+    const page = freshPage(Audio);
     wakeAudio(page);
     page.draw();
     page.idle();
   }
-  await new Promise((done) => { setTimeout(done); });
   wakeAudio({ navigator: {}, requestAnimationFrame() { assert.fail('asked'); } });
 });
