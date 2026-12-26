@@ -181,9 +181,9 @@ export const HOLDING_KINDS = {
       possession_is_taken: {
         name: 'Possession Is Taken', hint: 'Beat whoever minds a lot and it is yours', shape: claim(), windup: 2, recovery: 0.6, to: 0, force: 5, effects: [damage('emotional', 0.42, 'smarts')],
       },
-      after_you: { name: 'After You', shape: arc(3.7, 0.95), windup: 0.75, recovery: 0.9, cooldown: 1.2, to: 3.4, force: 8, effects: [damage('sharp', 0.62, 'brawn')] },
+      allow_me: { name: 'Allow Me', shape: arc(3.7, 0.95), windup: 0.75, recovery: 0.9, cooldown: 1.2, to: 3.4, force: 8, effects: [damage('sharp', 0.62, 'brawn')] },
       firm_handshake: {
-        name: 'A Firm Handshake', shape: line(9.5, 1.2), windup: 0.9, recovery: 0.2, cooldown: 9, from: 3.6, to: 9, force: -13, effects: [damage('blunt', 0.3, 'brawn')], then: { move: 'after_you' },
+        name: 'A Firm Handshake', shape: line(9.5, 1.2), windup: 0.9, recovery: 0.2, cooldown: 9, from: 3.6, to: 9, force: -13, effects: [damage('blunt', 0.3, 'brawn')], then: { move: 'allow_me' },
       },
       sign_here_and_there: {
         name: 'If You Would Sign Here', shape: line(12, 1.1, { angles: [-0.5, 0, 0.5] }), windup: 0.9, recovery: 0.8, cooldown: 4, from: 2, to: 11.5,

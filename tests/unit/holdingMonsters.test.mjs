@@ -27,7 +27,7 @@ const MOVES = {
     right_of_way: [5, { x: 5 }],
   },
   the_receiver: {
-    possession_is_taken: [6, { z: -6 }], after_you: [2.6, { z: -5 }], firm_handshake: [6, { x: 4 }], sign_here_and_there: [6, { x: 1.6 }], and_here: [6, { x: 5 }],
+    possession_is_taken: [6, { z: -6 }], allow_me: [2.6, { z: -5 }], firm_handshake: [6, { x: 4 }], sign_here_and_there: [6, { x: 1.6 }], and_here: [6, { x: 5 }],
     many_hands: [6, { x: 11 }], an_arms_length: [5, { z: 1.4 }], no_rush: [5, { z: 13.5 }],
   },
 };

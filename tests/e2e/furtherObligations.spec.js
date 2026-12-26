@@ -73,8 +73,23 @@ async function openPages(browser, server, tokens, query, viewport) {
   return pages;
 }
 
-/** From the list or the table onto the floor. */
-async function goIn(pages) {
+/**
+ * From the list or the table onto the floor. `paused` presses Escape on every page at its first step there: a
+ * busy computer takes longer over a key from here than the Career Fair does to open.
+ */
+async function goIn(pages, { paused = false } = {}) {
+  if (paused) {
+    for (const page of pages) {
+      await page.evaluate(() => {
+        const timer = setInterval(() => {
+          if (!(window.__game?.state().tick > 0)) return;
+          clearInterval(timer);
+          window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true }));
+          window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Escape', key: 'Escape', bubbles: true }));
+        }, 10);
+      });
+    }
+  }
   for (const page of pages) await ui(page, pages.length > 1 ? 'ready' : 'go-in').click();
   await onTheFloor(pages);
 }
@@ -119,17 +134,13 @@ for (const [who, classes] of [['somebody alone', ['lifeguard']], ['two together'
       const viewport = classes.length > 1 ? { width: 800, height: 450 } : { width: 1280, height: 720 };
       const pages = await openPages(browser, server, tokens, query, viewport);
       opened.push(...pages);
-      await goIn(pages);
+      await goIn(pages, { paused: classes.length > 1 });
       const contracts = async (page) => (await stateOf(page)).contestants.map(({ cls, second }) => ({ cls, second }));
       expect(await contracts(pages[0])).toEqual(classes.map((cls) => ({ cls, second: null })));
 
       // For two the clock runs on behind the pause card. Nothing opens over it, neither by itself nor at a press by the desk.
       if (classes.length > 1) {
-        for (const page of pages) {
-          await page.bringToFront();
-          await page.keyboard.press('Escape');
-          await expect(ui(page, 'pause')).toBeVisible();
-        }
+        for (const page of pages) await expect(ui(page, 'pause')).toBeVisible();
         const { x, z } = await pages[0].evaluate(() => window.__game.telemetry().interactables.stations.find(({ station }) => station === 'careers'));
         await soonTogether(pages, { places: { c1: { x: x - 0.4, z: z + 1.2 }, c2: { x: x + 0.4, z: z + 1.2 } } });
         for (const page of pages) await expect.poll(async () => (await stateOf(page)).time).toBeGreaterThan(5);

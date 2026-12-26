@@ -1249,10 +1249,8 @@ function frame(now) {
   safely('tideView', () => tideView.sync(game.tide, floor.enemies.enemies, seconds));
   safely('gravityView', () => gravityView.sync({ game, enemies: floor.enemies.enemies, doors: floor.interactables.doors ?? [], rooms: game.rooms }, seconds));
   safely('possessionView', () => possessionView.sync({ contestants: game.contestants, enemies: floor.enemies.enemies }, seconds));
-  safely('holdingView', () => {
-    holdingView.sync(game.holding, { bodies: game.contestants.map(({ body }) => body), pointScale: pipeline.targetHeight / pipeline.isoCamera.viewHeight }, seconds, dt);
-    showHour();
-  });
+  safely('holdingView', () => holdingView.sync(game.holding, { bodies: game.contestants.map(({ body: each }) => each), pointScale: pipeline.targetHeight / pipeline.isoCamera.viewHeight }, seconds, dt));
+  safely('hour', () => showHour());
   safely('walkwayView', () => walkwayView.sync(floor.time));
   safely('weatherView', () => weatherView.sync(cameraFollow.current, seconds, pipeline.targetHeight / pipeline.isoCamera.viewHeight));
   safely('floor', () => floorView.animate?.(seconds));

@@ -68,6 +68,7 @@
 
 /* Clear of the belt, which the larger text brings as far as this. */
 .large-text #guide, .large-text #guide.large { bottom: 5.6em; }
+@media (min-width: 761px) and (max-width: 1180px) { #guide:not(.large) { bottom: 5.6em; } }
 #guide.large { inset: 0; width: auto; z-index: 9; display: grid; place-content: center; justify-items: center; }
 #guide.large .map { width: min(66em, 94vw); height: min(36em, 70vh); border-color: #d6a060; background: rgba(10, 9, 15, 0.93); }
 #guide.large .title { display: block; position: absolute; top: 0.6em; left: 0.8em; z-index: 1; color: #ffe0a8; font-size: 1.35em; }

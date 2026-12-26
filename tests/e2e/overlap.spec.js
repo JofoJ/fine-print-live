@@ -52,6 +52,20 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
   });
 }
 
+for (const [width, height] of [[960, 540], [1100, 620], [1180, 660], [1280, 720]]) {
+  test(`at ${width}x${height} the longest goal is clear of the belt`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const diag = await openFile(page, { query: '?seed=rest', map: '12' });
+    const goal = page.locator('#guide .objective');
+    await page.evaluate(() => window.__game.act('testShow', { sheet: { cls: 'lifeguard', second: 'bouncer', level: 51 } }));
+    await expect(goal).toHaveText('Clear any five places to open The Toll House: 0 of 5, with 2 greens to come');
+    const { up, pairs } = await overlaps(page, ['#guide .map', '#guide .objective', '#belt', '#belt kbd', '#left-of-bar', '#xp', '#sound-hint']);
+    expect(up).toEqual(expect.arrayContaining(['#guide .objective', '#belt kbd']));
+    expect(pairs.filter((pair) => pair.includes('#guide'))).toEqual([]);
+    assertClean(diag);
+  });
+}
+
 /** Into a saved world, without its screens. */
 async function openWorld(page, { origin }) {
   await page.goto(origin);
