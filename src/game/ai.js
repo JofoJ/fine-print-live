@@ -570,7 +570,7 @@ export class AIController {
 
     if (this.person) {
       const goal = this.person.nextGoal({
-        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed, time, alone: game.contestants.length === 1, atWar: Boolean(game.turf || block), block,
+        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed, time, alone: game.contestants.length === 1, atWar: Boolean(game.turf || game.billing), block,
       });
       if (goal) return goal;
     }
