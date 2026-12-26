@@ -377,6 +377,54 @@ test('the safe room is rested, shopped and signed out of with the keyboard', asy
   assertClean(diag);
 });
 
+test('perks earned on the way are picked at the Break Room cot with the keyboard, after the rest as well', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(`${fileUrl()}?season=1&seed=perks`);
+  await goOn(page);
+  await readyToPlay(page);
+  const act = (name, options) => page.evaluate(([action, given]) => window.__game.act(action, given), [name, options]);
+  await act('testStop', { stop: 6 });
+  await act('testShow', { health: 0.4, sheet: { subscribers: 1200 } });
+  await expect(ui(page, 'objective')).toHaveText('Pick 3 perks at the cot');
+  const { stations } = await page.evaluate(() => window.__game.telemetry().interactables);
+  const cot = stations.find(({ station }) => station === 'cot');
+  const me = async () => (await state(page)).contestants[0];
+  const { hp } = await me();
+  await place(page, { x: cot.x, z: cot.z + 1.2 });
+
+  // The press that rests opens them, on the first there is to pick.
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('[data-milestone]')).toHaveCount(3);
+  await expect(page.locator('[data-perk="loyalty_discount"]')).toBeFocused();
+  await expect(page.locator('[data-ui="confirm-points"]')).toHaveCount(0);
+  await expect.poll(async () => (await me()).hp).toBeGreaterThan(hp);
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('[data-milestone]')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(ui(page, 'panel')).toHaveCount(0);
+
+  // Rested, and still two to pick.
+  await page.keyboard.press('KeyE');
+  await expect(page.getByText('You have had yours')).toBeHidden();
+  await expect(page.locator('[data-milestone]')).toHaveCount(2);
+  await expect(page.locator('[data-perk="crowdfunded_vitality"]')).toBeFocused();
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('[data-milestone]')).toHaveCount(1);
+  await expect(page.locator('[data-perk="advance_screening"]')).toBeFocused();
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('[data-milestone]')).toHaveCount(0);
+  await expect(page.locator('.had li')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await expect(ui(page, 'objective')).toHaveText('Rest and shop, then pick a door');
+
+  // And with all of them picked they can still be read.
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.had li')).toHaveCount(3);
+  await page.keyboard.press('KeyE');
+  await expect(ui(page, 'panel')).toHaveCount(0);
+  assertClean(diag);
+});
+
 test('Coaching lays out three skills, and the one taken goes on the next key', async ({ page }) => {
   const diag = attachDiagnostics(page);
   await page.goto(`${fileUrl()}?season=1&seed=coach`);

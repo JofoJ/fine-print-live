@@ -17,6 +17,13 @@ export function milestonesOf({ subscribers, subscriberPerks }) {
   }));
 }
 
+/** The perks picked and still to be picked, of the milestones a contestant has reached. */
+export function perksOf(sheet) {
+  const reached = milestonesOf(sheet).filter((milestone) => milestone.reached);
+  const picked = reached.filter((milestone) => milestone.picked).length;
+  return { picked, waiting: reached.length - picked };
+}
+
 /** The milestones passed on the way from one count to a higher one. */
 export function milestonesBetween(before, after) {
   return MILESTONES.filter(({ at }) => before < at && after >= at).map(({ at }) => at);

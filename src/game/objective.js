@@ -4,6 +4,7 @@
 
 import { GOALS } from './content/live/goals.js';
 import { SPONSORS } from './content/live/sponsors.js';
+import { perksOf } from './subscriberPerks.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearest = (from, things) => things.reduce((best, thing) => (best && gap(from, best) <= gap(from, thing) ? best : thing), null);
@@ -46,7 +47,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
     hasKey: game.hasKey,
     keyAt: at(pickups.key),
     contestants: game.contestants.map(({ id, body, sheet }) => ({
-      id, x: body.x, z: body.z, dead: body.dead, parcels: sheet.parcels.length, offers: sheet.offers.length, unspent: sheet.unspent, cls: sheet.cls,
+      id, x: body.x, z: body.z, dead: body.dead, parcels: sheet.parcels.length, offers: sheet.offers.length, unspent: sheet.unspent, perks: perksOf(sheet).waiting, cls: sheet.cls,
     })),
     contestantId,
     rooms: rooms.rooms.map(({ id, state, seen }) => ({ id, state, seen, role: dungeon.rooms[id].role })),
@@ -92,6 +93,9 @@ export function objectiveOf(facts) {
   if (facts.season && rooms[0].state === 'hold') return say('enter', 'Go in when you are ready', doors.find(({ way }) => way === 'in'));
   if (facts.season && me.parcels > 0 && stations.length > 0) {
     return say('parcels', `Open your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, stations.find(({ station }) => station === 'mail'));
+  }
+  if (facts.season && me.perks > 0 && stations.length > 0) {
+    return say('perks', `Pick ${me.perks === 1 ? 'a perk' : `${me.perks} perks`} at the cot`, stations.find(({ station }) => station === 'cot'));
   }
   if (facts.season?.contracts.length === 1) {
     return say('go-on', facts.season.contracts[0].kind === 'rest' ? 'Go through to the Break Room' : 'The Corner Office is next', doors.find(({ way }) => way === 'out'));

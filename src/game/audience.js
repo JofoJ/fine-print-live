@@ -6,6 +6,7 @@
 import { VIEWS } from './content/index.js';
 import { changeSheet } from './contestants.js';
 import { houseOf } from './house.js';
+import { SAFE_STOP } from './season.js';
 import { milestonesBetween } from './subscriberPerks.js';
 
 const RESTING_VIEWERS = 200;
@@ -203,7 +204,7 @@ export class AudienceSystem {
     const total = sheet.subscribers + gained;
     changeSheet(this.ctx, contestant, { ...sheet, subscribers: total });
     this.events.emit('subscribersGained', { id, roomId, gained, total });
-    if (this.game.season) return; // Its perks are picked at a cot, and a season has none.
+    if (this.game.season?.stop > SAFE_STOP) return; // A perk is picked at a cot, and a season has one.
     for (const at of milestonesBetween(sheet.subscribers, total)) this.events.emit('milestoneReached', { id, at });
   }
 

@@ -227,6 +227,50 @@ test('the safe room is open from the start; its cot gives 30% of Health once, an
   assert.equal(me.sheet.parcels.length, 0);
 });
 
+test('a milestone is told of for as long as the Break Room is still to come, and its perk is picked there', () => {
+  const sim = season('bouncer');
+  const me = sim.game.local();
+  const told = [];
+  sim.game.events.on('milestoneReached', ({ at }) => told.push(at));
+  const pass = (stop, before) => {
+    goTo(sim, stop);
+    me.audience.pending = 0;
+    changeSheet(me.body.ctx, me, { ...me.sheet, subscribers: before });
+    stepIn(sim);
+    me.audience.roomId = 0;
+    me.audience.pending = 50;
+    clearChamber(sim);
+  };
+  pass(1, 99);
+  assert.deepEqual(told, [100]);
+  goTo(sim, SAFE_STOP);
+  const cot = sim.floor.interactables.stations.find(({ station }) => station === 'cot');
+  me.body.setPosition(cot.x, cot.z + 1.2);
+  me.intent.command = { type: 'pickPerk', perkId: 'tip_jar' };
+  sim.game.step();
+  assert.deepEqual(me.sheet.subscriberPerks, ['tip_jar']);
+  told.length = 0;
+  pass(SAFE_STOP + 1, 2499);
+  assert.ok(me.sheet.subscribers >= 2500);
+  assert.deepEqual(told, [], 'no cot is left to pick it at');
+});
+
+test('a bot rests, opens its Parcel, picks its perks and shops in the safe room', () => {
+  const sim = season('bouncer', { ai: true });
+  while (sim.game.season.stop < SAFE_STOP) sim.game.season = nextRoom(sim.game.runSeed, { ...sim.game.season, leaving: { seconds: 0, contract: 0 } });
+  sim.restartFloor();
+  const me = sim.game.local();
+  changeSheet(me.body.ctx, me, { ...me.sheet, gold: 500, subscribers: 1200, parcels: [{ id: 'p', tier: 'priority', from: 'contract' }] });
+  me.body.hp = 10;
+  const done = [];
+  sim.game.events.on('commandDone', ({ type }) => done.push(type));
+  for (let i = 0; i < 60 * 60 && sim.game.season.stop === SAFE_STOP; i += 1) sim.game.step();
+  assert.ok(sim.game.season.stop > SAFE_STOP, 'and goes on');
+  assert.ok(me.body.hp > 10, 'rested');
+  assert.equal(me.sheet.subscriberPerks.length, 3);
+  for (const type of ['openParcel', 'pickPerk', 'buy']) assert.ok(done.includes(type), type);
+});
+
 test('Coaching lays out three of the class\'s skills, and one is learned into the next slot', () => {
   for (const cls of Object.keys(SEASON_CLASSES)) {
     const sim = season(cls);

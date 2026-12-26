@@ -15,6 +15,7 @@ import { covers, telegraphOf } from '../game/telegraph.js';
 import { SKILLS } from '../game/content/index.js';
 import { arenaName } from '../world/floors/chambers.js';
 import { FLOORS } from '../world/floors/index.js';
+import { perksOf } from '../game/subscriberPerks.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
 import { roomLine } from './fileLines.js';
@@ -188,7 +189,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   if (arrived) fairCall.arrive();
   game.events.on('stationUsed', ({ id, roomId, station }) => {
     if (id !== game.localId || !STATION_PANELS.includes(station)) return;
-    if (game.season && station === 'cot') return; // It is only for lying on there.
+    // Points spend themselves in a season, so without a perk to pick or to read there is only the rest.
+    const { picked, waiting } = perksOf(game.local().sheet);
+    if (game.season && station === 'cot' && picked + waiting === 0) return;
     if (station === 'careers' && game.local().sheet.cls) {
       hud.pushToast('YOU HAVE ALREADY SIGNED. ONCE WAS PLENTY.');
       return;

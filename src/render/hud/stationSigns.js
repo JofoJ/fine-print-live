@@ -6,7 +6,7 @@ import { GOALS } from '../../game/content/live/goals.js';
 import { LIVE_MONSTERS } from '../../game/content/live/monsters.js';
 import { SKILLS } from '../../game/content/index.js';
 import { rewardName } from '../../game/objective.js';
-import { milestonesOf } from '../../game/subscriberPerks.js';
+import { perksOf } from '../../game/subscriberPerks.js';
 
 const NAMES = Object.freeze({
   cot: 'COT', bank: 'BANK', shop: 'SHOP', locker: 'LOCKER', mail: 'MAIL SLOT', careers: 'CAREER FAIR',
@@ -15,7 +15,7 @@ const USES = Object.freeze({
   cot: 'REST, SPEND POINTS', bank: 'KEEP GOLD SAFE', shop: 'BUY AND SELL', locker: 'STORE ITEMS',
   mail: 'PARCELS, SPONSORS', careers: 'SIGN FOR A CLASS',
 });
-const SEASON_USES = Object.freeze({ cot: 'REST, ONCE', mail: 'OPEN PARCELS' });
+const SEASON_USES = Object.freeze({ cot: 'REST ONCE, PICK PERKS', mail: 'OPEN PARCELS' });
 const PLAIN = '#d9d0bc';
 const WAITING = '#ffc23a';
 const REWARDS = Object.freeze({ gold: WAITING, first_aid: '#8fe08a', addendum: '#f1ead8', upgrade: '#74b6ff', coaching: '#c79bff', parcel: '#e0a864', rest: '#8fe08a', release: '#ff8a6a' });
@@ -47,7 +47,7 @@ export function keptInView({ x, y, lines }) {
 
 /** What waits for a contestant to come and get it, by the machine it waits at, in a few words each. */
 export function waitingFor({ unspent, subscribers, subscriberPerks, parcels, offers }) {
-  const perks = milestonesOf({ subscribers, subscriberPerks }).filter(({ reached, picked }) => reached && !picked).length;
+  const perks = perksOf({ subscribers, subscriberPerks }).waiting;
   return {
     cot: [unspent > 0 && count(unspent, 'point'), perks > 0 && (perks === 1 ? 'a perk' : `${perks} perks`)].filter(Boolean),
     mail: [parcels.length > 0 && count(parcels.length, 'Parcel'), offers.length > 0 && 'sponsors'].filter(Boolean),
