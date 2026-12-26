@@ -40,8 +40,9 @@ export function drawsOn(floor) {
     parcels: each((seed, cls, i) => rollParcel({ id: i, tier: PARCEL_TIERS[i % PARCEL_TIERS.length], from: null }, { runSeed: seed, contestantId: 'c1', floor, cls })),
     shop: each((seed, cls) => shopStock(floor, { runSeed: seed, contestant: { id: 'c1', sheet: sheetOf(cls) } })),
     sponsors: each((seed) => {
-      const { talksOn: _, ...sheet } = withOffers({ ...newSheet('human'), subscribers: 1e4 }, { runSeed: seed, contestantId: 'c1' });
-      return sheet; // As sheets were: they did not say on which floor the talks were.
+      const { talksOn: _, second, ...sheet } = withOffers({ ...newSheet('human'), subscribers: 1e4 }, { runSeed: seed, contestantId: 'c1' });
+      if (second !== null) throw new Error('Somebody new has a second class');
+      return sheet; // As sheets were: they did not say on which floor the talks were, and had no second class.
     }),
   };
 }
