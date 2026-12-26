@@ -5,8 +5,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LIVE_MONSTERS, monstersOfFloor } from '../../src/game/content/live/monsters.js';
 import { hashSim } from '../../src/game/stateHash.js';
+import { isCovered } from '../../src/game/cook.js';
 import { covers, sweepsOf, telegraphOf } from '../../src/game/telegraph.js';
-import { stepFor } from './helpers.mjs';
+import { newWorld } from '../../src/game/worldSave.js';
+import { MEMBERS, enterRoom, local, monstersIn, stepFor, worldSim } from './helpers.mjs';
 import { coverWith } from './kitchenHelpers.mjs';
 import { STEP, duel, finish, only, settle, strike, windUp } from './monsterHelpers.mjs';
 
@@ -312,6 +314,67 @@ test('when the Cook is heard the Mouse runs for the cover; if somebody is under 
   stepFor(sim, 1);
   assert.ok(!enemy.statuses.stunned);
 });
+
+/** A room of the floor itself, begun, with so many contestants, and everybody waiting. */
+function kitchenRoom(name, count = 1) {
+  const sim = worldSim({ world: { ...newWorld('vermin'), floor: 14 }, members: MEMBERS.slice(0, count) });
+  sim.game.hasKey = true;
+  const { id } = sim.floor.dungeon.rooms.find((room) => room.name === name);
+  enterRoom(sim, id);
+  const monsters = monstersIn(sim, id).map((each) => sim.combat.byId(each.id));
+  for (const monster of monsters) Object.assign(monster, { attackCooldown: 999, hp: 1e6, maxHp: 1e6 });
+  return { sim, id, monsters, covers: sim.game.cook.covers.filter(({ roomId }) => roomId === id) };
+}
+/** Go on until she has looked in. Gives the ids of whoever was caught. */
+function untilSheLooks(sim, each = () => {}) {
+  let looked = null;
+  sim.game.events.on('cookLooks', (event) => { looked ??= event; });
+  for (let i = 0; i < 60 * 17 && !looked; i += 1) {
+    each();
+    for (const { body } of sim.game.contestants) body.hurtInvuln = 1; // To be put somewhere ends it.
+    stepFor(sim, STEP);
+  }
+  return looked.caught;
+}
+
+for (const name of ['The Cutlery Drawer', 'The Cookery Books', 'The Cold Shelf', 'The Draining Board']) {
+  test(`${name}: a Silverfish or a Moth gets under something, and no food does as it means to`, () => {
+    const { sim, id, monsters, covers: spots } = kitchenRoom(name);
+    const ran = new Set();
+    const caught = untilSheLooks(sim, () => { for (const [who, to] of Object.entries(sim.game.cook.fight?.runs ?? {})) if (to) ran.add(who); });
+    const isVermin = ({ kind }) => Boolean(LIVE_MONSTERS[kind].scuttles);
+    assert.ok(ran.size > 0 && ran.size <= spots.length, `${ran.size} ran`);
+    assert.ok([...ran].every((who) => isVermin(monsters.find((each) => each.id === who))));
+    assert.ok(monsters.some((each) => isVermin(each) && !caught.includes(each.id) && isCovered(sim.game.cook, id, each.x, each.z)), 'none of them got there');
+  });
+}
+
+for (const count of [1, 2]) {
+  test(`the Dresser, with ${count}: the Mouse gets under what is free, and is caught if it is not`, () => {
+    const free = kitchenRoom('The Dresser, Top Shelf', count);
+    const [mouse] = free.monsters;
+    const middle = free.sim.game.cook.boards.find(({ roomId }) => roomId === free.id);
+    // He is led to within reach of one, by whoever stands on the far side of it.
+    const [near] = [...free.covers].sort((a, b) => Math.hypot(a.x - middle.x, a.z - middle.z) - Math.hypot(b.x - middle.x, b.z - middle.z));
+    Object.assign(mouse, { x: (near.x + middle.x) / 2, z: (near.z + middle.z) / 2 });
+    const hold = ({ sim, x, z }) => sim.game.contestants.forEach(({ body }, i) => body.setPosition(x + i * 0.9, z, 0));
+    const caught = untilSheLooks(free.sim, () => hold({ sim: free.sim, x: middle.x, z: middle.z }));
+    assert.ok(!caught.includes(mouse.id), 'he was caught with a cover free');
+    assert.ok(caught.includes(local(free.sim).id));
+
+    const taken = kitchenRoom('The Dresser, Top Shelf', count);
+    // Whoever is there first keeps him out: he is not let near the ones that nobody is at.
+    const others = taken.covers.slice(count);
+    taken.sim.game.cook.covers = taken.sim.game.cook.covers.filter((cover) => !others.includes(cover));
+    const put = untilSheLooks(taken.sim, () => taken.sim.game.contestants.forEach(({ body }, i) => body.setPosition(taken.covers[i].x, taken.covers[i].z, 0)));
+    assert.deepEqual(put, [taken.monsters[0].id]);
+    assert.ok(taken.monsters[0].statuses.stunned);
+    stepFor(taken.sim, 3.8);
+    assert.ok(taken.monsters[0].statuses.stunned);
+    stepFor(taken.sim, 0.4);
+    assert.ok(!taken.monsters[0].statuses.stunned);
+  });
+}
 
 test('the same fight twice is the same fight', () => {
   const run = (kind) => {

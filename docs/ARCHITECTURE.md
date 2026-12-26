@@ -268,6 +268,17 @@ The monsters of Floor 13 see to its lamps, and its last boss is beaten more than
 
 `glasshouseMonsters.test.mjs` has each move and trait. `perennial.test.mjs` has the last fight in the last room of Floor 12, given five beds: every number of them lit, one contestant and two, beaten by a blow or a burn or while a lamp is going out, everybody down, saved and loaded. None of them has it in a room of its own, nor checks that a player understands what the lamps are for.
 
+### Vermin, food, and a pie that has to be cleared up
+
+The monsters of Floor 14 are in `kitchenMonsters.js`. A floor without one is the same bit for bit.
+
+- **`src/game/larder.js`** is what they do besides their moves, one word of a kind for each. One that is `drawn` goes for whatever is burning: a contestant, or else a fire on the floor. One that is `sentOn` is knocked on the way of the blow that beat it, as the striker's own shot, and goes off among its own. One that `sets` turns what it resists into what it is weak to for a while after it has been Slowed or Soaked. One that `deflects` is hurt by nothing from in front while it has somebody to stand before; a heavy swing, a stun or its own recovery opens it, and it turns slowly. One that `crumbles` throws a piece of itself at each share of its Health it loses, and is quicker for it.
+- **Two shapes** are new: `whirl` (`moveShapes.js`) hits round a monster that goes out in a widening round and leaves it dizzy, and a hazard's `lanes` sends rows of things down the room, the second row down the gaps of the first.
+- **`src/game/helpings.js`** has the rule of the Second Helping (`helpings: { pieces, back, second, each, after }`). A piece comes off for each tenth of its Health and lies on the cloth. Any harmful blow of a contestant's that reaches one clears it. On `cookLooks` those that lie go back on it, each with `back` of what it came off with. Beaten, it falls in for `after` seconds, `ebbed` and `held` by the Perennial's own functions, and gets up once with `second` of its Health and `each` for every piece still there; only time gets it up, so it cannot stick. It is one monster all along, paid for once, with one `kill`. A piece is no combatant: nobody aims at one, and it stops nothing.
+- **What is told.** `pieceOff`, `pieceCleared { by }`, `piecesBack { count, healed }`, `pieFell { seconds }` and `secondHelping { share }`, each with `lying`, how many are left there; and `sentOn`, `jellySet`, `jellyLoose` and `cameOff`. `helpingsView.js` draws the pieces from the monster's own state.
+
+`kitchenMonsters.test.mjs` has each move and trait, and the vermin running for cover in the floor's own rooms. `helpings.test.mjs` has the last fight in its own room, with one contestant and two. Neither checks that a player understands that the pieces are to be cleared.
+
 ### Holding Over
 
 Floor 12 (`holdingOver.js`) has three greens, each beside the town it is for and with one of the show's machines on it. `src/game/holding.js` has the rule, `machines.js` what the machines do, `content/live/holding.js` the numbers and who comes, and `game.holding` the state, null on every other floor. A room's `holds` makes it a green and its `helps` one of the two country rooms of a town. The Toll House, where the key is, is shut until any five of the other nine are won, two of them greens (`permit.among`), as a notice names two: so no run goes by with no notice.
