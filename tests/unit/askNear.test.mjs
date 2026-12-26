@@ -5,8 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { RNG } from '../../src/core/rng.js';
+import { flatColliders } from '../../src/game/revolve.js';
 import { createSim } from '../../src/game/sim.js';
-import { CollisionWorld } from '../../src/world/collision.js';
+import { CollisionWorld, circleVsBox, circleVsCircle } from '../../src/world/collision.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import { NavGrid } from '../../src/world/navigation.js';
 
@@ -97,6 +98,43 @@ function compareSights(t, collision, bounds, rng, count, name) {
   return near.filter(Boolean).length;
 }
 
+/** What stops a line of sight: a collider, or 'edge', or null. As it was asked at first: every collider, at every point, and nothing passed over. */
+function stoppedBy({ bounds, colliders }, a, b, clearance, cellSize) {
+  const { minX, maxX, minZ, maxZ } = bounds;
+  const [dx, dz] = [b.x - a.x, b.z - a.z];
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (cellSize * 0.25)));
+  for (let i = 0; i <= steps; i += 1) {
+    const [x, z] = [a.x + dx * (i / steps), a.z + dz * (i / steps)];
+    if (x - clearance < minX || x + clearance > maxX || z - clearance < minZ || z + clearance > maxZ) return 'edge';
+    const met = colliders.find((collider) => collider.stops === null
+      && (collider.type === 'circle' ? circleVsCircle : circleVsBox)(x, z, clearance, collider)?.depth > 1e-7);
+    if (met) return met;
+  }
+  return null;
+}
+
+/** Look past, at and away from the corners and sides of all that stands on a floor, and hold each line against `stoppedBy`. How many each kind of thing stopped. */
+function compareOnFloor(collision, rng, count, name) {
+  const navGrid = new NavGrid({ bounds: collision.bounds, cellSize: 0.5, collision, clearance: 0 }); // With no cell shut, the colliders alone decide.
+  const kinds = Map.groupBy(collision.colliders.filter(({ stops }) => stops === null), ({ tag }) => tag);
+  const told = { clear: 0, edge: 0, ...Object.fromEntries([...kinds.keys()].map((tag) => [tag, 0])) };
+  for (let i = 0; i < count; i += 1) {
+    const beside = rng.pick(kinds.get(rng.pick([...kinds.keys()])));
+    const clearance = rng.pick([0.3, 0.32, 0.6]);
+    const corner = beside.type === 'box' ? rng.pick([1, -1]) * Math.atan2(beside.halfZ, beside.halfX) - beside.rotation + rng.pick([0, Math.PI]) : 0;
+    const angle = rng.pick([corner, corner, rng.int(0, 3) * Math.PI / 2, rng.float(0, Math.PI * 2)]);
+    const edge = touching(beside, angle, clearance);
+    const [off, long, way] = [rng.pick([-1e-4, 1e-4, -0.02]), rng.pick([0.1, 2, 8, 30]), angle + rng.pick([0, 0, Math.PI / 2, -Math.PI / 2])];
+    const to = { x: edge.x + Math.cos(angle) * off, z: edge.z + Math.sin(angle) * off };
+    const from = { x: to.x + Math.cos(way) * long, z: to.z + Math.sin(way) * long };
+    const [a, b] = rng.chance(0.5) ? [from, to] : [to, from];
+    const met = stoppedBy(collision, a, b, clearance, navGrid.cellSize);
+    if (navGrid.lineOfSight(a, b, { clearance }) !== (met === null)) assert.fail(`${name}: ${JSON.stringify({ a, b, clearance, met })}`);
+    told[met?.type ? met.tag : met ?? 'clear'] += 1;
+  }
+  return told;
+}
+
 test('a line of sight is what it would be if every collider were asked, wherever they are moved to', (t) => {
   let seen = 0;
   for (let seed = 0; seed < 20; seed += 1) {
@@ -180,15 +218,20 @@ test('a line meets what it would if every collider were asked, wherever they are
 
 for (const [name, options] of MAPS) {
   test(`${name}: every line, every way and every line of sight is what it would be if every collider were asked`, (t) => {
-    const { collision, floor: { navGrid } } = createSim({ seed: 'near', ...options });
+    const { collision, revolves, floor: { navGrid, interactables } } = createSim({ seed: 'near', ...options });
     const rng = new RNG(name);
     const told = compareLines(collision, rng, 100, name);
     assert.ok(Math.min(...Object.values(told)) > 15, JSON.stringify(told));
 
     compareWays(t, collision, navGrid, rng, 6, name);
 
-    const seen = compareSights(t, collision, collision.bounds, rng, 400, name);
-    assert.ok(seen > 20 && seen < 380, `${seen} of 400`);
+    for (const state of ['as it is drawn', 'its doors open, its scenery part of the way round']) {
+      const { clear, edge, ...stopped } = compareOnFloor(collision, rng, 500, `${name}, ${state}`);
+      const each = Object.values(stopped);
+      assert.ok(clear > 10 && each.reduce((sum, some) => sum + some, 0) > 300 && Math.min(...each) > 2, `${state}: ${JSON.stringify({ clear, edge, ...stopped })}`);
+      interactables.openAllDoors();
+      for (const [id, revolve] of revolves.drawn) flatColliders(revolve, 0.7).forEach((at, i) => Object.assign(revolves.colliders.get(id)[i], at));
+    }
   });
 }
 

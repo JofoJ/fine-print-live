@@ -121,6 +121,6 @@ for (const [name, options] of MAPS) {
   test(`${name}: a circle anywhere is told what it would be if nothing were passed over`, () => {
     const { collision } = createSim({ seed: 'near', ...options });
     const told = compareCircles(collision, new RNG(name), 150, name);
-    assert.ok(told.free > 10 && told.taken > 10 && told.pushed > 10 && told.near > 100, JSON.stringify(told));
+    assert.ok(told.free > 10 && told.taken > 80 && told.pushed > 100 && told.near > 100, JSON.stringify(told));
   });
 }
