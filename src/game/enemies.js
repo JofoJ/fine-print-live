@@ -442,7 +442,7 @@ export class EnemySystem {
         slipIn: 0,
       });
       if (live.ebbs) Object.assign(target, { ebbed: false, met: false, cameIn: 0, outs: 0, stays: false }); // Whether it is out with the tide, whether it has been in yet, its Health as it came in, how often it has left others behind, and whether it goes no more.
-      Object.assign(target, mannersOf(live), rootsOf(live));
+      Object.assign(target, mannersOf(live), rootsOf(live, spawn));
       if (post) target.post = post; // The lot it minds, and for whom: possession.js.
       if (live.possesses) Object.assign(target, { lots: null, billIn: 0, claimIn: live.possesses.every });
       if (live.rises) target.onLethal = () => this.#goDown(target, live.rises);

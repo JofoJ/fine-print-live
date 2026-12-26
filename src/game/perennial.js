@@ -13,7 +13,7 @@
 // While it is under it is `ebbed` and `held`, as a boss is that is out with the tide: nothing reaches it, it
 // does nothing, and as it is alive its room cannot clear. No wait is without an end: a bed that is lit in
 // time buys that bed's worth of seconds, and none once it has been under for LONGEST. All of it is plain
-// data on the boss: `bed` and `nextBed`, the ids of two lamps, `nextAt`, where the next one is, `under` and `sunk`, the seconds still to go
+// data on the boss: `sown`, the post it was made at, `bed` and `nextBed`, the ids of two lamps, `nextAt`, where the next one is, `under` and `sunk`, the seconds still to go
 // and those gone, `ups`, how often it has come up, and `wilts`, that the next end is its last.
 //
 // It is one monster all along. So it is paid for once, and its `kill` is told once, where it really ends.
@@ -33,8 +33,8 @@ const ruleOf = ({ kind }) => LIVE_MONSTERS[kind].perennial;
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** What a new one of a kind keeps for this, or nothing for a kind that dies when it is beaten. */
-export function rootsOf({ perennial }) {
-  return perennial ? { ebbed: false, bed: null, nextBed: null, nextAt: null, under: 0, sunk: 0, ups: 0, wilts: false } : {};
+export function rootsOf({ perennial }, { x, z }) {
+  return perennial ? { sown: { x, z }, ebbed: false, bed: null, nextBed: null, nextAt: null, under: 0, sunk: 0, ups: 0, wilts: false } : {};
 }
 
 /** The beds of the room a monster is in, each a lamp. */
@@ -57,14 +57,17 @@ function plantIn(den, enemy, bed) {
   Object.assign(enemy, { bed: bed.id, x, z, homeX: x, homeZ: z, vx: 0, vz: 0, footing: null, strayed: 0 });
 }
 
-/** Until its room is opened it waits in the bed nearest to its post that is not lit, or in the nearest of all if they all are. */
+/**
+ * Until its room is opened it waits in the bed nearest to its post that is not lit, or in the nearest of all
+ * if they all are. It is always its post that counts, and not the bed it is in: which bed it is then hangs only
+ * on which are lit, and a world that is loaded has it where the one that was played had it.
+ */
 export function waitInBed(den, enemy) {
   const beds = bedsOf(den.ctx, enemy);
-  const now = beds.find(({ id }) => id === enemy.bed);
   const dark = beds.filter(({ lit }) => !lit);
-  if (beds.length === 0 || (now && (!now.lit || dark.length === 0))) return;
-  const nearest = (dark.length > 0 ? dark : beds).reduce((best, bed) => (gapBetween(bed, enemy) < gapBetween(best, enemy) ? bed : best));
-  plantIn(den, enemy, nearest);
+  if (beds.length === 0) return;
+  const nearest = (dark.length > 0 ? dark : beds).reduce((best, bed) => (gapBetween(bed, enemy.sown) < gapBetween(best, enemy.sown) ? bed : best));
+  if (nearest.id !== enemy.bed) plantIn(den, enemy, nearest);
 }
 
 /** The bed it is to come up in, or null if there is none for it. */

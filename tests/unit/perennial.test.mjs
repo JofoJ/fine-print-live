@@ -304,6 +304,38 @@ test('the same fight twice is the same fight', () => {
   assert.equal(run(), run());
 });
 
+test('the bed it waits in is the same whatever order the others were lit in, and in the world that was saved half way', () => {
+  const start = () => worldSim({ world: { ...newWorld('glass'), floor: 13 }, members: MEMBERS.slice(0, 1) });
+  const waitsAt = (sim) => {
+    const [{ x, z, homeX, homeZ }] = monstersIn(sim, sim.floor.dungeon.exitRoomId);
+    return { x, z, homeX, homeZ };
+  };
+  const lightOf = (sim, room) => {
+    sim.rooms.settle(room);
+    pass(sim, 0.1);
+  };
+  const rooms = start().floor.dungeon.rooms.filter(({ bed }) => bed).map(({ id }) => id);
+  assert.equal(rooms.length, 5);
+  const turns = rooms.map((_, i) => [...rooms.slice(i), ...rooms.slice(0, i)]);
+  for (let lit = 1; lit <= rooms.length; lit += 1) {
+    const chosen = rooms.slice(0, lit);
+    const orders = turns.map((turn) => turn.filter((room) => chosen.includes(room))).flatMap((order) => [order, order.toReversed()]);
+    const spots = orders.flatMap((order) => {
+      const played = start();
+      let halved = start();
+      order.forEach((room, i) => {
+        lightOf(played, room);
+        if (i === Math.floor(lit / 2)) halved = reloaded(halved);
+        lightOf(halved, room);
+      });
+      const loaded = reloaded(played);
+      pass(loaded, 0.1);
+      return [played, halved, loaded].map(waitsAt);
+    });
+    for (const spot of spots) assert.deepEqual(spot, spots[0], `${lit} lit`);
+  }
+});
+
 test('in the Night Garden it waits, and comes up, in the middle of a bed, and not at the lamp beside it', () => {
   const sim = worldSim({ world: { ...newWorld('glass'), floor: 13 }, members: MEMBERS.slice(0, 1) });
   sim.game.hasKey = true;
