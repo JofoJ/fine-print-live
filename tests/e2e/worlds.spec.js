@@ -858,25 +858,25 @@ test('Space presses the button of the last word once it has been let go', async 
 test('the last word stands while a pad\'s attack is hammered, and takes a press once it has rested', async ({ open }) => {
   const page = await open();
   const pad = await fakePad(page);
-  await inWorldTaken(page);
-  await expect(ui(page, 'world-lost-back')).toBeFocused();
-  // Well past the half second for which the card takes no press at first.
-  const presses = await page.evaluate((button) => new Promise((done) => {
+  // From before the card comes up until well past the half second for which it takes no press at first.
+  await inWorldTaken(page, () => page.evaluate((button) => {
     const { buttons } = window.__pad;
-    const until = performance.now() + 1500;
-    let count = 0;
-    let frame = 0;
-    const next = () => {
-      frame += 1;
-      const pressed = frame % 6 < 3;
-      if (pressed && !buttons[button].pressed) count += 1;
-      buttons[button].pressed = pressed;
-      if (performance.now() < until) requestAnimationFrame(next);
-      else { buttons[button].pressed = false; done(count); }
-    };
-    next();
-  }), PAD_BUTTONS.attack);
-  expect(presses).toBeGreaterThan(3);
+    let openAt = null;
+    let presses = 0;
+    window.__hammered = new Promise((done) => {
+      const next = () => {
+        buttons[button].pressed = !buttons[button].pressed;
+        if (document.querySelector('#world-lost[open]')) {
+          openAt ??= performance.now();
+          if (buttons[button].pressed) presses += 1;
+        }
+        if (openAt === null || performance.now() < openAt + 1500) requestAnimationFrame(next);
+        else { buttons[button].pressed = false; done(presses); }
+      };
+      next();
+    });
+  }, PAD_BUTTONS.attack));
+  expect(await page.evaluate(() => window.__hammered)).toBeGreaterThan(3);
   await expect(ui(page, 'world-lost')).toBeVisible();
   await page.waitForTimeout(600);
   await pad.hold(PAD_BUTTONS.attack, true); // Not `tap`, as the page goes on this press.
