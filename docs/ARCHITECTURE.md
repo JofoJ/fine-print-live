@@ -294,6 +294,12 @@ All of it follows from `game.holding` each frame, so a saved floor is drawn as i
 
 `holdingSights.test.mjs` asks the shapes, the states, the count of meshes and the card; `holdingSounds.test.mjs` the events and the hum. Neither can say whether a lost green is told from a held one at a glance: look at the pictures.
 
+### The rings of the Hob
+
+A floor whose drawing gives `rings`, each `{ id, roomId, x, z, radius }` and all in one room, has them take turns while that room is being fought in (`src/game/hobRings.js`): one glows for 3 s, is hot for 2.4 s, and then it is the next one's turn, in the order they were put in. There is no chance in it. What burns is two of the game's own delayed zones, one for each side, by the id `hob_ring`; so a dodge takes one through it and monsters burn on it as well. `game.rings` is there only while the fight is on, and no fight is saved. `ringView.js` lights the coil. `kitchenFloor.test.mjs` has the turns, the burn, and that no other floor has any; it does not say that the damage is fair at level 59.
+
+**Covers and boards.** `dungeon.covers` and `dungeon.boards` are where the drawing of Floor 14 puts them. A cover is no furniture: `kitchenCovers.js` draws each as a mesh of its own, in `covers` of what `buildDungeonWorld` gives, by its id, with `fade(share)`.
+
 ### Growth and light
 
 A floor whose drawing gives `lamps`, each `{ id, roomId, x, z, reach }` with `roomId` null in a hall, has growth: all the ground that no lit lamp reaches. `src/game/growth.js` has the rule and its numbers, and `game.growth` the state, null on every other floor, where each hook below answers as if there were no such thing. It is made for Floor 13. `isGrown(growth, roomId, x, z)` is the one answer to where it is, with null for the halls.

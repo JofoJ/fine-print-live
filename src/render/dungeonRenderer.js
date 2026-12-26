@@ -7,6 +7,7 @@ import { WallCutaway } from './cutaway.js';
 import { lookOf, styleOf } from './floorLooks.js';
 import { FURNITURE, TURNING, furnish } from './furniture.js';
 import { StaticMeshBuilder } from './geometry.js';
+import { buildCovers } from './kitchenCovers.js';
 import { edgePieces } from './openEdges.js';
 import { LightPools, poolMaterial } from './lightPools.js';
 import { glowMaterial, merged, solidMaterial } from './paint.js';
@@ -389,9 +390,11 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       const lists = { pieces: props.filter(isFurniture), edges: edgesOf([roomId]) };
       return (dungeon.rooms[roomId].kind === 'street' ? byPlot(lists) : [lists]).map((plot) => ({ rooms: [roomId], ...plot }));
     }),
-    ...byPlot({ pieces: halls.filter(isFurniture), edges: edgesOf([]), panes: glazed }).map((plot) => ({ rooms: [], ...plot })),
+    // What is far bigger than the floor is a mesh of its own, and throws no shadow on it.
+    ...halls.filter(({ giant }) => giant).map((prop) => ({ rooms: [], pieces: [prop], edges: [], giant: true })),
+    ...byPlot({ pieces: halls.filter((prop) => isFurniture(prop) && !prop.giant), edges: edgesOf([]), panes: glazed }).map((plot) => ({ rooms: [], ...plot })),
   ];
-  for (const { rooms, pieces, edges, panes = [] } of places) {
+  for (const { rooms, pieces, edges, panes = [], giant = false } of places) {
     if (pieces.length + edges.length + panes.length === 0) continue;
     const shapes = edgePieces(edges, dungeon);
     shapes.solid.push(...paneFrames(panes, glazed));
@@ -406,6 +409,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       }
     }
     propCount += pieces.length;
+    if (giant) for (const mesh of group.children) mesh.castShadow = false;
     root.add(group);
     const casting = [];
     group.traverse((mesh) => { if (mesh.castShadow) casting.push(mesh); });
@@ -414,6 +418,13 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     if (rooms.length === 1) roomLight.take(rooms[0], group.children.filter(({ isMesh }) => isMesh));
     group.visible = false;
     roomParts.push({ rooms, group });
+  }
+  // What one can get under: each is on its own, for whoever it is that makes it see-through.
+  const covers = buildCovers(dungeon);
+  for (const cover of covers.values()) {
+    meshes.push(cover.mesh);
+    root.add(cover.group);
+    roomParts.push({ rooms: [cover.roomId], group: cover.group });
   }
   const glass = glassMesh(glazed);
   if (glass) {
@@ -479,6 +490,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     staticTriangles,
     propCount,
     onDeck: ship?.taken,
+    covers,
     /**
      * Draw a room as it now is: null for not at all, or a look of `lookOfRoom` (glimpse.js). The change comes
      * over it bit by bit, or with `snap` at once, as for one that was won before the floor was loaded.
@@ -536,6 +548,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       for (const { pools } of changes.values()) pools.dispose();
       overhead.dispose();
       glass?.material.dispose();
+      for (const { material } of covers.values()) material.dispose();
       for (const material of Object.values(paints)) material.dispose();
     },
   };

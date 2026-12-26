@@ -37,6 +37,21 @@ const KINDS = {
     rails: [[0.36, 0.7, 0x3c4056], [0.8, 0.1, 0x6a7088], [0.9, 0.04, 0xff5ad0]],
     bulbs: [0xff5ad0, 0x5ae8ff, 0xffd94a, 0x5ae8ff],
   },
+  // String, from one cocktail stick to the next, for whoever is an inch high and near the edge of a worktop.
+  cocktailSticks: {
+    post: (x, z) => {
+      const at = Math.floor(x) + Math.floor(z);
+      return at % 3 ? [] : [box(0xe8cc98, [0.09, 1.1, 0.09], [x, 0.55, z], [0, 0.4, 0]), box([0xc8402e, 0x2f5fa8, 0xe0a02c, 0x4a8a5c][(at / 3) & 3], [0.2, 0.2, 0.2], [x, 1.14, z], [0.6, 0.6, 0])];
+    },
+    rails: [[0.86, 0.05, 0xf0e2bc], [0.46, 0.05, 0xf0e2bc]],
+    bulbs: null,
+  },
+  // Where the cloth goes over the side of the table: a fold, and nothing after it.
+  clothHem: {
+    post: (x, z) => [box(0xf6f2e8, [0.7, 0.3, 0.7], [x, 0.14, z])],
+    rails: [[0.15, 0.36, 0xf6f2e8], [0.32, 0.1, 0x6c90c4]],
+    bulbs: null,
+  },
   fence: {
     post: (x, z) => [box(0x7a5a3c, [0.14, 1, 0.14], [x, 0.5, z]), box(0xd8ccb8, [0.18, 0.06, 0.18], [x, 1.02, z])],
     rails: [[0.82, 0.12, 0x8f6b46], [0.42, 0.12, 0x7f5d3c]],

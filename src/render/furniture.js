@@ -11,6 +11,7 @@ import { GLASSHOUSE_SHAPES } from './glasshouseFurniture.js';
 import { HALL_SHAPES } from './hallFurniture.js';
 import { HAVEN_SHAPES } from './havenFurniture.js';
 import { HOLDING_SHAPES } from './holdingFurniture.js';
+import { KITCHEN_SHAPES } from './kitchenFurniture.js';
 import { LIDO_SHAPES } from './lidoFurniture.js';
 import { OFFICE_SHAPES } from './officeFurniture.js';
 import { ORBIT_SHAPES } from './orbitFurniture.js';
@@ -20,7 +21,7 @@ import { UNDERTOW_SHAPES } from './undertowFurniture.js';
 
 const SHAPES = {
   ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES, ...ARCHIVE_SHAPES, ...DEPARTURES_SHAPES, ...ESTATE_SHAPES, ...BLOCKS_SHAPES, ...BACKSTAGE_SHAPES, ...HALL_SHAPES, ...HAVEN_SHAPES,
-  ...TOWN_SHAPES, ...UNDERTOW_SHAPES, ...ORBIT_SHAPES, ...HOLDING_SHAPES, ...GLASSHOUSE_SHAPES,
+  ...TOWN_SHAPES, ...UNDERTOW_SHAPES, ...ORBIT_SHAPES, ...HOLDING_SHAPES, ...GLASSHOUSE_SHAPES, ...KITCHEN_SHAPES,
 };
 /** Two that go by the size they are drawn at: the bell that sank has a frame of three tiles, and the telescope in orbit stands on two. */
 const BIGGER = Object.freeze({ 'bellFrame:3': 'sunkenBell', 'telescope:2': 'observatory' });
@@ -40,7 +41,7 @@ export function furnish(props, more = { solid: [], glow: [] }) {
   for (const prop of props) {
     const { x, z, runs } = prop;
     const n = Math.floor(x) * 7 + Math.floor(z) * 3;
-    const shape = shapeOf(prop)(n);
+    const shape = shapeOf(prop)(n, prop);
     for (const [parts, all] of [[shape.solid, solid], [shape.glow, glow]]) {
       for (const part of parts) {
         if (runs === 'z') part.rotateY(Math.PI / 2);

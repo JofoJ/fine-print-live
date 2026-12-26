@@ -60,8 +60,10 @@ import { BossShow } from './render/bossShow.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { RevolveView } from './render/revolveView.js';
+import { RingView } from './render/ringView.js';
 import { TideView } from './render/tideView.js';
 import { isDown } from './game/gravity.js';
+import { RINGS } from './game/hobRings.js';
 import { lowGroundOf, waterOf } from './game/tide.js';
 import { TurfView } from './render/turfView.js';
 import { WalkwayView } from './render/walkwayView.js';
@@ -237,6 +239,7 @@ let hallLights = null;
 let floorLife = null;
 let glimpses = null; // the rooms that have been made out through glass
 let revolveView = null;
+let ringView = null;
 let tideView = null;
 let gravityView = null;
 let growthView = null;
@@ -427,6 +430,7 @@ function clearFloorView() {
   floorLife.dispose();
   revolveView.dispose();
   tideView.dispose();
+  ringView.dispose();
   gravityView.dispose();
   growthView.dispose();
   possessionView.dispose();
@@ -543,6 +547,7 @@ function showFloor() {
   tideView = new TideView({
     scene: pipeline.scene, dungeon: floor.dungeon, waterOf, groundOf: lowGroundOf, isHidden, events: game.events, recipes: vfx.impacts.recipes,
   });
+  ringView = new RingView({ scene: pipeline.scene, dungeon: floor.dungeon, glowSeconds: RINGS.glow });
   gravityView = new GravityView({ scene: pipeline.scene, dungeon: floor.dungeon, isHidden, events: game.events, recipes: vfx.impacts.recipes });
   growthView = new GrowthView({ scene: pipeline.scene, dungeon: floor.dungeon, isHidden });
   possessionView = new PossessionView({ scene: pipeline.scene, isHidden });
@@ -1265,6 +1270,7 @@ function frame(now) {
   }, seconds, dt));
   safely('revolveView', () => revolveView.sync(game.revolves, seconds));
   safely('tideView', () => tideView.sync(game.tide, floor.enemies.enemies, seconds));
+  safely('ringView', () => ringView.sync(game.rings, seconds, dt));
   safely('gravityView', () => gravityView.sync({ game, enemies: floor.enemies.enemies, doors: floor.interactables.doors ?? [], rooms: game.rooms }, seconds));
   safely('growthView', () => growthView.sync({ game }, seconds));
   safely('possessionView', () => possessionView.sync({ contestants: game.contestants, enemies: floor.enemies.enemies }, seconds));
