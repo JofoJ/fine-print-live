@@ -16,6 +16,7 @@ import { hourOf, isNamed, roundOf } from '../../src/render/holdingState.js';
 import { HoldingView } from '../../src/render/holdingView.js';
 import { mapOf } from '../../src/render/hud/floorMap.js';
 import { noticeCard } from '../../src/shell/noticeCard.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 import { HOLDING_THEME } from '../../src/world/themes.js';
 
 const dungeon = standIn({ seed: 'sights' });
@@ -177,4 +178,17 @@ test('the notice on the screen has both greens, their hands, and what those come
   assert.deepEqual([card.clock, card.hurry], ['40 s', false]);
   const after = noticeCard({ holding, dungeon, answered: idOf(KEEPSIDE), ends: new Map([[idOf(LOWER), 'neighbours']]) });
   assert.deepEqual(after.rows.map(({ look }) => look), ['held', 'answered']);
+});
+
+test('on the map of the floor each green has its own machine on it and lamps round it, and a lost one shuts stations of its town', () => {
+  const real = FLOORS[12].build({ seed: 'sights' });
+  const greens = real.rooms.filter(({ holds }) => holds).map(({ id, holds }) => ({ roomId: id, ...holds, state: 'lost', hands: 0 }));
+  const stations = [...real.plans.values()].flatMap((plan) => plan.stations);
+  const view = new HoldingView({ scene: new THREE.Scene(), dungeon: real, holding: { greens, notice: null, served: 0 }, stations, materials: { getBasic: () => new THREE.MeshBasicMaterial() }, isHidden: () => false });
+  for (let i = 0; i < 90; i += 1) view.sync({ greens, notice: null, served: 0 }, { bodies: [] }, i / 30, 1 / 30);
+  const info = view.getInfo();
+  assert.deepEqual(info.greens.map(({ machine }) => machine), greens.map(({ machine }) => machine));
+  assert.ok(info.greens.every(({ lamps }) => lamps >= 4), JSON.stringify(info));
+  assert.ok(info.shut >= 3 * 3, `${info.shut} stations shut`);
+  view.dispose();
 });

@@ -383,7 +383,7 @@ export const PREMISES = Object.freeze({
   // The same, for whoever lives out of town. In tiles of the world.
   spots: [
     { id: 'bridge_foot', x: 152, z: 67, facing: 0 }, // on this bank, whether there is a bridge or not
-    from(12, { id: 'career_desk', x: 148, z: 115, facing: 0 }), // whoever has the desk of the Career Fair
+    from(12, { id: 'career_desk', x: 146, z: 117, facing: 0 }), // whoever has the desk of the Career Fair
     from(6, { id: 'estate_gate', x: 109, z: 119, facing: 0 }), // the side of the gate that the Gatekeeper has not got
   ],
 
