@@ -28,8 +28,8 @@ const STEEL = 0xb4c0c8;
 const STEEL_DARK = 0x6a7680;
 const BLACK = 0x1a1c20;
 const VIOLET = 0x8a5ad0;
-const BULB = 0xc88a4c;
-const BULB_DARK = 0x94602f;
+const BULB = 0xf0b870;
+const BULB_DARK = 0xc07c3e;
 const SNAP = 0xf2683a;
 const SNAP_DARK = 0xb83a24;
 const THROAT = 0xffd05a;
@@ -84,9 +84,9 @@ export const GLASSHOUSE_FIGURES = {
   // It is mostly bulb. What is not bulb is grievance.
   delayed_bulb: () => ({
     solid: [
-      ball(BULB, 0.4, [0, 0.48, 0], [1, 0.95, 1]), cone(BULB, 0.27, 0.42, [0, 0.93, 0]), ...upTo(7, (i) => [blade(i % 2 ? BULB_DARK : 0xe0aa6a, [Math.sin(i * 0.9) * 0.36, 0.3, Math.cos(i * 0.9) * 0.36], i * 0.9 + Math.PI, 1.25, 0.7, 0.12)]),
+      ball(BULB, 0.4, [0, 0.48, 0], [1, 0.95, 1]), cone(BULB, 0.27, 0.42, [0, 0.93, 0]), ...upTo(7, (i) => [blade(i % 2 ? BULB_DARK : 0xfff0cc, [Math.sin(i * 0.9) * 0.36, 0.3, Math.cos(i * 0.9) * 0.36], i * 0.9 + Math.PI, 1.25, 0.7, 0.12)]),
       ...upTo(7, (i) => along([[Math.sin(i * 0.9) * 0.2, 0.18, Math.cos(i * 0.9) * 0.2], [Math.sin(i * 0.9) * 0.36, 0.08, Math.cos(i * 0.9) * 0.36], [Math.sin(i * 0.9) * 0.46, 0.02, Math.cos(i * 0.9) * 0.46]], 4, [0.04, 0.015], CREAM)),
-      ...each([-1, 1], (side) => [blade(side < 0 ? LEAF : LEAF_PALE, [side * 0.05, 1.04, 0], side * 1.3, 1.0, 0.58, 0.2), box(BULB_DARK, [0.16, 0.035, 0.04], [side * 0.13, 0.72, 0.33], [0, 0, side * -0.42])]), cone(LEAF_PALE, 0.07, 0.36, [0, 1.22, 0]),
+      ...each([-1, 1], (side) => [blade(side < 0 ? IVY : LEAF_PALE, [side * 0.05, 1.04, 0], side * 1.3, 1.0, 0.66, 0.24), box(BULB_DARK, [0.16, 0.035, 0.04], [side * 0.13, 0.72, 0.33], [0, 0, side * -0.42])]), cone(IVY, 0.08, 0.4, [0, 1.24, 0]),
       box(BLACK, [0.2, 0.05, 0.03], [0, 0.42, 0.395]), ...each([-0.05, 0.05], (x) => [box(CREAM, [0.045, 0.045, 0.03], [x, 0.44, 0.405])]), ball(SOIL, 0.09, [-0.24, 0.72, 0.2], [1, 0.6, 1]),
     ],
     glow: eyes(AMBER, 0.6, 0.365, 0.13, 0.05),
@@ -147,13 +147,13 @@ export const GLASSHOUSE_FIGURES = {
   // A long pole, a hood for a lamp, and no more light than it can help.
   the_dimmer: () => ({
     solid: [
-      drum(0x3e4658, 0.14, 0.36, 0.92, [0, 0.52, 0], undefined, 12), drum(0x2c3240, 0.37, 0.4, 0.1, [0, 0.07, 0], undefined, 12), ...each([-1, 1], (side) => [box(0x2c3240, [0.15, 0.1, 0.24], [side * 0.14, 0.04, 0.14])]), torus(COPPER_DARK, 0.17, 0.028, [0, 0.92, 0]), ball(0x3e4658, 0.23, [0, 1.06, 0], [1.2, 0.62, 0.9]),
+      drum(0x8c98c4, 0.14, 0.36, 0.92, [0, 0.52, 0], undefined, 12), drum(0x5a6494, 0.37, 0.4, 0.1, [0, 0.07, 0], undefined, 12), ...each([-1, 1], (side) => [box(0x5a6494, [0.15, 0.1, 0.24], [side * 0.14, 0.04, 0.14])]), torus(COPPER_DARK, 0.17, 0.028, [0, 0.92, 0]), ball(0x8c98c4, 0.23, [0, 1.06, 0], [1.2, 0.62, 0.9]),
       // For a head, a lamp it has never lit.
-      drum(STEEL_DARK, 0.15, 0.11, 0.08, [0, 1.22, 0]), ball(0x566070, 0.17, [0, 1.4, 0], [1, 1.1, 1]), ...upTo(4, (i) => [rod(BLACK, 0.014, 0.36, [Math.sin(i * 1.571 + 0.785) * 0.165, 1.4, Math.cos(i * 1.571 + 0.785) * 0.165])]), cone(0x3e4658, 0.27, 0.22, [0, 1.68, 0]), ball(COPPER_DARK, 0.045, [0, 1.81, 0]),
-      ...each([0.72, 0.5], (y) => [ball(COPPER, 0.024, [0, y, 0.24 + (0.92 - y) * 0.14])]), box(0x2c3240, [0.12, 0.42, 0.14], [-0.28, 0.86, 0.06], [-0.4, 0, -0.14]), torus(COPPER_DARK, 0.07, 0.013, [-0.32, 0.56, 0.16], [0, 0, 0]), ...each([-0.03, 0.03], (x) => [box(COPPER, [0.02, 0.12, 0.012], [-0.32 + x, 0.46, 0.16], [0, 0, x * 5])]),
+      drum(STEEL_DARK, 0.15, 0.11, 0.08, [0, 1.22, 0]), ball(0xc4ccd8, 0.17, [0, 1.4, 0], [1, 1.1, 1]), ...upTo(4, (i) => [rod(BLACK, 0.014, 0.36, [Math.sin(i * 1.571 + 0.785) * 0.165, 1.4, Math.cos(i * 1.571 + 0.785) * 0.165])]), cone(0x8c98c4, 0.27, 0.22, [0, 1.68, 0]), ball(COPPER_DARK, 0.045, [0, 1.81, 0]),
+      ...each([0.72, 0.5], (y) => [ball(COPPER, 0.024, [0, y, 0.24 + (0.92 - y) * 0.14])]), box(0x5a6494, [0.12, 0.42, 0.14], [-0.28, 0.86, 0.06], [-0.4, 0, -0.14]), torus(COPPER_DARK, 0.07, 0.013, [-0.32, 0.56, 0.16], [0, 0, 0]), ...each([-0.03, 0.03], (x) => [box(COPPER, [0.02, 0.12, 0.012], [-0.32 + x, 0.46, 0.16], [0, 0, x * 5])]),
     ],
     glow: eyes(0xb8a0ff, 1.42, 0.155, 0.065, 0.032),
-    arm: arm([0.27, 1.04, 0.02], 0x2c3240, STEEL_DARK, [rod(WOOD, 0.026, 1.8, [0, -0.02, 0.12]), drum(COPPER_DARK, 0.03, 0.15, 0.2, [0, 0.92, 0.12]), torus(COPPER, 0.15, 0.018, [0, 0.82, 0.12]), torus(COPPER, 0.07, 0.016, [0.08, 0.7, 0.12], [0, 0, 0], Math.PI * 1.4)], 0.44),
+    arm: arm([0.27, 1.04, 0.02], 0x5a6494, STEEL_DARK, [rod(WOOD, 0.026, 1.8, [0, -0.02, 0.12]), drum(COPPER_DARK, 0.03, 0.15, 0.2, [0, 0.92, 0.12]), torus(COPPER, 0.15, 0.018, [0, 0.82, 0.12]), torus(COPPER, 0.07, 0.016, [0.08, 0.7, 0.12], [0, 0, 0], Math.PI * 1.4)], 0.44),
   }),
 
   // ---- Bosses ---------------------------------------------------------------

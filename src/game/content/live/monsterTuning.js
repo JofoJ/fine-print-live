@@ -91,8 +91,8 @@ export const MONSTER_TUNING = deepFreeze({
     the_receiver: 19,
     delayed_bulb: 0.75, // They are planted in threes.
     heavy_can: 0.9, // It is armoured.
-    head_gardener: 24,
-    the_perennial: 14, // It has 2.35 times this, unless its beds are lit.
+    head_gardener: 26,
+    the_perennial: 12.5, // It has 2.05 times this, unless its beds are lit.
   },
 });
 

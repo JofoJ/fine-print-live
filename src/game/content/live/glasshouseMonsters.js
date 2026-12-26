@@ -149,17 +149,17 @@ export const GLASSHOUSE_KINDS = {
     radius: 0.72, speed: 1.7, rest: 1.2, boss: true, scale: 1.7, color: 0x9ad86a, enrage: 1.2,
     signature: 'not_on_the_lawn', opens: 'deadheading', potionChance: 1,
     moves: {
-      deadheading: { name: 'Deadheading', shape: arc(4.1, 1.25), windup: 0.95, recovery: 1, cooldown: 1.5, to: 3.7, force: 7, effects: [damage('sharp', 0.72, 'brawn')] },
+      deadheading: { name: 'Deadheading', shape: arc(4.1, 1.25), windup: 0.95, recovery: 1, cooldown: 1.5, to: 3.7, force: 7, effects: [damage('sharp', 0.86, 'brawn')] },
       tidy_edges: {
-        name: 'Tidy Edges', hint: 'Stand close to it, and then do not', shape: ring(3.1, 9), windup: 1.15, recovery: 0.1, cooldown: 8, to: 8.5, effects: [damage('blunt', 0.66, 'brawn')],
+        name: 'Tidy Edges', hint: 'Stand close to it, and then do not', shape: ring(3.1, 9), windup: 1.15, recovery: 0.1, cooldown: 8, to: 8.5, effects: [damage('blunt', 0.78, 'brawn')],
         then: { move: 'and_then_the_middle' },
       },
-      and_then_the_middle: { name: 'And Then the Middle', shape: around(3.3), windup: 0.9, recovery: 1.2, to: 0, force: 7, effects: [damage('blunt', 0.72, 'brawn')] },
+      and_then_the_middle: { name: 'And Then the Middle', shape: around(3.3), windup: 0.9, recovery: 1.2, to: 0, force: 7, effects: [damage('blunt', 0.84, 'brawn')] },
       trowel_with_regret: {
-        name: 'Trowel, With Regret', shape: line(11, 1.1, { angles: [-0.4, 0, 0.4] }), windup: 0.85, recovery: 0.7, cooldown: 4, from: 2.4, to: 10.5, effects: [damage('sharp', 0.6, 'smarts')],
+        name: 'Trowel, With Regret', shape: line(11, 1.1, { angles: [-0.4, 0, 0.4] }), windup: 0.85, recovery: 0.7, cooldown: 4, from: 2.4, to: 10.5, effects: [damage('sharp', 0.72, 'smarts')],
         then: { move: 'trowel_without', phase: 2 },
       },
-      trowel_without: { name: 'Trowel, Without', still: true, shape: line(11, 1.1, { angles: [-0.2, 0.2] }), windup: 0.7, recovery: 0.9, to: 0, effects: [damage('sharp', 0.66, 'smarts')] },
+      trowel_without: { name: 'Trowel, Without', still: true, shape: line(11, 1.1, { angles: [-0.2, 0.2] }), windup: 0.7, recovery: 0.9, to: 0, effects: [damage('sharp', 0.78, 'smarts')] },
       mind_the_seedlings: { name: 'Mind the Seedlings', shape: summon([['delayed_bulb', 'delayed_bulb', 'delayed_bulb']], 2, 2), windup: 1.4, recovery: 0.8, cooldown: 24 },
       lights_out_please: {
         name: 'Lights Out, Please', hint: 'Hit it hard and the lamps stay on', dims: true, hits: 'others', shape: dim(0, { all: true }), windup: 3, recovery: 1, cooldown: 22,
@@ -167,36 +167,36 @@ export const GLASSHOUSE_KINDS = {
       },
       not_on_the_lawn: {
         name: 'Not on the Lawn', phase: 2, shape: sweep(9, 1.1, 1, 3.2, { angles: [0, Math.PI], reverses: true }), windup: 1.3, recovery: 2, cooldown: 20, to: 11, force: 8,
-        effects: [damage('blunt', 0.6, 'brawn')],
+        effects: [damage('blunt', 0.7, 'brawn')],
       },
     },
   },
   // It goes nowhere. It has five places to be.
   the_perennial: {
     radius: 0.85, speed: 0, rest: 1.1, boss: true, scale: 1.75, color: 0xff7ab8, enrage: 1.15, plant: true,
-    perennial: { share: 0.45, times: 3, after: 3 },
+    perennial: { share: 0.35, times: 3, after: 3 },
     signature: 'in_full_bloom', opens: 'rooted_objection', potionChance: 1,
     moves: {
       rooted_objection: {
-        name: 'Rooted Objection', shape: line(13, 1.15, { angles: [-0.55, 0, 0.55] }), windup: 0.95, recovery: 0.7, cooldown: 3, from: 1.2, to: 12.5, effects: [damage('blunt', 0.62, 'brawn')],
+        name: 'Rooted Objection', shape: line(13, 1.15, { angles: [-0.55, 0, 0.55] }), windup: 0.95, recovery: 0.7, cooldown: 3, from: 1.2, to: 12.5, effects: [damage('blunt', 0.54, 'brawn')],
         then: { move: 'deeper_objection', phase: 2 },
       },
-      deeper_objection: { name: 'A Deeper Objection', still: true, shape: line(13, 1.15, { angles: [-0.27, 0.27] }), windup: 0.75, recovery: 0.8, to: 0, effects: [damage('blunt', 0.62, 'brawn')] },
+      deeper_objection: { name: 'A Deeper Objection', still: true, shape: line(13, 1.15, { angles: [-0.27, 0.27] }), windup: 0.75, recovery: 0.8, to: 0, effects: [damage('blunt', 0.54, 'brawn')] },
       loves_you_not: {
         name: 'Loves You, Loves You Not', shape: circle(17, 1.45, { delay: 0.85, marks: 5, spread: 2.5, gap: 0.22 }), echo: 2.1, windup: 0.7, recovery: 1, cooldown: 8, to: 17,
-        effects: [damage('emotional', 0.6, 'smarts')],
+        effects: [damage('emotional', 0.52, 'smarts')],
       },
       hay_fever: {
         name: 'Hay Fever', hint: 'Find the gap and be in it', shape: hazard('shelves', { looks: 'pollen', count: 1, more: 1, radius: 0.6, speed: 3.7, gap: 2.2, life: 20 }), windup: 1.2, recovery: 1, cooldown: 15,
         effects: [damage('toxic', 0.62, 'smarts')],
       },
-      under_the_flower: { name: 'Too Near the Flower', shape: around(3), windup: 0.95, recovery: 1, cooldown: 2.5, to: 2.7, force: 8, effects: [damage('sharp', 0.78, 'brawn')] },
-      dark_early_here: { name: 'It Gets Dark Early Here', shape: summon([['the_dimmer']], 3, 1), windup: 1.3, recovery: 0.7, cooldown: 26 },
+      under_the_flower: { name: 'Too Near the Flower', shape: around(3), windup: 0.95, recovery: 1, cooldown: 2.5, to: 2.7, force: 8, effects: [damage('sharp', 0.68, 'brawn')] },
+      dark_early_here: { name: 'It Gets Dark Early Here', shape: summon([['the_dimmer']], 1, 1), windup: 1.3, recovery: 0.7, cooldown: 26 },
       in_full_bloom: {
         name: 'In Full Bloom', hint: 'Stand right under it, and then do not', phase: 2, shape: ring(3.2, 9), windup: 1.7, recovery: 0.1, cooldown: 22, to: 9, effects: [damage('emotional', 0.72, 'smarts')],
         then: { move: 'closes_at_dusk' },
       },
-      closes_at_dusk: { name: 'And Closes at Dusk', shape: around(3.4), windup: 1, recovery: 1.5, to: 0, force: 9, effects: [damage('sharp', 0.78, 'brawn')] },
+      closes_at_dusk: { name: 'And Closes at Dusk', shape: around(3.4), windup: 1, recovery: 1.5, to: 0, force: 9, effects: [damage('sharp', 0.7, 'brawn')] },
     },
   },
 };
