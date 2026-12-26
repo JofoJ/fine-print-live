@@ -1034,7 +1034,7 @@ export const HAVEN_PLACES = deepFreeze({
   haven_bridgewarden: { spot: 'bridge_foot', where: 'the town\'s side of the bridge north' },
   haven_gateguard: { spot: 'south_lane', moved: { 6: 'estate_gate', 9: 'keep_gate', 12: HOLDING_MOVES.haven_gateguard }, where: 'the gate, or wherever the survey line is' },
   haven_sexton: { spot: 'bell', where: 'by the bell' },
-  haven_baker: { spot: 'green', where: 'the green, across from the inn' },
+  haven_baker: { spot: 'green', moved: { 12: HOLDING_MOVES.haven_baker }, where: 'the green, across from the inn' },
   haven_hedgewitch: { spot: 'back_gardens', moved: { 12: HOLDING_MOVES.haven_hedgewitch }, where: 'the last garden in town, by a hedge' },
   haven_child: { spot: 'high_street_west', moved: { 12: HOLDING_MOVES.haven_child }, where: 'the end of town that looks at the hill' },
 });

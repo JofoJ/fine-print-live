@@ -166,7 +166,7 @@ export class PeopleSystem {
       company: game.contestants.length > 1,
       race: sheet.race,
       cls: sheet.cls,
-      second: sheet.second ?? null, // Until a second class can be signed for, a sheet has no such thing.
+      second: sheet.second,
       held: [...Object.keys(sheet.items), ...Object.keys(sheet.gear)],
       health: body.hp / body.maxHp,
       talked: sheet.talks[speaker.id]?.times ?? 0,

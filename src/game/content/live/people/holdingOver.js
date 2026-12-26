@@ -11,10 +11,10 @@
 // What each of them is for, and the machine they have an opinion of:
 //   Tansy, inn step    The spoon was taken. A sign over her bar that lights up APPLAUSE.
 //   Oswin, shop front  Has met his better at prices, and it is a till.
-//   Posy, the green    A flame jet for an oven. Feeds the removers, too.
+//   Posy, High Street  A flame jet for an oven. Feeds the removers, too.
 //   Vesper, the bell   Christens the machines, since a parishioner cannot be repossessed.
 //   Cobb, the desk     Runs the Career Fair, and has read none of it.
-//   Turnip, the cart   Was Till Four. Has a name now, and answers to it.
+//   Turnip, the post   Was Till Four. Has a name now, and answers to it.
 //   Nettle, Hollis     The Lower Town's: the Weather, and the bridge with a turnstile on it.
 //   Bram, Quill        Keepside's: the Follow Spot that finds sheep, and the vote.
 //   Wren, Pim          Makeshift's: the post that goes by crane, and the crane.
@@ -528,7 +528,7 @@ export const HOLDING_PEOPLE = deepFreeze([
         when: { not: { second: null } },
         lines: [
           'You have got TWO now? I thought the second pen was a spare.',
-          'And you can do both? At once? I keep hens and I do this, and I will tell you, I am only ever really doing one of them.',
+          'A lad showed me his. He did one thing, and quickly the other, and it all went off together. We need a new tent.',
         ],
       },
       {
@@ -545,9 +545,9 @@ export const HOLDING_PEOPLE = deepFreeze([
       },
       {
         id: 'f12_hello_late',
-        when: { ...MET, not: { cls: null } },
+        when: { ...MET, second: null, not: { cls: null } },
         lines: [
-          'Hello. Are you here about the callings? You have one. I can tell by how you stand. It seems that you may have another.',
+          'Are you here about a second calling? It says "Further Obligations" on it. I thought that was the next person\'s name.',
           'I have not read it. I would sooner you knew that from me. I show people where to sign, and I say well done.',
         ],
         answers: [
@@ -560,6 +560,7 @@ export const HOLDING_PEOPLE = deepFreeze([
         reply: true,
         lines: [
           'It is long. The first word is "Whereas". I got that far and I thought, no, that is somebody else\'s conversation.',
+          'I did ask if you can change your mind after. You cannot. So that is one thing I know.',
           'Do read yours. I am the last person to say it, but I would like to have been the FIRST person to say it.',
         ],
       },
@@ -673,13 +674,14 @@ export const HOLDING_MOVES = deepFreeze({
   haven_post: 'makeshift_lane',
   haven_gateguard: 'keep_gate',
   haven_hedgewitch: 'lower_well',
-  haven_child: 'makeshift_rig',
+  haven_child: 'crane_foot',
+  haven_baker: 'high_street_west',
 });
 export const HOLDING_NAMES = Object.freeze({ haven_child: 'Pim, No Longer Nine' });
 /** The two who are only met here, as HAVEN_PLACES has the ten. */
 export const HOLDING_PLACES = deepFreeze({
-  haven_desk: { spot: 'career_desk', where: 'behind the desk of the Career Fair, in Lesser Haven' },
-  haven_till: { spot: 'turnip_cart', where: 'by the front of Oswin\'s shop, with a cart of turnips' },
+  haven_desk: { spot: 'green', where: 'on the green, by the desk of the Career Fair' },
+  haven_till: { spot: 'post_counter', where: 'on the High Street where the post was, with a cart of turnips' },
 });
 
 /**
@@ -693,7 +695,7 @@ export const HOLDING_HANDS = deepFreeze({
   crane: [{ person: 'haven_post', record: LETTERS }, { person: 'haven_child', record: LIGHT }],
 });
 
-/** The signs of the floor, for its map to put up as `kind: 'sign'`. `where` is for whoever places them. */
+/** Signs for the floor's map to put up as `kind: 'sign'`, beside those it has of its own. `where` is for whoever places them. */
 export const HOLDING_SIGNS = deepFreeze([
   { id: 'f12_sign_arrival', name: 'Lesser Haven, Still', where: 'where contestants come in', lines: ['LESSER HAVEN. The word "FORMER" has been added, and then painted out by somebody with a much bigger brush.'] },
   {
@@ -706,13 +708,5 @@ export const HOLDING_SIGNS = deepFreeze([
   { id: 'f12_sign_keepside', name: 'Keepside Green', where: 'the edge of keepside_green', lines: ['The light is looking for sheep. If it finds you, kindly wait. It will realise.'] },
   { id: 'f12_sign_makeshift', name: 'Makeshift', where: 'the road into Makeshift', lines: ['MAKESHIFT. Built from what was left. Please do not lean on the mountains.', 'The other side of the sign is a very good sunset.'] },
   { id: 'f12_sign_crane', name: 'The Big Crane', where: 'the edge of makeshift_green', lines: ['WASHING MONDAYS. POST DAILY. PEOPLE ON REQUEST. The red button is Pim\'s. It does nothing. Do not tell him.'] },
-  {
-    id: 'f12_sign_toll',
-    name: 'The Toll House',
-    where: 'outside the key room',
-    lines: ['TEMPORARY OFFICE OF THE SECOND-IN-POSSESSION. Please knock. Please wait. Thank you for waiting.', 'Somebody has written underneath: he means it, too. That is what is so awful.'],
-  },
-  { id: 'f12_sign_keep', name: 'The Keep', where: 'at the keep\'s gate', lines: ['TO LET, to whoever fits. Forty rooms. One careful owner. One who was not, and is sorry.'] },
-  { id: 'f12_sign_stakes', name: 'The Village\'s Own Stakes', where: 'where the survey line was', lines: ['The stakes are still here. They have bunting on them. They mark where the bunting goes.'] },
   { id: 'f12_sign_far', name: 'The Far Field', where: 'at the edge, in sight of the landing light', lines: ['There is a light out there, low down, and somebody sweeping round it. The path is not cut yet.', 'A small tidy card: "Not on any list. The Receiver has checked."'] },
 ]);
