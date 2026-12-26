@@ -306,7 +306,7 @@ export const MESH_DEFINITIONS = Object.freeze({
   coldGlass: { mapKey: 'kitchenGlaze', color: 0x9cb4bc, roughness: 0.4, metalness: 0 },
   caddyFoil: { mapKey: 'kitchenLinen', color: 0xb8a884, roughness: 0.5, metalness: 0.1 },
   dresserBoards: { mapKey: 'kitchenBoards', color: 0x9cacac, roughness: 0.8, metalness: 0 },
-  tableCloth: { mapKey: 'kitchenLinen', color: 0xb8b4ac, roughness: 1, metalness: 0 },
+  tableCloth: { mapKey: 'kitchenDamask', color: 0xb8b4ac, roughness: 1, metalness: 0 },
   binWall: { mapKey: 'kitchenEnamel', color: 0xe0d4b4, roughness: 0.4, metalness: 0 },
   rackWall: { mapKey: 'kitchenBoards', color: 0xb07c4c, roughness: 0.85, metalness: 0 },
   drawerSide: { mapKey: 'kitchenBoards', color: 0xb8926a, roughness: 0.85, metalness: 0 },

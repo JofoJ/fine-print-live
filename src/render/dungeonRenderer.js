@@ -348,12 +348,14 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   let propCount = 0;
   const seenRooms = new Set();
   const roomParts = []; // { rooms, group }
-  const furniture = []; // { rooms, casting }, of the rooms and of the halls: the meshes that cast a shadow
+  const furniture = []; // { rooms, casting }, of the rooms and of the halls: the meshes that cast a shadow. In a `shut` look, its walls too
   const roomLight = new RoomLight();
+  const casts = ({ castShadow }) => castShadow;
   for (const { rooms, builder } of parts.values()) {
     const built = builder.build(root, `DungeonStatic:${rooms.join()}`);
     meshes.push(...built.meshes);
     propCount += builder.addedCount;
+    if (palette.shut) furniture.push({ rooms, casting: built.meshes.filter(casts) });
     if (rooms.length === 0) continue;
     if (rooms.length === 1) roomLight.take(rooms[0], built.meshes);
     built.group.visible = false;
@@ -388,7 +390,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     // The halls run all over the floor and a street along all of it, so what is in them is drawn plot by plot, and only where one looks.
     ...[...plans.values()].flatMap(({ roomId, props }) => {
       const lists = { pieces: props.filter(isFurniture), edges: edgesOf([roomId]) };
-      return (dungeon.rooms[roomId].kind === 'street' ? byPlot(lists) : [lists]).map((plot) => ({ rooms: [roomId], ...plot }));
+      return (dungeon.rooms[roomId].kind === 'street' || styles[roomId].byPlot ? byPlot(lists) : [lists]).map((plot) => ({ rooms: [roomId], ...plot }));
     }),
     // What is far bigger than the floor is a mesh of its own, and throws no shadow on it.
     ...halls.filter(({ giant }) => giant).map((prop) => ({ rooms: [], pieces: [prop], edges: [], giant: true })),
@@ -423,6 +425,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   const covers = buildCovers(dungeon);
   for (const cover of covers.values()) {
     meshes.push(cover.mesh);
+    furniture.push({ rooms: [cover.roomId], casting: [cover.mesh] });
     root.add(cover.group);
     roomParts.push({ rooms: [cover.roomId], group: cover.group });
   }
@@ -462,6 +465,12 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     materials,
     parent: root,
   });
+  // Where each room has walls of its own, those of one that is out of sight are not drawn, nor do they cast.
+  for (const { walls: own, extensions, caps } of palette.shut ? cutaway.sets : []) {
+    const round = new THREE.Box3().setFromPoints(own.map(({ x, z }) => new THREE.Vector3(x, 1.7, z))).expandByScalar(1.1).getBoundingSphere(new THREE.Sphere());
+    for (const mesh of [extensions, caps]) Object.assign(mesh, { boundingSphere: round.clone(), frustumCulled: true });
+    furniture.push({ rooms: [...new Set(own.flatMap(({ rooms }) => rooms))], casting: [extensions] });
+  }
   if (country) {
     root.add(country.group);
     // Houses and canvas give way to whoever is behind them when the walls do.
@@ -513,7 +522,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     },
     /**
      * The room that is lit by the lantern alone, or null. The lantern draws all that casts a shadow six times over,
-     * so where rooms are seen through glass, what stands outside this one casts none meanwhile. Its walls still do.
+     * so where a floor is `fitted`, what stands outside this one casts none meanwhile. Walls still do, unless it is `shut`.
      */
     setDarkRoom(roomId) {
       if (!palette.fitted) return;
