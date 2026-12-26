@@ -53,7 +53,8 @@ function headAndShoulders(rig) {
  *   canvas                         shows the model once it is in the page
  *   show({ look, race, wearing })  the model to turn; `race` is null for none picked. `wearing` is the
  *                                  { sheet, derived } that dresses it, if it has a weapon or a class to show
- *   portrait({ look, race, wearing }, size) a PNG data URL of the head and shoulders, `size` CSS pixels square
+ *   portrait({ look, race, wearing }, size) a PNG data URL of the head and shoulders, `size` CSS pixels square,
+ *                                  or '' while the graphics card is lost and once this is disposed of
  *   dispose()                      gives everything back, the context too
  */
 export function createModelPreview({ width, height } = DEFAULT_SIZE) {
@@ -128,6 +129,7 @@ export function createModelPreview({ width, height } = DEFAULT_SIZE) {
 
     /** Drawn on the same canvas and read before the page can paint it; then the canvas is as it was. */
     portrait({ look, race, wearing = null }, size = 96) {
+      if (disposed) return '';
       const sitter = new ContestantRig(materials, { look, race });
       if (wearing) sitter.wear(wearing);
       try {
@@ -138,7 +140,8 @@ export function createModelPreview({ width, height } = DEFAULT_SIZE) {
         renderer.setSize(size, size, false);
         frame(camera, headAndShoulders(sitter));
         renderer.render(scene, camera);
-        return canvas.toDataURL('image/png');
+        const address = canvas.toDataURL('image/png');
+        return context.isContextLost() ? '' : address; // Lost, it gives an empty picture.
       } finally {
         // Also when the picture failed, or the sitter would stand in every one after it.
         sitter.dispose();

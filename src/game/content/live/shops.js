@@ -15,4 +15,5 @@ export const LIVE_SHOPS = {
   7: shop(7, ['chained_moon', 'quiet_thunder', 'gladiator_harness', 'holo_crown', 'starweave_robe']),
   8: shop(8, ['last_word', 'folding_sunrise', 'holo_crown', 'gladiator_harness', 'swung_shield']),
   9: shop(9, ['moon_hammer', 'staff_awake', 'formal_lance', 'thirsty_heirloom', 'prophecy_chip']),
+  10: shop(10, ['overdue_comeuppance', 'lightning_on_its_word', 'folding_sunrise', 'formal_lance', 'gladiator_harness']),
 };

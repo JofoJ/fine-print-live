@@ -68,6 +68,15 @@ const DOORS = {
     ]),
     glow: leaves(width, (x) => faces((z, way) => paint(new THREE.CircleGeometry(0.09, 4), 0xc08aff, [x, 1.38, z + way * 0.014], [0, way > 0 ? 0 : Math.PI, 0]))),
   }),
+  // Swollen shut twice a day. There is a ring to pull, and a line that shows how far up it has been.
+  undertow: (width) => ({
+    solid: leaves(width, (x, w) => [
+      box(0x5a6a58, [w - 0.02, 2, THICK], [x, 1, 0]), box(0x3a4e40, [w - 0.02, 0.62, THICK + 0.01], [x, 0.31, 0]), ...[-0.28, 0, 0.28].flatMap((by) => faces((z) => box(0x34443a, [0.025, 1.96, 0.01], [x + by * w, 1, z]))),
+      ...faces((z) => box(0xe2e8dc, [w - 0.02, 0.035, 0.022], [x, 0.63, z])), ...[1.0, 1.72].flatMap((y) => faces((z) => box(0x9a7a3c, [w - 0.06, 0.08, 0.025], [x, y, z]))),
+      ...faces((z) => paint(new THREE.TorusGeometry(0.1, 0.02, 6, 14), 0x9a7a3c, [x, 1.18, z * 1.05])), ...faces((z) => paint(new THREE.ConeGeometry(0.06, 0.07, 7), 0xe8eee4, [x - w * 0.3, 0.42, z], [z > 0 ? Math.PI / 2 : -Math.PI / 2, 0, 0])),
+    ]),
+    glow: leaves(width, (x) => faces((z, way) => paint(new THREE.CircleGeometry(0.075, 12), 0x7ad8c0, [x, 1.46, z + way * 0.014], [0, way > 0 ? 0 : Math.PI, 0]))),
+  }),
   // Scenery, like the rest: a door that was painted on, and then cut out.
   backstage: (width) => ({
     solid: leaves(width, (x, w) => [
@@ -196,6 +205,14 @@ const STAIRS = {
     glow: [
       box(0xffb060, [0.05, 0.2, 0.02], [0, 1.75, -0.89]), ...[-0.7, 0.7].map((turn) => box(0xffb060, [0.05, 0.14, 0.02], [-Math.sign(turn) * 0.045, 1.66, -0.89], [0, 0, turn])), ...[-0.92, 0.92].map((x) => ball(0xfff0cc, 0.08, [x, 1.02, 0.85])),
     ],
+  }),
+  // Under the last door there is another, and the sea stands back from it for as long as it likes.
+  undertow: () => ({
+    solid: [
+      ...well(0x8a9c8c, 0x5c6e62), ...[-0.92, 0.92].flatMap((x) => [rod(0x8a9c8c, 0.12, 2.0, [x, 1.0, -0.95]), box(0x5c6e62, [0.3, 0.12, 0.3], [x, 2.04, -0.95]), box(0x5c6e62, [0.22, 0.8, 0.22], [x, 0.4, 0.85]), rod(0xeee2c4, 0.06, 0.2, [x, 0.9, 0.85])]),
+      box(0x5c6e62, [2.1, 0.16, 0.24], [0, 2.18, -0.95]), paint(new THREE.TorusGeometry(0.26, 0.05, 6, 18), 0x9a7a3c, [0, 1.62, -0.93]), rod(0x9a7a3c, 0.022, 0.4, [0, 2.0, -0.93]), ...[-0.5, 0.56].map((x) => box(0x4a6a44, [0.09, 0.5, 0.03], [x, 1.9, -0.82])),
+    ],
+    glow: [...[-0.92, 0.92].map((x) => paint(new THREE.ConeGeometry(0.05, 0.16, 8), 0xffd88a, [x, 1.08, 0.85])), box(0x7ad8c0, [0.05, 0.2, 0.02], [0, 1.66, -0.9]), ...[-0.7, 0.7].map((turn) => box(0x7ad8c0, [0.05, 0.14, 0.02], [-Math.sign(turn) * 0.045, 1.57, -0.9], [0, 0, turn]))],
   }),
   // Behind the throne, where there was always a draught. The lease comes up out of it.
   eviction: () => ({

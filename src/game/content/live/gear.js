@@ -10,6 +10,7 @@ import { BLOCKS_ATTACKS, BLOCKS_WEAPONS } from './blocksGear.js';
 import { EARLY_ATTACKS, EARLY_WEAPONS } from './earlyArms.js';
 import { LAST_ATTACKS, LAST_WEAPONS } from './lastGear.js';
 import { LATE_ATTACKS, LATE_WEAPONS } from './lateGear.js';
+import { UNDERTOW_ATTACKS, UNDERTOW_WEAPONS } from './undertowGear.js';
 
 export const LIVE_GEAR = {
   ...EARLY_WEAPONS,
@@ -17,6 +18,7 @@ export const LIVE_GEAR = {
   ...BLOCKS_WEAPONS,
   ...BACKSTAGE_WEAPONS,
   ...LAST_WEAPONS,
+  ...UNDERTOW_WEAPONS,
   brass_knuckles: {
     id: 'brass_knuckles',
     name: 'Knuckles, Mostly Brass',
@@ -112,6 +114,7 @@ export const WEAPON_ATTACKS = {
   ...BLOCKS_ATTACKS,
   ...BACKSTAGE_ATTACKS,
   ...LAST_ATTACKS,
+  ...UNDERTOW_ATTACKS,
   brass_knuckles: { kind: 'fists', stat: 'brawn', power: 1.15 },
   preheated_gauntlets: { kind: 'fists', stat: 'brawn', power: 1.25 },
   dull_dagger: { kind: 'blade', stat: 'brawn', power: 1.02, pace: 0.85 },

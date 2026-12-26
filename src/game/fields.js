@@ -181,7 +181,7 @@ export class FieldSystem {
     zone.time += dt;
     if (zone.follow) {
       const source = this.combat.byId(zone.sourceId);
-      if (!source?.alive) {
+      if (!source?.alive || source.ebbed) {
         this.zones.splice(this.zones.indexOf(zone), 1);
         this.events?.emit('zoneEnded', { id: zone.id });
         return;

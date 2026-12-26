@@ -158,8 +158,12 @@ export function monstersIn(sim, roomId) {
   return [...sim.floor.enemies.enemies.values()].filter((monster) => monster.alive && monster.roomId === roomId);
 }
 
-/** Kill every living monster of a room at once. A big slime leaves its halves for the next step. */
+/** Kill every living monster of a room at once. A big slime leaves its halves for the next step. One that is out with the tide is brought in first. */
 export function killMonsters(sim, roomId) {
+  if (monstersIn(sim, roomId).some(({ ebbed }) => ebbed)) {
+    sim.tide.restore({ phase: 'high', clock: 1 });
+    sim.game.step();
+  }
   for (const monster of monstersIn(sim, roomId)) {
     sim.combat.hurt(monster, { amount: 9999, type: 'blunt', x: monster.x, z: monster.z, bypassGuard: true });
   }
