@@ -312,17 +312,21 @@ export const SOUNDS = Object.freeze({
     noise('bandpass', 2400, { q: 2, duration: 0.05, gain: 0.16 }), noise('lowpass', 500, { endFreq: 900, duration: 0.4, gain: 0.12, attack: 0.08, delay: 0.05 }),
     ...[330, 415, 494].map((freq, i) => ({ type: 'triangle', freq, duration: 0.8, gain: 0.07, attack: 0.06, delay: 0.06 + i * 0.05 })),
   ],
+  // And whoever has never seen one draws in what it has for breath.
+  plantsDazzled: () => [0, 0.07, 0.13].map((delay, i) => noise('bandpass', 1500 + i * 500, { endFreq: 700, q: 3, duration: 0.22, gain: 0.12, attack: 0.02, delay: 0.05 + delay })),
   lampOut: () => [{ type: 'triangle', freq: 330, endFreq: 165, duration: 0.35, gain: 0.09 }, ...[0.1, 0.24, 0.45].map((delay) => noise('bandpass', 3000, { q: 4, duration: 0.025, gain: 0.08, delay }))],
   growthCut: () => [0, 0.05, 0.12, 0.17, 0.26].map((delay, i) => noise('bandpass', 1700 + (i % 3) * 600, { q: 1.4, duration: 0.05, gain: 0.1, delay })),
   hallGrown: () => [0, 0.3, 0.55].map((delay) => noise('bandpass', 900, { endFreq: 1700, q: 0.8, duration: 0.45, gain: 0.07, attack: 0.15, delay })),
   // The Giant's Kitchen. A slipper as big as a room comes down in another one: the weight of it, the boards, and
-  // what is on the shelves. Each is louder than the last, and nearer.
+  // what is on the shelves. Each is louder than the last, and nearer. The knock of the boards is for whoever has small
+  // speakers, which have none of the rest of it, and the china is between two notes, so that it is in no key.
   cookSteps: ({ step = 1, of = 6 } = {}) => {
     const near = step / of;
     return [
       { pan: 0, type: 'sine', freq: 62 + 14 * near, endFreq: 30, duration: 0.34 + 0.1 * near, gain: 0.14 + 0.36 * near },
       noise('lowpass', 170 + 330 * near, { pan: 0, endFreq: 70, duration: 0.2, gain: 0.08 + 0.3 * near }),
-      ...(step > 2 ? [2350, 3130].map((freq, i) => ({ pan: 0, type: 'triangle', freq, duration: 0.08, gain: 0.012 + 0.03 * near, delay: 0.07 + i * 0.045 })) : []),
+      { pan: 0, type: 'triangle', freq: 330 + 50 * near, endFreq: 190, duration: 0.13 + 0.06 * near, gain: 0.06 + 0.28 * near },
+      ...(step > 2 ? [2280, 3045].map((freq, i) => ({ pan: 0, type: 'triangle', freq, duration: 0.09, gain: 0.05 * near, delay: 0.07 + i * 0.045 })) : []),
     ];
   },
   // The latch, a door as tall as a church, the light, and it is shut again.
