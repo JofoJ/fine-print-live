@@ -17,6 +17,10 @@ export const ODD_RECORDS = deepFreeze({
   carrying_voice: record('carrying_voice', {
     kind: 'projectile', speed: 13, range: 8, radius: 0.7, burst: 0, pierce: true, wall: 1.7,
   }, [{ kind: 'damage', type: 'shock' }, { kind: 'knockback', force: 3 }]),
+  // What standing your ground does to whoever is near it.
+  stood_ground: record('stood_ground', { kind: 'circle', radius: 3.4, range: 0 }, [{ kind: 'damage', type: 'blunt' }, { kind: 'knockback', force: 5 }]),
+  own_rain: record('own_rain', { kind: 'circle', radius: 3, range: 0, duration: 3, tick: 1 }, [{ kind: 'status', id: 'soaked', seconds: 3, to: 'target' }]),
+  claimed_ground: record('claimed_ground', { kind: 'circle', radius: 3.2, range: 0, duration: 5, tick: 0.5 }, [{ kind: 'damage', type: 'emotional' }]),
   // What the third hit of a hammer that quakes sends along the floor: swings.js says what it deals.
   aftershock: record('aftershock', { kind: 'wave', radius: 3.4, speed: 9, width: 0.7 }, [
     { kind: 'damage', type: 'blunt' }, { kind: 'knockback', force: 2.4 },

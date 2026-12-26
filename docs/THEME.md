@@ -460,6 +460,14 @@ where the detail lives.
   the Ground, the Gardener and the Off-Duty Astronaut. What the Gardener gives is a Seed, Mind Made
   Up. Nobody up there says how long they have been, and nobody is a joke about anybody who has
   really gone. Claude's calls.
+- 2026-12-25. Floor 12's gear is what a village has about the house, with some of the show's magic got
+  into it: a smock, a hat, a lantern, a handshake, a turnip, a crook, and a Deed, Held Over. None of it
+  is one of the three machines, which stay on the floor. The ten residents of Lesser Haven are back,
+  with two of the show's machines and hands: Cobb, who minds the desk of the Career Fair and has read
+  none of it, and the queue announcer of the fair, whom the village asked its name and who had only the
+  one word to hand. It is Turnip, Once Till Four. Pim is No Longer Nine. The machines are people here,
+  and nobody laughs at them. What Turnip gives is a Place, Kept for You. Nobody is told that there is
+  a right answer to whether the village should sign. Claude's calls.
 
 ## Sources
 

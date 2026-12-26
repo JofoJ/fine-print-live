@@ -1,6 +1,6 @@
 // The perks and gear that change the pattern of a fight: a dodge that hits, drags or
 // leaves a likeness, blades that a kill sets circling, a third swing that carries, foes
-// joined to each other, standing still, paying for a cast. Each is a key on a perk record
+// joined to each other, standing still, paying for a cast, ground that is claimed or rained on. Each is a key on a perk record
 // that `derive` gathers in `odd`, so nothing here asks what class or gear anyone has.
 // What goes off by itself is made of the attacks and fields there are already.
 
@@ -11,7 +11,7 @@ import { spawnDecoys } from './decoys.js';
 import { ODD_RECORDS } from './content/live/oddRecords.js';
 import { hasten } from './pace.js';
 import { gritFactor } from './power.js';
-import { canReach } from './shapes.js';
+import { canReach, inCircle } from './shapes.js';
 import { skillById } from './skills.js';
 import { STAT_NAMES } from './stats.js';
 
@@ -38,30 +38,53 @@ export class OddPerks {
     this.rolled = {}; // contestant id -> ids hit by the roll it is in
     this.waits = {}; // "contestant key" -> seconds until a dodge does it again
     this.joined = {}; // contestant id -> { target id: seconds left }
+    this.covered = {}; // contestant id -> true while something solid is beside it
+    this.school = {}; // contestant id -> the class of the skill it used last, '' for one of no class
+    this.changed = {}; // contestant id -> seconds left of having gone from one school to another
     this.shares = []; // { id, targetId, amount, type }: what joined foes have coming
     const { events, combat } = ctx;
     events.on('dodge', (dodge) => this.#onDodge(dodge));
     events.on('kill', ({ sourceId }) => this.#onKill(sourceId));
     events.on('hit', (hit) => this.#onHit(hit));
-    events.on('skillCast', ({ id }) => this.#onCast(id));
+    events.on('skillCast', (cast) => this.#onCast(cast));
     events.on('floorChanged', () => this.#clear());
-    combat.terms.push((source) => this.#term(source));
+    combat.terms.push((source, target) => this.#dealt(source) * this.#taken(target));
   }
 
   #clear() {
-    Object.assign(this, { still: {}, paid: {}, rolled: {}, waits: {}, joined: {}, shares: [] });
+    Object.assign(this, { still: {}, paid: {}, rolled: {}, waits: {}, joined: {}, covered: {}, school: {}, changed: {}, shares: [] });
   }
 
   #contestant(id) {
     return this.ctx.game.contestants.find((contestant) => contestant.id === id) ?? null;
   }
 
-  /** What standing still, and having paid, is worth to a hit. */
-  #term(source) {
+  /** Whether a contestant has stood as long as either perk that asks for it. */
+  #stands(id, wanted) {
+    return Boolean(wanted) && this.still[id] >= wanted.after;
+  }
+
+  /** Whether somebody is on ground that they have claimed. */
+  #isHome(body) {
+    return this.ctx.fields.zones.some((zone) => zone.skillId === 'claimed_ground' && zone.sourceId === body.id && inCircle(zone, zone.radius, body));
+  }
+
+  /** What standing still or beside something, having paid or changed schools, and ground of one's own are worth to a hit. */
+  #dealt(source) {
     const odd = this.#contestant(source?.id)?.derived.odd;
     if (!odd) return 1;
-    const stands = odd.planted && this.still[source.id] >= odd.planted.after;
-    return (stands ? odd.planted.dealt : 1) * (odd.paid && this.paid[source.id] > 0 ? odd.paid.dealt : 1);
+    const { planted, paid, cover, alternate, claim } = odd;
+    return (this.#stands(source.id, planted) ? planted.dealt : 1) * (paid && this.paid[source.id] > 0 ? paid.dealt : 1)
+      * (cover && this.covered[source.id] ? cover.dealt : 1) * (alternate && this.changed[source.id] > 0 ? alternate.dealt : 1)
+      * (claim && this.#isHome(this.#contestant(source.id).body) ? claim.dealt : 1);
+  }
+
+  /** And what the first two of those are worth against one. */
+  #taken(target) {
+    const odd = this.#contestant(target?.id)?.derived.odd;
+    if (!odd) return 1;
+    const { stance, cover } = odd;
+    return (this.#stands(target.id, stance) ? stance.taken : 1) * (cover && this.covered[target.id] ? cover.taken : 1);
   }
 
   /** Whether a dodge may do this again yet, and if so, from when. */
@@ -107,7 +130,11 @@ export class OddPerks {
   #onHit({ sourceId, targetId, damage, type, dot, proc = false, comboStep }) {
     const contestant = this.#contestant(sourceId);
     if (!contestant || dot || proc) return;
-    const { swingHaste, joined } = contestant.derived.odd;
+    const { swingHaste, joined, limelight } = contestant.derived.odd;
+    const { combat } = this.ctx;
+    if (limelight && combat.byId(targetId)?.alive && this.#ready(sourceId, 'limelight', limelight.every)) {
+      combat.applyStatus(combat.byId(targetId), 'flagged', limelight.seconds, { source: contestant.body });
+    }
     // A swing that lands twice is still one swing.
     if (swingHaste && comboStep !== null && !(contestant.body.attack?.landed > 1)) hasten(contestant, swingHaste);
     if (!joined) return;
@@ -122,9 +149,21 @@ export class OddPerks {
     held[targetId] = joined.seconds;
   }
 
-  #onCast(id) {
+  #onCast({ id, skillId, x, z, aimX = x, aimZ = z }) {
     const contestant = this.#contestant(id);
-    const paid = contestant?.derived.odd.paid;
+    if (!contestant) return;
+    const { body, derived } = contestant;
+    const { paid, rain, alternate, claim } = derived.odd;
+    const { fields } = this.ctx;
+    if (rain && this.#ready(id, 'rain', rain.every)) fields.spawnZone({ source: body, record: ODD_RECORDS.own_rain, x: aimX, z: aimZ });
+    if (claim && this.#ready(id, 'claim', claim.every)) {
+      fields.spawnZone({ source: body, record: recordFor(contestant, 'claimed_ground', claim.power), x: body.x, z: body.z });
+    }
+    if (alternate) {
+      const school = skillById(skillId)?.cls ?? '';
+      if ((this.school[id] ?? school) !== school) this.changed[id] = alternate.seconds;
+      this.school[id] = school;
+    }
     if (!paid || contestant.sheet.gold < paid.gold) return;
     applySheet(this.ctx, contestant, { ...contestant.sheet, gold: contestant.sheet.gold - paid.gold });
     this.paid[id] = paid.seconds;
@@ -132,14 +171,34 @@ export class OddPerks {
   }
 
   #stand(contestant, dt) {
-    const { id, body, derived: { odd: { planted } } } = contestant;
-    if (!planted || !body.alive || body.dodge || body.lastSpeed > WALKING) {
+    const { id, body, derived: { odd: { planted, stance } } } = contestant;
+    const after = Math.max(planted?.after ?? 0, stance?.after ?? 0);
+    if (after === 0 || !body.alive || body.dodge || body.lastSpeed > WALKING) {
       delete this.still[id];
       return;
     }
     const before = this.still[id] ?? 0;
-    this.still[id] = Math.min(planted.after, before + dt);
-    if (before < planted.after && this.still[id] >= planted.after) this.ctx.events.emit('planted', { id, x: body.x, z: body.z });
+    this.still[id] = Math.min(after, before + dt);
+    if (before < after && this.still[id] >= after) this.ctx.events.emit('planted', { id, x: body.x, z: body.z });
+    if (this.#stands(id, stance)) this.#pushOff(contestant, stance);
+  }
+
+  /** Throw back whoever is near one who stands their ground, once there is somebody. */
+  #pushOff(contestant, { every, power }) {
+    const { ctx } = this;
+    const { id, body } = contestant;
+    const { x, z } = body;
+    const { radius } = ODD_RECORDS.stood_ground.shape;
+    const isNear = foesOf(ctx.combat, body.side).some((foe) => !foe.held && inCircle(body, radius, foe) && canReach(ctx.collision, body, foe));
+    if (!isNear || !this.#ready(id, 'stance', every)) return;
+    resolveAttack(ctx, { source: body, record: recordFor(contestant, 'stood_ground', power), origin: { x, z }, facing: body.facing });
+    ctx.events.emit('gearWentOff', { id, on: 'stance', type: 'blunt', x, z, radius, points: null });
+  }
+
+  /** Whether there is a wall, or anything else that stands, within reach. */
+  #lean({ id, body, derived: { odd: { cover } } }) {
+    if (cover && body.alive && !this.ctx.collision.isFree(body.x, body.z, body.radius + cover.reach, { as: 'contestant' })) this.covered[id] = true;
+    else delete this.covered[id];
   }
 
   /** Hit whoever the roll goes through, once a roll. */
@@ -201,7 +260,7 @@ export class OddPerks {
   }
 
   update(dt) {
-    for (const table of [this.waits, this.paid, ...Object.values(this.joined)]) {
+    for (const table of [this.waits, this.paid, this.changed, ...Object.values(this.joined)]) {
       for (const [key, left] of Object.entries(table)) {
         if (left > dt) table[key] = left - dt;
         else delete table[key];
@@ -213,6 +272,7 @@ export class OddPerks {
     this.#share();
     for (const contestant of this.ctx.game.contestants) {
       this.#stand(contestant, dt);
+      this.#lean(contestant);
       this.#roll(contestant);
       this.#carry(contestant);
       this.#solo(contestant, dt);
@@ -220,7 +280,7 @@ export class OddPerks {
   }
 
   snapshot() {
-    const { still, paid, rolled, waits, joined, shares } = this;
-    return structuredClone({ still, paid, rolled, waits, joined, shares });
+    const { still, paid, rolled, waits, joined, covered, school, changed, shares } = this;
+    return structuredClone({ still, paid, rolled, waits, joined, covered, school, changed, shares });
   }
 }
