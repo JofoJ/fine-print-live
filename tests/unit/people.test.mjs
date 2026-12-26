@@ -621,7 +621,7 @@ test('a keepsake comes from nobody else', () => {
     ...Object.values(PEOPLE).flatMap(({ groups }) => groups.map(({ gives }) => gives?.gear))].filter(Boolean);
   assert.deepEqual([...given].sort(), [...kept].sort());
   for (let i = 0; i < 300; i += 1) {
-    const { gear } = rollParcel({ id: i, tier: 'notarized', from: 'test' }, { runSeed: 'k', contestantId: 'c1', floor: 9 });
-    assert.ok(!gear || !kept.includes(gear));
+    const gear = rollParcel({ id: i, tier: 'notarized', from: 'test' }, { runSeed: 'k', contestantId: 'c1', floor: 12 }).find(({ kind }) => kind === 'gear');
+    assert.ok(gear && !kept.includes(gear.gearId));
   }
 });
