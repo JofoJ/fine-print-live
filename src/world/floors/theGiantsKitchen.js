@@ -63,7 +63,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Spice Rack', x: 7, z: 62, style: 'spice',
-    monsters: ['loose_peppercorn', 'loose_peppercorn', 'unattached_lid', 'loose_peppercorn', 'knighted_silverfish', 'loose_peppercorn'],
+    monsters: ['loose_peppercorn', 'loose_peppercorn', 'unattached_lid', 'loose_peppercorn'],
     loot: { gold: 440, items: { healing_potion: 1, frag_grenade: 1 } },
     rows: [
       'l............q_.....',
@@ -88,7 +88,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Cutlery Drawer', x: 7, z: 46, style: 'drawer', dark: true,
-    monsters: ['knighted_silverfish', 'overworked_whisk', 'larder_moth', 'knighted_silverfish', 'unattached_lid'],
+    monsters: ['knighted_silverfish', 'overworked_whisk', 'larder_moth', 'knighted_silverfish'],
     loot: { gold: 440, items: { stim_injector: 1, healing_potion: 1 } },
     rows: [
       '.v___.........v___..',
@@ -109,7 +109,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Cookery Books', x: 7, z: 26, style: 'books',
-    monsters: ['larder_moth', 'knighted_silverfish', 'bitter_gingerbread', 'larder_moth', 'knighted_silverfish'],
+    monsters: ['larder_moth', 'knighted_silverfish', 'bitter_gingerbread', 'larder_moth'],
     loot: { gold: 460, items: { panacea: 1, explosive_rune: 1 } },
     rows: [
       'Q__Q__.......Q__Q__l',
@@ -134,7 +134,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Draining Board', x: 34, z: 26, style: 'sink',
-    monsters: ['unset_jelly', 'unattached_lid', 'knighted_silverfish', 'overworked_whisk', 'larder_moth'],
+    monsters: ['unset_jelly', 'unattached_lid', 'knighted_silverfish', 'overworked_whisk'],
     loot: { gold: 480, items: { panacea: 1, stim_injector: 1 } },
     rows: [
       'l....................l',
@@ -159,7 +159,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Hob', x: 57, z: 26, style: 'hob', rank: 1,
-    monsters: ['overworked_whisk', 'unset_jelly', 'loose_peppercorn', 'unattached_lid', 'loose_peppercorn', 'bitter_gingerbread'],
+    monsters: ['overworked_whisk', 'loose_peppercorn', 'unattached_lid', 'loose_peppercorn'],
     loot: { gold: 540, items: { phoenix_feather: 1, pocket_storm: 1 } },
     rows: [
       'l....................l',
@@ -184,7 +184,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Fruit Bowl', x: 86, z: 26, style: 'bowl',
-    monsters: ['larder_moth', 'unset_jelly', 'bitter_gingerbread', 'larder_moth', 'overworked_whisk'],
+    monsters: ['larder_moth', 'unset_jelly', 'bitter_gingerbread', 'overworked_whisk'],
     loot: { gold: 460, items: { travel_meteor: 1, healing_potion: 1 } },
     rows: [
       '###.....g__......###',
@@ -209,7 +209,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Cold Shelf', x: 86, z: 48, style: 'cold',
-    monsters: ['unset_jelly', 'bitter_gingerbread', 'knighted_silverfish', 'unset_jelly', 'larder_moth'],
+    monsters: ['unset_jelly', 'bitter_gingerbread', 'knighted_silverfish', 'unset_jelly'],
     loot: { gold: 460, items: { stasis_plate: 1, stim_injector: 1 } },
     rows: [
       'l...........m_.....X',

@@ -265,7 +265,7 @@ test('its monsters are its own, and all its kinds are met before the last room',
   const kinds = monstersOfFloor(14).map(({ id }) => id);
   for (const { monsters, role, name } of rooms) {
     for (const kind of monsters) assert.ok(kinds.includes(kind), `${name}: ${kind}`);
-    if (role === 'combat') assert.ok(monsters.length >= 4 && monsters.length <= 6, name);
+    if (role === 'combat') assert.equal(monsters.length, 4, name); // Floor 13 had five or six, and its rooms went on for half as long again as Floor 12's.
   }
   assert.deepEqual([...new Set(rooms.flatMap(({ monsters }) => monsters))].sort(), kinds.sort());
 });
