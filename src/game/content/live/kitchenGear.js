@@ -75,8 +75,8 @@ export const KITCHEN_PERKS = {
     text: '15% of your hits are critical, and you deal 45% more to anyone below 30% Health. It was there the whole time, at the bottom.',
   },
   easily_overlooked: {
-    name: 'Easily Overlooked', small: { every: 4, seconds: 2, taken: 0.6 }, walkMult: 1.1,
-    text: 'You walk 10% faster. Every 4 seconds, a dodge makes you small for 2 seconds, and what hits you does 40% less. Do not stop to wave.',
+    name: 'Easily Overlooked', small: { every: 4, seconds: 2, taken: 0.5 }, walkMult: 1.1,
+    text: 'You walk 10% faster. Every 4 seconds, a dodge makes you small for 2 seconds, and what hits you does half as much. Do not stop to wave.',
   },
   coming_through: {
     name: 'Coming Through', rollHit: { power: 2, hasten: 0.4 }, rollMult: 1.15,
