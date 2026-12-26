@@ -81,8 +81,10 @@ eachFloor('every room, crate, person, sign and station can be walked to, and sto
   const reach = (spot) => collision.isFree(spot.x, spot.z, 0.3, { as: 'contestant' }) && navGrid.findPath(layout.start, spot).reached;
   const { chests, stations, speakers, stairs } = interactables;
   for (const thing of [...chests, ...stations, ...speakers, stairs]) {
+    const off = Math.max(1.1, (thing.girth ?? 0) + 0.4); // The Cat, Off Duty is a wide one, and E still reaches from here.
+    assert.ok(off < 1.6, `${thing.kind} at ${thing.x}, ${thing.z} is too wide to talk to`);
     const beside = [0, 1, 2, 3, 4, 5, 6, 7]
-      .map((i) => ({ x: thing.x + Math.sin(i * Math.PI / 4) * 1.1, z: thing.z + Math.cos(i * Math.PI / 4) * 1.1 }));
+      .map((i) => ({ x: thing.x + Math.sin(i * Math.PI / 4) * off, z: thing.z + Math.cos(i * Math.PI / 4) * off }));
     assert.ok(beside.some(reach), `${thing.kind} at ${thing.x}, ${thing.z}`);
   }
   for (const door of dungeon.doors) {
