@@ -245,6 +245,18 @@ A piece of furniture whose drawing gives `gravity: { light }` is a switch, one t
 
 A look may give `across` to its `around`, the metres to a picture, and a `glow`, the paint of the light under lamps that name none. `STYLES_OF` in `traces.js` is for a look whose rooms have the names of another's.
 
+### Removers, and lots that are held
+
+The monsters of Floor 12 take things, and its last boss takes the floor. Each is a trait, so a kind of any floor may have it, and a floor without one is the same bit for bit.
+
+- **`src/game/removers.js`** has the traits of the ordinary kinds. One that `tags` leaves a tag on whoever it hits, and for that long everybody in the room goes for them, faster. One that `carries` picks up a gadget off a belt (a move that `takes`) or a field off the floor (one that `lifts`), keeps away while it has it, and drops it when beaten; what it holds is counted in the owner's sheet when the world is saved. Of those that `queues` only as many come forward as there are contestants to see to, and one that waits is hurt more. One that `bows` is hurt more while it gets over the move named. One that `turns` may be put on the contestants' side for some seconds with `turnOver(ctx, enemy, seconds)`, which nothing on this floor calls yet: it is for the machines of the last fight. `soughtBy` narrows whom a monster picks its target from, before `pickTarget`; `mannersFactor` is one of `combat.terms`.
+- **`src/game/possession.js`** has the rule of the Receiver (`possesses`). Its room is six lots, by the floor there is to stand on. The lot its foe is on is shown, then taken, and whoever is still on it is hurt. It holds one at first and up to three as its Health goes, and never more than half the floor (`HALF`). Whoever stands on a held lot is billed each second, in Health but never the last of it, and in gold, which comes back when it is beaten. Each lot has a minder; beat them and the lot is anybody's. It takes another `every` so many seconds while it may, and a stun puts that off.
+- **Words for moves.** `then` names a move that follows; `still` keeps such a one from being aimed anew, so that the gaps of the first are where the second lands. `line` takes `rows`, a set of parallel strips.
+- **What is told.** `tagged`, `tagLost`, `carriedOff`, `putDown`, `nextUp`, `turnedOver`, `turnedBack`, `lotTaken`, `lotRetaken` and `lotBilled` are events. Nothing says or sounds them yet.
+- **`possessionView.js`** draws ribbon on posts round each held lot and hatches its floor, below every warning. Over heads it draws the tag, what is carried and the ticket of whoever waits.
+
+`holdingMonsters.test.mjs` has each move and trait, `possession.test.mjs` the lots, `possessionView.test.mjs` how many of each thing are drawn, and `holdingBosses.test.mjs` the bot against both bosses, in the last room of Floor 9. None of them has the bosses in rooms of their own, nor checks that a player understands why a lot costs them.
+
 ### Halls, glass and ways back
 
 A drawn floor has more than rooms, for any floor that asks for it:
