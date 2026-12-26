@@ -402,13 +402,39 @@ test('a leash is let out as it is swung, and wound in after', () => {
   assert.equal(long(1), 1);
 });
 
+test('a second class is worn as a sash with its mark, whatever the pair, and is taken off with it', () => {
+  const worn = (cls, second) => {
+    const rig = rigFor();
+    const sheet = { ...newSheet(), cls, second };
+    rig.wear({ sheet, derived: derive(sheet) });
+    return { rig, count: meshesIn(rig.group).length };
+  };
+  for (const [cls, second] of [['lifeguard', 'electrician'], ['electrician', 'lifeguard'], ['exterminator', 'bouncer']]) {
+    const one = worn(cls, null);
+    const two = worn(cls, second);
+    assert.ok(two.count > one.count, `${cls} and ${second}`);
+    const sheet = { ...newSheet(), cls, second: null };
+    two.rig.wear({ sheet, derived: derive(sheet) });
+    assert.equal(meshesIn(two.rig.group).length, one.count, 'off again');
+  }
+});
+
 test('the other contestant is drawn in what they have signed for, from the moment they sign', () => {
   const { game } = createSim({ seed: 'partner', fixture: true, contestants: ['Ana', 'Ben'].map((name) => ({ name, race: 'human', look: PLAIN })) });
   const [, ben] = game.contestants;
   const scene = new THREE.Scene();
   const view = new PartnerView({ game, materials: materialLibrary(), scene, isHidden: () => false });
   const drawn = () => { view.update(1 / 60, 0); return meshesIn(scene).length; };
+  const ctx = { game, events: game.events };
   const plain = drawn();
-  changeSheet({ game, events: game.events }, ben, { ...ben.sheet, cls: 'lifeguard' });
-  assert.ok(plain < drawn());
+  changeSheet(ctx, ben, { ...ben.sheet, cls: 'lifeguard' });
+  const one = drawn();
+  changeSheet(ctx, ben, { ...ben.sheet, second: 'electrician' });
+  assert.ok(plain < one && one < drawn());
+});
+
+test('a portrait that is kept is drawn again once a second class is signed', async () => {
+  const { kitKey } = await import('../../src/render/contestantRig.js');
+  const derived = { attack: { weapon: 'fists', kind: 'melee', type: 'blunt' } };
+  assert.notEqual(kitKey({ sheet: { cls: 'bouncer', second: null }, derived }), kitKey({ sheet: { cls: 'bouncer', second: 'pyromancer' }, derived }));
 });

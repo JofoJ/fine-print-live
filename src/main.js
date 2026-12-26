@@ -85,7 +85,7 @@ import {
 import { FLOORS } from './world/floors/index.js';
 
 const params = new URLSearchParams(window.location.search);
-const fixtureMode = params.get('fixture') === 'test-room';
+const fixtureMode = params.get('fixture') === 'test-room' || boot.practice;
 
 /** The seed field, left blank, asks for a new seed even when the address still holds one. */
 function initialSeed() {
@@ -134,6 +134,7 @@ const sim = createSim({
   ai: aiEnabled,
   monsters: boot.monsters,
   foes: boot.foes,
+  signsAs: boot.signsAs,
 });
 const { game, collision, combat, fields, pickups, loot, ai } = sim;
 installTestApi(game);
@@ -358,7 +359,7 @@ const pauseRest = createPauseRest(); // Before the screens, so that it hears the
 boot.settings.onChange(pauseRest.stir); // Settings opens over a pause, and keeps its keys to itself.
 boot.padMenu.onNames(pauseRest.stir);
 const floorUi = createFloorUi({
-  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: boot.sound, settingsCard: boot.settingsCard, play: (sound) => audio.ui(sound),
+  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world || boot.signsAs), sound: boot.sound, settingsCard: boot.settingsCard, play: (sound) => audio.ui(sound),
   teach: boot.world ? isNew(game.local().sheet) : !boot.known, visit: keeper && { keeper, code: boot.world.code },
 });
 const bossCard = createBossCard(document.getElementById('ui'));

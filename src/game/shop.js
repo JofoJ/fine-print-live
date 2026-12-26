@@ -6,7 +6,7 @@ import { armsOf } from './arms.js';
 import { BUILD_GEAR } from './content/live/buildGear.js';
 import { ARMS } from './content/live/earlyArms.js';
 import { FLOOR_GEAR } from './content/live/floorGear.js';
-import { suitsClass } from './gearFit.js';
+import { suitsSheet } from './gearFit.js';
 
 /** On sale on the first floor too, so that a skill can be bought before any gear is. */
 const ALWAYS = Object.freeze(['video_localized_weather', 'video_phase_step']);
@@ -54,7 +54,7 @@ function noKindTwice(ids) {
 /**
  * What is for sale on a floor, as { items: [id], gear: [id] }: what is live and has a price.
  * For a contestant, given with the run's seed, the gear past the first floor is a few pieces it
- * does not own, none of them common, most of them made for its class if it has one. What it buys
+ * does not own, none of them common, most of them made for a class of its if it has one. What it buys
  * makes room for the next. No two weapons of these are of one kind. The first floor has two
  * weapons of its run's own, of kinds that nobody was offered.
  */
@@ -66,7 +66,7 @@ export function shopStock(floorNumber, { runSeed = null, contestant = null } = {
   const order = new Map(stock.gear.map((id) => [id, new RNG(deriveSeed(runSeed, 'shop', floorNumber, buyer, id)).next()]));
   const fresh = noKindTwice(stock.gear.filter((id) => !(sheet.gear[id] > 0) && GEAR[id].rarity !== 'common')
     .sort((a, b) => order.get(a) - order.get(b)));
-  const suited = fresh.filter((id) => suitsClass(id, sheet.cls));
+  const suited = fresh.filter((id) => suitsSheet(id, sheet));
   // A piece that makes a way of playing is always out, while there is one it does not have.
   const build = suited.find((id) => Object.hasOwn(BUILD_GEAR, id));
   const first = [...new Set([build, ...suited].filter(Boolean))].slice(0, PUT_OUT.suited);

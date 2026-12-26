@@ -8,7 +8,7 @@ import { thirdOfAKind } from './arms.js';
 import { changeSheet } from './contestants.js';
 import { GEAR, ITEMS, PARCELS, hasId, liveRecord } from './content/index.js';
 import { PARCEL_GEAR } from './content/live/parcelGear.js';
-import { suitsClass } from './gearFit.js';
+import { suitsSheet } from './gearFit.js';
 import { shelfOf } from './sponsorShelf.js';
 import { addItem } from './pack.js';
 import { addGear, wearNew } from './sheet.js';
@@ -50,7 +50,7 @@ const LEAN = 2 / 3;
  * What the contestant has none of comes first, and no weapon is the third of its kind running.
  * Floor 1 sends trinkets only.
  */
-function rollGear(rng, tier, floor, owned, cls) {
+function rollGear(rng, tier, floor, owned, { cls, second }) {
   const odds = PARCEL_GEAR[tier];
   if (!rng.chance(odds.chance)) return null;
   const rolled = RARITIES.indexOf(pickWeighted(rng, Object.entries(odds.rarity)));
@@ -61,7 +61,7 @@ function rollGear(rng, tier, floor, owned, cls) {
     for (const rarity of nearest) {
       const choices = pool.filter((gear) => gear.rarity === RARITIES[rarity] && (!fresh || !owned[gear.id]));
       if (!choices.length) continue;
-      const suited = cls && rng.chance(LEAN) ? choices.filter(({ id }) => suitsClass(id, cls)) : [];
+      const suited = cls && rng.chance(LEAN) ? choices.filter(({ id }) => suitsSheet(id, { cls, second })) : [];
       return rng.pick(suited.length ? suited : choices).id;
     }
   }
@@ -72,7 +72,7 @@ function rollGear(rng, tier, floor, owned, cls) {
  * What a Parcel holds, in the order to show it, best last: gold, then the items from the
  * commonest to the rarest, then what its sponsor put in, then gear. Pure.
  */
-export function rollParcel({ id, tier, from }, { runSeed, contestantId, floor, extraItems = 0, owned = {}, cls = null }) {
+export function rollParcel({ id, tier, from }, { runSeed, contestantId, floor, extraItems = 0, owned = {}, cls = null, second = null }) {
   const rng = new RNG(deriveSeed(runSeed, 'parcel', contestantId, id));
   const { gold, rolls, table } = PARCELS[tier];
   const contents = [{ kind: 'gold', amount: rng.int(gold[0], gold[1]) }];
@@ -87,7 +87,7 @@ export function rollParcel({ id, tier, from }, { runSeed, contestantId, floor, e
   items.sort((a, b) => weightOf[b] - weightOf[a]);
   contents.push(...items.map((itemId) => ({ kind: 'item', itemId })));
   contents.push(...shelfOf(rng, from));
-  const gearId = rollGear(rng, tier, floor, owned, cls);
+  const gearId = rollGear(rng, tier, floor, owned, { cls, second });
   if (gearId) contents.push({ kind: 'gear', gearId });
   return contents.sort((a, b) => (a.kind === 'gear') - (b.kind === 'gear'));
 }
@@ -127,6 +127,7 @@ export function openParcel(ctx, contestant, parcelId) {
     extraItems: derived.parcelItems,
     owned: sheet.gear,
     cls: sheet.cls,
+    second: sheet.second,
   });
   const rest = { ...sheet, parcels: sheet.parcels.filter(({ id }) => id !== parcelId) };
   return { ...unpackAll(rest, rolled), parcel };

@@ -1,6 +1,7 @@
 // The belt: what the restorative and the gadget keys do. Using an item is a cast, run by
 // casting.js like a skill's; this file says when one may start and what it uses up.
 
+import { countersignById } from './content/live/countersigns.js';
 import { ODD_RECORDS } from './content/live/oddRecords.js';
 import { reachesDowned, targetsFor } from './attacks.js';
 import { changeSheet, contestantOf } from './contestants.js';
@@ -17,9 +18,9 @@ export function itemById(id) {
   return liveRecord(ITEMS, id);
 }
 
-/** What an attack is made with: the record of a skill or of an item. No two share an id. */
+/** What an attack is made with: the record of a skill, of an item, or a countersign. No two share an id. */
 export function recordById(id) {
-  return skillById(id) ?? itemById(id) ?? (Object.hasOwn(ODD_RECORDS, id) ? ODD_RECORDS[id] : null);
+  return skillById(id) ?? itemById(id) ?? (Object.hasOwn(ODD_RECORDS, id) ? ODD_RECORDS[id] : countersignById(id));
 }
 
 /** The effect of a record of this kind, or null. */

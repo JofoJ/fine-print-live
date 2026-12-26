@@ -38,4 +38,5 @@ export function cancelCast(contestant) {
 export function clearCasting(contestant) {
   letGo(contestant);
   contestant.cooldowns = {};
+  contestant.countersign = null;
 }
