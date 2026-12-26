@@ -165,10 +165,38 @@ Left and right choose, E or A goes. The rest needs no reading.
 - **The Rerun can be changed Backstage** too. Whoever goes there without picking has the rarest of what they held.
 - **A Rematch is never behind a door with a price.**
 - **Escape goes back Backstage,** as B does on a controller.
+- **Another way to start changes the first skill only.** The second stays. Royalties used to buy both, and bots then won
+  18 runs in 100 fewer: some pairs never won. Transfusion is not one to pick, as both skills would then give Health back.
+- **The Arc Lance costs a Healing Potion,** and **Stunt Insurance stands you up at 10% Health**, not 20%. Both were over
+  their limits.
 
 ## Balance
 
-Still being measured with bots. Until the numbers are here, the limits in the table above are aims, not results.
+Bot runs, each against the same seeds with nothing carried, which bots win about 76 in 100 of. The margin is 95%.
+
+| | Wins in 100, more or fewer | Runs | Limit |
+| --- | --- | --- | --- |
+| Catering | +2.7 (±2.4) | 300 | 10 more |
+| Petty Cash | 0 | 300 | 10 more |
+| Warm-Up Act | +0.3 (±5.3) | 300 | 10 more |
+| Second Reading | +1.0 (±3.8) | 300 | 10 more |
+| Stunt Insurance | +7.0 (±1.8) | 900 | 10 more |
+| A Rematch open | -0.7 (±2.3) | 300 | 5 either way |
+| Bouncer, Low-Tide Staff | -0.7 (±5.1) | 300 | 5 either way |
+| Pyromancer, Arc Lance and one potion | +1.3 (±4.4) | 600 | 5 either way |
+| Stunt Double, Dagger | +3.7 (±4.7) | 600 | 5 either way |
+| Bouncer, another first skill | -8.9 (±7.1) | 180 | 5 either way, **missed** |
+| Pyromancer, another first skill | -9.4 (±8.4) | 180 | 5 either way, **missed** |
+| Stunt Double, another first skill | 112 of 150 won, much as usual | 150 | 5 either way |
+
+What to know about these:
+
+- **The first skills are an average of all there are to pick.** Most are close to the usual one. Three are well under
+  it, with 30 runs each: Steam Vent (13 won), Hurt Us Both (16) and Indoor Earthquake (17). They stay in. Changing back
+  is free, and a bot times a skill worse than a person does.
+- **Petty Cash is not really tested.** It changed the result of no run, so a bot does not show what 60 gold is worth.
+- Some margins reach past the limit, so those are likely inside it, not proven to be.
+- **No bot had both** a Retainer and another way to start, or a Rerun.
 
 ## Settled
 
