@@ -5,9 +5,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
+import { BILLING_TUNING, BOOKED_CREW } from '../../src/game/content/live/billing.js';
 import { residentsOn } from '../../src/game/content/live/people/index.js';
 import { createSim } from '../../src/game/sim.js';
-import { lightShare, standInBilling, townAt, vanSpot } from '../../src/render/bookedState.js';
+import { lightShare, townAt, vanSpot } from '../../src/render/bookedState.js';
 import { BookedView } from '../../src/render/bookedView.js';
 import { buildingParts } from '../../src/render/countryBuildings.js';
 import { lightAt } from '../../src/render/floorLooks.js';
@@ -165,11 +166,12 @@ test('the ship stands on its own ground, behind the stage as the camera looks, a
 // ---- Whose it is ---------------------------------------------------------------
 
 const [OURS, THEIRS] = ['band', 'bean'];
+const BILLING = createSim({ seed: 'fifth', floor: 15 }).game.billing;
 const roomIdOf = (act) => PLACES.find((room) => room.act.id === act).id;
 const billed = (states, van = {}) => {
-  const now = standInBilling(floor);
+  const now = structuredClone(BILLING);
   for (const place of now.places) place.by = states[place.act] ?? 'open';
-  return { ...now, van: { ...now.van, ...van }, out: van.out ?? 0 };
+  return { ...now, van: { at: null, to: van.to ?? now.van.to }, out: van.out ?? 0 };
 };
 
 function viewOf(billing, more = {}) {
@@ -182,13 +184,15 @@ function viewOf(billing, more = {}) {
 }
 const heightOf = (group) => new THREE.Box3().setFromObject(group).max.y;
 
-test('until there is a running order all eight are open, and the van is at the nearest to the ship', () => {
-  const now = standInBilling(floor);
-  assert.deepEqual(now.places.map(({ by }) => by), Array(8).fill('open'));
+test('the running order has all eight, open, and the van goes first to the nearest to their stage', () => {
+  assert.deepEqual(BILLING.places.map(({ roomId, by }) => [roomId, by]), PLACES.map(({ id }) => [id, 'open']));
   const exit = floor.rooms[floor.exitRoomId];
   const far = ({ cx, cz }) => Math.hypot(cx - exit.cx, cz - exit.cz);
-  assert.equal(now.van.to, PLACES.reduce((best, room) => (far(room) < far(best) ? room : best)).id);
-  assert.equal(standInBilling(twelfth), null);
+  assert.equal(BILLING.van.to, PLACES.reduce((best, room) => (far(room) < far(best) ? room : best)).id);
+  assert.equal(floor.shortcuts[0].needs, BILLING_TUNING.needed);
+  assert.equal(createSim({ seed: 'fifth', floor: 12 }).game.billing, null);
+  // Whoever is there, a star, and those who settle in with one, are never more than there are posts.
+  for (const { id, monsters } of PLACES) assert.ok(floor.plans.get(id).spawnSlots.length >= Math.max(monsters.length + 1, BOOKED_CREW.crew.length + 1));
 });
 
 test('open, ours and theirs differ in shape: bare posts, lanterns with pennants, or a balloon over every post', () => {
@@ -287,7 +291,7 @@ test('it is few meshes, throws no light of its own, changes no state and leaves 
 
 test('on a floor that one show has to itself there is none of it', () => {
   const scene = new THREE.Scene();
-  const view = new BookedView({ scene, dungeon: twelfth, materials: { getBasic: () => new THREE.MeshBasicMaterial() }, isHidden: () => false });
+  const view = new BookedView({ scene, dungeon: twelfth, billing: null, materials: { getBasic: () => new THREE.MeshBasicMaterial() }, isHidden: () => false });
   view.sync(null, { at: { x: 153, z: 108 } }, 0, 1 / 60);
   assert.deepEqual([view.places.length, view.group.children.length, view.hour], [0, 0, 0]);
   view.dispose();

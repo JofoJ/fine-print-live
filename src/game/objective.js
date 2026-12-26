@@ -2,7 +2,9 @@
 // and nothing is kept, so it is the same on every screen and after a descent. It never
 // gives away a room nobody has seen: not where the key is, nor who is behind the locked door.
 
+import { isBillFull, placesWon } from './billing.js';
 import { contractDue, deskFloor } from './careers.js';
+import { BILLING_TUNING } from './content/live/billing.js';
 import { GANGS, TURF_TUNING } from './content/live/gangs.js';
 import { segmentWords } from './content/live/segments.js';
 import { isKnown } from './rooms.js';
@@ -33,6 +35,13 @@ const POINTS = Object.freeze({ near: 9, many: 6 });
 const RACK_NEAR = 5;
 
 const NUMBERS = Object.freeze(['no', 'one', 'two', 'three', 'four', 'five']);
+
+/** What there is to do about the running order: how many places are won, and where the other show goes next, if it goes anywhere. */
+function billWords({ won, isOut, next }) {
+  const count = `You have ${won} of ${BILLING_TUNING.needed}`;
+  if (next === null) return `Win a place back from them. ${count}`;
+  return `Win places. ${count}. ${isOut ? 'Their crew sits this one out' : `They go to ${inLine(next)} next`}`;
+}
 
 /** The way up to the last room of a floor that gangs hold, and how many of them have somebody there. */
 const towerWords = (gangs) => `The tower is unsealed. ${gangs ? `${gangs} ${gangs === 1 ? 'gang still guards' : 'gangs still guard'} it` : 'Go on up'}`;
@@ -77,6 +86,11 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
       raid: game.turf.raid && { roomId: game.turf.raid.roomId, room: dungeon.rooms[game.turf.raid.roomId].name, gang: GANGS[game.turf.raid.gang].name, left: game.turf.raid.left },
     } : null,
     notice: noticeCard(game, dungeon),
+    billing: game.billing && {
+      won: placesWon(game.billing), isFull: isBillFull(game.billing), isOut: game.billing.out > 0,
+      next: game.billing.van.to === null ? null : dungeon.rooms[game.billing.van.to].name,
+      toWin: game.billing.places.filter(({ by }) => by !== 'ours').map(({ roomId }) => roomId),
+    },
     rack: interactables.offers.filter(({ rack, roomId }) => rack && interactables.mayTake(roomId, contestantId)).map(at),
     monsters: [...(enemies?.enemies.values() ?? [])].filter(({ alive }) => alive).map((monster) => ({
       roomId: monster.roomId, x: monster.x, z: monster.z, boss: Boolean(monster.boss),
@@ -90,7 +104,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
  * { x, z }, or null in a fight, when nobody needs telling where.
  */
 export function objectiveOf(facts) {
-  const { playing, contestants, contestantId, rooms, doors, stations, monsters, hasKey, keyAt, stairs, rack = [], permit = null, notice = null } = facts;
+  const { playing, contestants, contestantId, rooms, doors, stations, monsters, hasKey, keyAt, stairs, rack = [], permit = null, notice = null, billing = null } = facts;
   const me = contestants.find(({ id }) => id === contestantId);
   if (!playing || !me) return null;
   const say = (id, text, target = null) => ({ id, text, target: at(target) });
@@ -144,22 +158,28 @@ export function objectiveOf(facts) {
   const points = () => say('points', `Spend your ${me.unspent === 1 ? 'point' : 'points'} at the cot`, cot);
   if (cot && gap(me, cot) < POINTS.near) return points();
   const lockedDoor = exit && doors.find(({ roomId, locked }) => roomId === exit.id && locked);
-  if (hasKey && lockedDoor) return say('unlock', 'Open the locked door', lockedDoor);
+  // Two shows have the floor booked: neither the key nor their stage is any use before enough places are won.
+  const isBilled = billing && !(billing.isFull && (!keyRoom || keyRoom.state === 'cleared'));
+  if (hasKey && lockedDoor && !isBilled) return say('unlock', 'Open the locked door', lockedDoor);
   if (turf?.advice) {
     const { leader, blocks } = turf.advice;
     const door = nearest(me, doors.filter(({ roomId }) => blocks.some((block) => block.roomId === roomId)));
     return say('guards', `Take ${inLine(blocks.find(({ roomId }) => roomId === door.roomId).name)}. It costs ${inLine(leader)} a guard`, door);
   }
-  if (exit?.seen) return say('boss', boss?.name ? `Beat ${theOne(boss.name)}` : 'Clear the last room', doorTo(exit));
+  if (exit?.seen && !isBilled) return say('boss', boss?.name ? `Beat ${theOne(boss.name)}` : 'Clear the last room', doorTo(exit));
   // Left alone, a room is unseen again, but its door stays unlocked.
   const lastDoor = exit && !lockedDoor ? doorTo(exit) : null;
-  if (lastDoor) return say('enter', turf ? towerWords(turf.gangs) : 'Go through the door you unlocked', lastDoor);
+  if (lastDoor && !isBilled) return say('enter', turf ? towerWords(turf.gangs) : billing ? 'Their stage is open. You are on' : 'Go through the door you unlocked', lastDoor);
   const mail = me.parcels > 0 || me.offers > 0 ? stationOf('mail') : null;
   if (mail && !me.parcels) return say('sponsors', 'Choose a sponsor at the mail slot', mail);
   if (mail) return say('parcels', `Collect your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, mail);
   if (cot && me.unspent >= POINTS.many) return points();
 
+  if (isBilled && !billing.isFull) return say('places', billWords(billing), nearestDoor(doors.filter(({ roomId }) => billing.toWin.includes(roomId))));
+
   if (keyRoom?.seen && !keyRoom.shut && keeper?.name) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`, doorTo(keyRoom));
+
+  if (isBilled) return say('key', 'Your places are won. Somebody backstage has the key', doorTo(keyRoom));
 
   const toClear = rooms.filter(({ state, shut }) => !shut && (state === 'unseen' || state === 'hold')).map(({ id }) => id);
   const nextDoor = nearestDoor(doors.filter(({ roomId, locked }) => toClear.includes(roomId) && !locked));

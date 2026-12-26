@@ -123,12 +123,14 @@ export function joinAt(sim, id, x, z) {
 
 /**
  * Stand the contestant in the corridor 0.8 m from a door of the room, the first unless
- * given, and press Interact. It has the key if the door needs one. Returns the door.
+ * given, and press Interact. It has the key if the door needs one, and the permit if it is the edge of a last room on open ground.
+ * Returns the door.
  */
 export function openDoorOf(sim, roomId, door = sim.floor.interactables.doors.find((entry) => entry.roomId === roomId)) {
   const inward = inwardOf(sim, door);
   local(sim).body.setPosition(door.x - inward.x * 0.8, door.z - inward.z * 0.8, Math.atan2(inward.x, inward.z));
   if (door.locked) sim.game.hasKey = true;
+  if (door.edge && roomId === sim.floor.dungeon.exitRoomId) sim.shortcuts.openRound(roomId);
   press(sim, 'interactPressed');
   sim.game.step();
   return door;

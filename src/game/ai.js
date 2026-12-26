@@ -9,6 +9,7 @@ import { PLAYERS, PersonHabits, SWAP } from './botPerson.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
 import { lampWorth } from './botLamp.js';
+import { placeToPlay } from './botBill.js';
 import { coverWorth } from './botCook.js';
 import { switchWorth } from './botSwitch.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
@@ -135,6 +136,8 @@ export class AIController {
     this.plantKinds = null; // for a test, those that are to count as plants
     /** What it does when the Cook is heard: 'hide', or 'never'. botCook.js. */
     this.cookWay = 'hide';
+    /** Which place it plays next where two shows have booked them: 'near', 'race' or 'away'. botBill.js. */
+    this.billWay = 'near';
     /** What it does about a Notice of Possession: 'weigh' goes to the green that the neighbours cannot hold, 'always' to the nearer, and 'never' to neither. */
     this.noticeWay = 'weigh';
     this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
@@ -444,10 +447,10 @@ export class AIController {
     const isShut = (roomId) => Boolean(game.rooms?.find(({ id }) => id === roomId)?.shut);
     const isBeyond = (roomId) => isShut(roomId) || (exitLocked && roomId === dungeon.exitRoomId);
     // Where gangs hold the blocks it goes to one at a time, whoever it can hear through the walls of the rest.
-    const block = game.turf && !game.turf.over ? this.#blockToTake(game, dungeon, body) : null;
+    const block = game.turf && !game.turf.over ? this.#blockToTake(game, dungeon, body) : dungeon?.rooms[placeToPlay(game.billing, dungeon, body, { way: this.billWay, bound: this.target?.kind === 'room' ? this.target.id : null })] ?? null;
     const accessibleEnemies = enemies.filter((enemy) => (barredIn
       ? enemy.roomId === currentRoom.id
-      : !isBeyond(enemy.roomId) && (!game.turf || !enemy.held || enemy.roomId === block?.id)));
+      : !isBeyond(enemy.roomId) && (!(game.turf || block) || !enemy.held || enemy.roomId === block?.id)));
 
     const threats = accessibleEnemies.filter((enemy) => {
       const d = dist(enemy.x, enemy.z);
@@ -567,7 +570,7 @@ export class AIController {
 
     if (this.person) {
       const goal = this.person.nextGoal({
-        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed, time, alone: game.contestants.length === 1, atWar: Boolean(game.turf), block,
+        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed, time, alone: game.contestants.length === 1, atWar: Boolean(game.turf || game.billing), block,
       });
       if (goal) return goal;
     }
@@ -588,7 +591,7 @@ export class AIController {
 
     // Showcase: open one chest before hunting the key so the bot
     // has an item for the guardian fight and the first minute stays compact.
-    if (!this.person && !game.turf && game.beats?.chest === undefined && inter?.chests?.length) {
+    if (!this.person && !game.turf && !block && game.beats?.chest === undefined && inter?.chests?.length) {
       const chests = inter.chests.filter((chest) => !chest.opened && !isBeyond(chest.roomId)
         && !this.#isBlacklisted(`chest:${chest.id}`, time));
       if (chests.length > 0) {
@@ -623,9 +626,9 @@ export class AIController {
     if (block && !this.#isBlacklisted(`room:${block.id}`, time)) {
       return {
         goal: 'explore',
-        reason: game.turf.raid ? 'raid' : 'block',
+        reason: game.turf?.raid ? 'raid' : 'block',
         key: `room:${block.id}`,
-        target: { kind: 'room', id: block.id, ...this.#wayInto(block, dungeon, inter, body), stop: 0.3 },
+        target: { kind: 'room', id: block.id, ...(game.turf ? this.#wayInto(block, dungeon, inter, body) : { x: block.cx, z: block.cz }), stop: 0.3 },
       };
     }
 
@@ -1825,7 +1828,7 @@ export class AIController {
   /** The bot's whole plan as plain data. A monster it targets is kept by id. */
   snapshot() {
     const {
-      game, getFloor, pickups, collision, fields, _onProgress, _onGuardBroken, _onFloorChanged, _onRunStarted, _onRunSeed, cookWay,
+      game, getFloor, pickups, collision, fields, _onProgress, _onGuardBroken, _onFloorChanged, _onRunStarted, _onRunSeed, cookWay, billWay,
       enabled, rng, target, blacklist, visitedRooms, ...state
     } = this;
     const { enemy, ...plainTarget } = target ?? {};

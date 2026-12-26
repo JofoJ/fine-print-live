@@ -3,6 +3,7 @@
 // toasts, title card, death card, results card, and the corner sound hint. No
 // WebGL text is used.
 
+import { isBillFull } from '../game/billing.js';
 import { shortNameFor } from '../input/keys.js';
 import { comfort } from './comfort.js';
 import { AudienceHud } from './audienceHud.js';
@@ -117,7 +118,7 @@ export class Hud {
   #subscribe() {
     this.#on('keyCollected', () => this.pushToast('KEY FOUND'));
     this.#on('doorUnlocked', () => this.pushToast('DOOR UNLOCKED'));
-    this.#on('doorLocked', () => this.pushToast(this.game.turf ? 'SEALED. HOLD FOUR BLOCKS AT ONCE.' : 'LOCKED. SOMEONE HERE HAS THE KEY.'));
+    this.#on('doorLocked', () => this.pushToast(!isBillFull(this.game.billing) ? 'NOT YET. FIVE PLACES FIRST.' : this.game.turf ? 'SEALED. HOLD FOUR BLOCKS AT ONCE.' : 'LOCKED. SOMEONE HERE HAS THE KEY.'));
     this.#on('doorBarred', () => this.pushToast('BARRED UNTIL THIS ROOM IS CLEAR.'));
     this.#on('chestSealed', () => this.pushToast('SEALED UNTIL THIS ROOM IS CLEAR.'));
     this.#on('coachRefused', ({ id }) => {

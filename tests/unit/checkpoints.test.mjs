@@ -662,6 +662,10 @@ const HOLDING = {
   refreshed: 'let go', // a rest: the cot is where it was
   last: 'let go', // set only in the last fight
 };
+const BILLING = {
+  places: 'saved', van: 'saved', out: 'saved', turn: 'saved',
+  on: 'let go', last: 'let go', // set only in a fight
+};
 const CONTESTANT = {
   id: 'saved', // as the member's number
   sheet: 'saved', cotRoomId: 'saved',
@@ -696,9 +700,10 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     assert.deepEqual(Object.keys(snapshot.people).sort(), names(PEOPLE));
     assert.deepEqual(Object.keys(snapshot.floor.interactables).sort(), names(INTERACTABLES));
     // The Cook is let go of: she looks into a room that is being fought in, and no fight is saved. No other floor's state has her.
-    assert.deepEqual(Object.keys(snapshot.game).sort(), names({ ...GAME, ...(sim.floor.dungeon.covers && { cook: 'let go' }) }));
+    assert.deepEqual(Object.keys(snapshot.game).sort(), names({ ...GAME, ...(sim.floor.dungeon.covers && { cook: 'let go' }), ...(sim.game.billing && { billing: 'saved' }) }));
     if (snapshot.game.turf) assert.deepEqual(Object.keys(snapshot.game.turf).sort(), names(TURF));
     if (snapshot.game.holding) assert.deepEqual(Object.keys(snapshot.game.holding).sort(), names(HOLDING));
+    if (snapshot.game.billing) assert.deepEqual(Object.keys(snapshot.game.billing).sort(), names(BILLING));
     for (const room of snapshot.rooms.rooms) {
       assert.deepEqual(Object.keys(room).filter((name) => !(name in OPEN_GROUND)).sort(), names(ROOM));
     }

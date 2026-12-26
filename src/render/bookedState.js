@@ -2,24 +2,6 @@
 
 import { tileKey } from '../world/dungeon.js';
 
-/** The rooms of a floor that two shows want. */
-export const placesOf = (dungeon) => (dungeon?.rooms ?? []).filter(({ act }) => act);
-
-/**
- * What to draw while the floor has no running order: every place open, and the van at the one nearest the ship.
- * A STAND-IN until game/billing.js is joined; then `game.billing` is there on Floor 15, and nothing asks for this.
- */
-export function standInBilling(dungeon) {
-  const rooms = placesOf(dungeon);
-  if (rooms.length === 0) return null;
-  const { cx, cz } = dungeon.rooms[dungeon.exitRoomId];
-  const far = (room) => Math.hypot(room.cx - cx, room.cz - cz);
-  return {
-    places: rooms.map(({ id, act }) => ({ id: act.id, roomId: id, act: act.id, headliner: Boolean(act.headliner), by: 'open' })),
-    van: { at: null, to: rooms.reduce((best, room) => (far(room) < far(best) ? room : best)).id }, out: 0, turn: 0,
-  };
-}
-
 /**
  * Where their van waits by a place: over open country just outside it, on the side away from the camera, so that it
  * hides none of the fight. It hangs a good way up, and anybody can walk under it.
@@ -53,7 +35,7 @@ function shipShare(dungeon, x, z) {
 /** Whose light it is at a point, from 0, the village's lanterns, to 1, the ship's. A place that is held has the light of whoever holds it. */
 export function lightShare(dungeon, billing, { x, z }) {
   const base = shipShare(dungeon, x, z);
-  for (const { roomId, by } of billing?.places ?? []) {
+  for (const { roomId, by } of billing.places) {
     if (by === 'open') continue;
     const room = dungeon.rooms[roomId];
     const gap = Math.hypot(Math.max(room.x - x, 0, x - room.x - room.width), Math.max(room.z - z, 0, z - room.z - room.depth));

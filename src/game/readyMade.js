@@ -85,7 +85,7 @@ export function openCleared(room, { interactables, enemies }) {
  * with nothing paid; the boss's own door is shut, and opens to whoever has the key. Nothing
  * is left round the ground of the one who has it.
  */
-export function openWayTo(startAt, { game, rooms, floor, shortcuts, turf, holding }) {
+export function openWayTo(startAt, { game, rooms, floor, shortcuts, turf, holding, billing }) {
   const { dungeon, interactables, enemies } = floor;
   // Where nobody has a key, the first leader of a gang is who stands in for its keeper.
   const targetId = startAt === 'boss' ? dungeon.exitRoomId : dungeon.keyRoomId ?? dungeon.rooms.find(({ role }) => role === 'home').id;
@@ -96,6 +96,7 @@ export function openWayTo(startAt, { game, rooms, floor, shortcuts, turf, holdin
   game.hasKey = startAt === 'boss' && dungeon.keyRoomId !== null;
   if (startAt === 'boss' && game.turf) turf.winForStart();
   if (startAt === 'boss' && game.holding) holding.winForStart();
+  if (startAt === 'boss' && game.billing) billing.winForStart();
   game.boss = enemies.getBossInfo();
 
   // A hall is made of several corridors, not all of which have a door, so it is the door that is looked for.

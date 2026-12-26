@@ -26,7 +26,7 @@ export function restoreSegment({ segment }, { floor, segments }) {
   });
 }
 
-export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, holding, revolves, tide, gravity, growth }) {
+export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, holding, billing, revolves, tide, gravity, growth }) {
   const { dungeon, interactables, navGrid, chestCells } = floor;
   const idOf = (name) => roomNamed(dungeon, name);
   const idsOf = (names) => names.map(idOf).filter((id) => id !== null);
@@ -36,6 +36,7 @@ export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, tu
   for (const id of idsOf(world.rooms)) if (!blockOf(game.turf, id) && !(world.holding && greenAt(game.holding, id))) openCleared(rooms.byId(id), floor);
   if (world.turf && game.turf) turf.restore(world.turf);
   holding.restore(world.holding); // So do the greens, but for a world from before there were any.
+  billing.restore(world.billing); // Whose a place is follows from those that are open now, but for what the other show has.
   revolves.restore(world.revolves); // Before anything is laid out, which is put where their scenery is not.
   tide.restore(world.tide);
   gravity.restore(world.gravity);

@@ -17,6 +17,7 @@ import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView, combatLabels } from './render/combatView.js';
 import { CurtainView } from './render/curtainView.js';
 import { ContestantRig } from './render/contestantRig.js';
+import { BillingView } from './render/billingView.js';
 import { BoardView, isWon } from './render/boardView.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
@@ -250,6 +251,7 @@ let cookView = null;
 let possessionView = null;
 let holdingView = null;
 let bookedView = null;
+let billingView = null;
 let perennialView = null;
 let shownHour = 0; // of the afternoon that is on the screen
 let walkwayView = null;
@@ -443,6 +445,7 @@ function clearFloorView() {
   possessionView.dispose();
   holdingView.dispose();
   bookedView.dispose();
+  billingView.dispose();
   perennialView.dispose();
   walkwayView.dispose();
   weatherView.dispose();
@@ -566,6 +569,7 @@ function showFloor() {
     scene: pipeline.scene, dungeon: floor.dungeon, holding: game.holding, stations: floorView.stations, materials, isHidden, events: game.events,
   });
   bookedView = new BookedView({ scene: pipeline.scene, dungeon: floor.dungeon, billing: game.billing, materials, isHidden });
+  billingView = new BillingView({ scene: pipeline.scene, billing: game.billing });
   showHour(true);
   walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
   turfView = new TurfView({ scene: pipeline.scene, turf: game.turf, dungeon: floor.dungeon, doors: floor.interactables.doors, stations: floorView.stations });
@@ -1289,6 +1293,7 @@ function frame(now) {
   safely('possessionView', () => possessionView.sync({ contestants: game.contestants, enemies: floor.enemies.enemies }, seconds));
   safely('holdingView', () => holdingView.sync(game.holding, { bodies: game.contestants.map(({ body: each }) => each), pointScale: pipeline.targetHeight / pipeline.isoCamera.viewHeight }, seconds, dt));
   safely('bookedView', () => bookedView.sync(game.billing, { at: game.local().body, focus: cameraFollow.current }, seconds, dt));
+  safely('billingView', () => billingView.sync(game.billing, floor.enemies.enemies, seconds));
   safely('perennialView', () => perennialView.sync({ enemies: floor.enemies.enemies }, seconds));
   safely('hour', () => showHour());
   safely('walkwayView', () => walkwayView.sync(floor.time));

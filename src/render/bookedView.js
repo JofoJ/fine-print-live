@@ -7,7 +7,7 @@
 // place they go to next, with its lamps on, or with them out while its crew misses a turn.
 //
 // All of it follows from `game.billing` every frame, so a floor that was saved is drawn as it stands. It reads that and
-// changes nothing. Until that is joined it draws bookedState.js's stand-in.
+// changes nothing.
 //
 // The ship is seen from every town, over the roofs. It is a long way from three of them and is not really in that
 // direction, as up the screen is always north-west and it is always south: it is a picture, behind everything
@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
 import { HONEY, MILK, PINK, PINK_DEEP, TURQUOISE, cushion, looseBalloon, shipParts } from './bookedCountry.js';
-import { lightShare, placesOf, standInBilling, townAt, vanSpot } from './bookedState.js';
+import { lightShare, townAt, vanSpot } from './bookedState.js';
 import { ISO_DIRECTION } from './camera.js';
 import { requireIsHidden } from './hidden.js';
 import { pennants } from './holdingCountry.js';
@@ -184,11 +184,9 @@ export class BookedView {
     this.places = [];
     this.owned = [];
     this.hour = 0;
-    const rooms = placesOf(dungeon);
-    if (rooms.length === 0) return;
+    if (!billing) return;
+    const rooms = billing.places.map(({ roomId }) => dungeon.rooms[roomId]);
     const own = (thing) => { this.owned.push(thing); return thing; };
-    this.standIn = standInBilling(dungeon);
-    const now = billing ?? this.standIn;
     this.solid = own(solidMaterial());
     this.glow = own(glowMaterial());
     const mesh = (parts, material, parent, shadow = false) => {
@@ -222,7 +220,7 @@ export class BookedView {
         const at = { x: x + sin(way) * 1.4, z: z + cos(way) * 1.4 };
         spots.push({ ...at, width: 5, depth: 5, color: LANTERN }, { ...at, width: 5.6, depth: 5.6, color: i % 2 ? TURQUOISE_LIT : PINK_LIT });
       });
-      const by = now.places.find(({ roomId }) => roomId === room.id)?.by ?? 'open';
+      const by = billing.places.find(({ roomId }) => roomId === room.id)?.by ?? 'open';
       return { roomId: room.id, act: room.act.id, middle: { x: room.cx, z: room.cz }, group, ours, theirs, from, count: made.poles.length, shares: { ours: Number(by === 'ours'), theirs: Number(by === 'theirs') }, van: vanSpot(dungeon, room.id) };
     });
     this.pools = new LightPools({ parent: this.group, material: own(poolMaterial(materials, 0.3)), name: 'BookedLamps', spots });
@@ -243,15 +241,14 @@ export class BookedView {
 
   /** `at` is where the local contestant is, and `focus` what the camera looks at. */
   sync(billing, { at, focus = at } = {}, seconds, dt) {
-    if (this.places.length === 0 || !at) return;
-    const now = billing ?? this.standIn;
+    if (!billing || this.places.length === 0 || !at) return;
     const isNew = this.at === undefined;
     this.at = at;
-    const share = lightShare(this.dungeon, now, at);
+    const share = lightShare(this.dungeon, billing, at);
     this.exact = isNew ? share : glide(this.exact, share, dt / LIGHT_SECONDS);
     this.hour = Math.round(this.exact * STEPS) / STEPS;
     for (const place of this.places) {
-      const { by } = now.places.find(({ roomId }) => roomId === place.roomId) ?? { by: 'open' };
+      const { by } = billing.places.find(({ roomId }) => roomId === place.roomId) ?? { by: 'open' };
       place.by = by;
       place.group.visible = by !== 'open' || !this.isHidden(place.middle);
       for (const side of ['ours', 'theirs']) {
@@ -271,7 +268,7 @@ export class BookedView {
         this.pools.set(place.from + i * 2 + 1, isThere ? place.shares.theirs : 0);
       }
     }
-    this.#fly(now, seconds, dt, isNew);
+    this.#fly(billing, seconds, dt, isNew);
     this.vista.sync(townAt(this.dungeon, at), focus, seconds, dt);
   }
 

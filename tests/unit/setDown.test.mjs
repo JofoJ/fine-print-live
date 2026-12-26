@@ -168,7 +168,8 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
       // Water is on neither side of a door: whoever would end in it goes to the bank, and through nothing.
       else if (down.x !== origin.x || down.z !== origin.z) assert.equal(sim.collision.firstHit(end, down, { as: 'effect' }), null, said);
     }
-    assert.ok(doors.some(({ locked }) => locked) && ends > 400, `${ends} ends by the doors`);
+    const isOpen = doors.some(({ roomId, edge }) => edge && roomId === sim.floor.dungeon.exitRoomId); // It has a permit, and no lock.
+    assert.ok((isOpen || doors.some(({ locked }) => locked)) && ends > 400, `${ends} ends by the doors`);
   });
 }
 
