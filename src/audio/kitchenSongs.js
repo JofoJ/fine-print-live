@@ -17,7 +17,7 @@ const STOVE_TUNE = `B4:.67 A#4:.33 B4:1 D5:1.67 B4:.33 | G#4:1 B4:.67 G#4:.33 E4
   | E5:1.67 D5:.33 B4:2 | E5:.67 D#5:.33 E5:1 C#5:2 | E5:1.67 D5:.33 C5:1 A4:1 | Eb5:.67 D5:.33 C5:1 A4:1 r:1
   | B4:.67 A#4:.33 B4:1 D5:1.67 B4:.33 | G#4:.67 A4:.33 B4:1 D5:1 B4:1 | C#5:.67 C5:.33 C#5:1 E5:1 C#5:1 | C5:1 A4:.67 F#4:.33 D4:1 F#4:1
   | G4:.67 F#4:.33 G4:1 C5:1 E5:1 | Eb5:1 C5:.67 A4:.33 G4:2 | B4:.67 D5:.33 E5:1 D5:.67 B4:.33 G4:1 | r:4`;
-/** The bass, once somebody is running. It walks, and never the same way twice. */
+/** The bass, once somebody is running. It walks. */
 const STOVE_WALK = `G2:1 B2:1 D3:1 E3:1 | E2:1 G#2:1 B2:1 D3:1 | A2:1 C#3:1 E3:1 G3:1 | D3:1 C3:1 A2:1 F#2:1
   | G2:1 D3:1 E3:1 D3:1 | B2:1 F#2:1 A2:1 B2:1 | C3:1 E3:1 G3:1 E3:1 | D3:1 A2:1 F#2:1 D3:1
   | E2:1 G2:1 B2:1 D3:1 | A2:1 C#3:1 E3:1 C#3:1 | C3:1 A2:1 G2:1 E2:1 | C3:1 A2:1 G2:1 Eb3:1
@@ -57,7 +57,7 @@ const BIRDS = [15, 31, 47].flatMap((at, i) => ['G5', 'Bb5', 'C6', 'E6'].slice(0,
 const letOut = (layer) => BIRDS.reduce((so, [name, at]) => so.one('spoon', 0.16, name, at, 0.22), layer);
 
 /**
- * What lies under each bar of the pie: its root, fifth and octave, and three notes higher up. They are written as a tune,
+ * What lies under each bar of the pie: its root, its fifth and one more, and three notes higher up. They are written as a tune,
  * because a bass and a run have one pattern for the whole of a piece, and these have to stop when dinner does.
  */
 const UNDER = {
