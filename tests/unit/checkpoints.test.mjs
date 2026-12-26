@@ -643,7 +643,6 @@ const GAME = {
   holding: 'saved', // on a floor whose towns can be lost
   tide: 'saved', // on a floor that the sea comes into
   growth: 'saved', // which lamps of the halls are lit. The rest follows from the rooms.
-  cook: 'let go', // she looks into a room that is being fought in, and no fight is saved
   gravity: 'saved', // which way each switch was left. Who is in the air is not.
   goal: 'let go', progressAge: 'let go', controlIdleSeconds: 'let go', // the bot's and the camera's
   beats: 'let go', // firsts of this visit, for the bot and tests: no pay hangs on one
@@ -695,7 +694,8 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     assert.deepEqual(Object.keys(snapshot.perks).sort(), names(PERKS));
     assert.deepEqual(Object.keys(snapshot.people).sort(), names(PEOPLE));
     assert.deepEqual(Object.keys(snapshot.floor.interactables).sort(), names(INTERACTABLES));
-    assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
+    // The Cook is let go of: she looks into a room that is being fought in, and no fight is saved. No other floor's state has her.
+    assert.deepEqual(Object.keys(snapshot.game).sort(), names({ ...GAME, ...(sim.floor.dungeon.covers && { cook: 'let go' }) }));
     if (snapshot.game.turf) assert.deepEqual(Object.keys(snapshot.game.turf).sort(), names(TURF));
     if (snapshot.game.holding) assert.deepEqual(Object.keys(snapshot.game.holding).sort(), names(HOLDING));
     for (const room of snapshot.rooms.rooms) {
