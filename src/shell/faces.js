@@ -9,6 +9,9 @@ const drawn = new Map(); // all that a picture depends on -> its address
 const waiting = [];
 let asked = false;
 
+/** What `portrait` gives while it is getting ready: the picture keeps its turn and is asked for again a frame later. */
+export const NOT_YET = Symbol('not yet');
+
 const keyOf = ({ look, race, wearing }) => JSON.stringify([fullLook(look), race, wearing ? kitKey(wearing) : null, window.devicePixelRatio]);
 
 /** One picture, after the next frame is on the screen and not in it. */
@@ -27,6 +30,10 @@ function ask() {
 function take({ image, who, portrait }) {
   const key = keyOf(who);
   const address = drawn.get(key) ?? portrait(who);
+  if (address === NOT_YET) {
+    waiting.unshift({ image, who, portrait });
+    return;
+  }
   if (address === null) {
     image.remove(); // It cannot be drawn: the words beside it stand alone.
   } else if (address !== '') { // '' is for not now.
@@ -38,7 +45,7 @@ function take({ image, who, portrait }) {
 /**
  * An image of `who`, { look, race, wearing }, filled at once if it has been drawn before. The
  * stylesheet gives it its size, so nothing moves when it is filled. `portrait(who)` draws it:
- * an address, '' while it cannot, or null if it never will.
+ * an address, NOT_YET, '' while it cannot, or null if it never will.
  */
 export function faceOf(who, portrait, props = {}) {
   const image = el('img', { alt: '', ...props });

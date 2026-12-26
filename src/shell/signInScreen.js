@@ -3,6 +3,7 @@
 
 import { RACES } from '../game/races.js';
 import { button, el, heading, whileBusy } from './dom.js';
+import { faceOf } from './faces.js';
 
 function field({ label, hint, ...input }) {
   const hintId = `${input.name}-hint`;
@@ -19,8 +20,8 @@ function field({ label, hint, ...input }) {
 function playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend, onSettings }) {
   const again = last && button('play-again', '', { className: 'primary play' });
   if (again) {
-    const picture = portrait(last);
-    again.append(...(picture ? [el('img', { src: picture, alt: '' })] : []),
+    // In a box of its own, which keeps its room where no face can be drawn.
+    again.append(el('span', { className: 'face' }, faceOf(last, portrait)),
       el('span', {}, el('strong', {}, `Go on as ${last.name}`), el('small', {}, `${RACES[last.race].name}. The Show kept the file. It always does.`)));
     again.addEventListener('click', onAgain);
   }
@@ -44,7 +45,8 @@ function playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend, onSettin
 /**
  * `onSubmit('login' | 'register', username, password)` gives a promise of the message to show, or null.
  * `invited` is somebody with a link to a friend's world, which is no use without an account.
- * `last` is the walk-on this browser remembers, or null. `onReel` and `onFriend` are null where there is no such thing.
+ * `last` is the walk-on this browser remembers, or null, and `portrait` draws a face, as `faceOf` asks.
+ * `onReel` and `onFriend` are null where there is no such thing.
  */
 export function signInScreen({ message, invited = false, onSubmit, last = null, portrait = () => null, onAgain, onPlay, onReel = null, onFriend = null, onSettings }) {
   const play = playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend, onSettings });

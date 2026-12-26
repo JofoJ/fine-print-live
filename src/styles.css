@@ -372,9 +372,18 @@ body {
   font-weight: 400;
 }
 
+#screens .play .face {
+  flex: none; /* also with nothing in it */
+}
+
+#screens .play .face,
 #screens .play img {
+  display: block;
   width: 84px;
   height: 84px;
+}
+
+#screens .play img {
   border: 2px solid #17110a;
   background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
 }
