@@ -9,6 +9,7 @@ import { countOf } from '../../src/game/pack.js';
 import { turnOver } from '../../src/game/removers.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { telegraphOf } from '../../src/game/telegraph.js';
+import { saveOf } from '../../src/game/worldSave.js';
 import { joinAt, local, press, stepFor } from './helpers.mjs';
 import { STEP, duel, finish, only, settle, strike, windUp } from './monsterHelpers.mjs';
 
@@ -183,6 +184,12 @@ test('it takes no second one while it carries one, and gives it back if its room
   assert.equal(countOf(me.sheet.items, 'shirt_cannon'), 1);
   sim.floor.enemies.remove(enemy.id);
   assert.equal(countOf(me.sheet.items, 'shirt_cannon'), 2);
+});
+
+test('what it carries is in the save of whoever it took it from', () => {
+  const { sim } = robbed();
+  const [saved] = saveOf(sim).members;
+  assert.equal(countOf(saved.sheet.items, 'shirt_cannon'), 2);
 });
 
 const PATCH = {
