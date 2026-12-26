@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 
 import { createApp } from './app.js';
-import { databasePath, openDb } from './db.js';
+import { databasePath, flushBeside, openDb } from './db.js';
 import { attachPlay } from './play.js';
 import { worldsForPlay } from './worlds.js';
 
@@ -16,6 +16,7 @@ const path = databasePath();
 mkdirSync(dirname(path), { recursive: true });
 const db = openDb(path);
 db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now());
+flushBeside(db, path);
 
 const app = createApp({
   db,
