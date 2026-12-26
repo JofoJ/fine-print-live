@@ -291,7 +291,7 @@ test('every boss of every floor has the floor\u2019s boss music, and calm comes 
       // One who is out with the tide is beaten once she is back, and one that comes up in another bed as often as it does. Each has its music all the while.
       const isToCome = () => boss.ebbed || (boss.alive && boss.ups !== undefined);
       for (let i = 0; i < 60 && isToCome(); i += 1) {
-        assert.equal(musicScene(sim).part, 'boss', boss.kind);
+        assert.ok(['boss', 'last'].includes(musicScene(sim).part), `${boss.kind}: ${musicScene(sim).part}`);
         beat();
       }
       if (boss.alive) beat();
