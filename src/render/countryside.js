@@ -16,6 +16,7 @@ import {
 } from './countryBuildings.js';
 import { FURNITURE, furnish } from './furniture.js';
 import { castleParts, cryptParts, hallParts } from './hillBuildings.js';
+import { buntingLine } from './holdingCountry.js';
 import { buildLand } from './land.js';
 import { box, glowMaterial, merged, paint, rod, solidMaterial } from './paint.js';
 import { byPlot } from './plots.js';
@@ -24,7 +25,7 @@ const CHUNK = 20; // metres of country drawn together, so that what is far off c
 /** How much higher on the screen a metre of height is than a metre of ground going away. */
 const STEEP = 0.94;
 /** How tall what lights are strung from is. */
-const HANGS = Object.freeze({ lampPost: 2.4, foodCart: 2.2, gameStall: 2.4, ticketBooth: 2.3, carousel: 3 });
+const HANGS = Object.freeze({ lampPost: 2.4, foodCart: 2.2, gameStall: 2.4, ticketBooth: 2.3, carousel: 3, setLamp: 1.9, turnipStall: 1.8 });
 const BEHIND = 0.26; // how much is left of a house that the contestant is behind
 
 // ---- What grows -------------------------------------------------------------
@@ -133,7 +134,7 @@ function strungFrom(tent, { buildings }, parts) {
 }
 
 /** Which posts, stalls and house fronts to string lights between: near ones, no more than two from each, and none over a tent, whose roof comes off. */
-function stringsOf(dungeon) {
+export function stringsOf(dungeon) {
   const posts = [...dungeon.plans.values()].filter(({ roomId }) => !dungeon.rooms[roomId].indoors)
     .flatMap(({ props }) => props.filter(({ type }) => HANGS[type]).map(({ type, x, z }) => [x, HANGS[type], z]));
   for (const { x, z, width, depth, height, style } of dungeon.world.buildings) {
@@ -359,8 +360,9 @@ export function buildCountryside({ dungeon, materials }) {
   }
   addAbout({ solid: wires.solid, glow: wires.glow.filter((_, i) => i % 2), other: wires.glow.filter((_, i) => i % 2 === 0) }, 'Lights');
 
-  const tape = { solid: [], glow: [] };
-  survey(world, land, tape);
+  // The last of the survey was on Floor 9. Whoever lives here has marked the edge of it for themselves since.
+  const tape = dungeon.theme.look === 'holding' ? buntingLine(world) : { solid: [], glow: [] };
+  if (dungeon.theme.look !== 'holding') survey(world, land, tape);
   addAbout(tape, 'SurveyLine');
   for (const bridge of world.bridges) add(bridgeParts(bridge), `Bridge:${bridge.id}`);
   for (const { id, kind, x, z, facing = 0 } of world.sights) {
@@ -387,6 +389,7 @@ export function buildCountryside({ dungeon, materials }) {
   group.add(flies);
   owned.push(flyShape, flyPaint, flies);
   const at = { x: 0, z: 0 };
+  const [hue, late] = [new THREE.Color(), new THREE.Color()];
   const AREA = 26;
   const wrap = (value, middle) => middle - AREA / 2 + (((value - middle + AREA / 2) % AREA) + AREA) % AREA;
 
@@ -400,6 +403,12 @@ export function buildCountryside({ dungeon, materials }) {
       Object.assign(at, { x, z });
       for (const each of thinning) each.look(x, z, dt, snap);
       backdrop.look((x - land.view.x) / land.view.width, (z - land.view.z) / land.view.depth);
+    },
+    /** How late it is, from 0 to 1, on a floor whose sky turns into another. */
+    setHour(share) {
+      if (!sky.later) return;
+      backdrop.turn(share);
+      land.setMist(hue.set(sky.mist).lerp(late.set(SKIES[sky.later].mist), share));
     },
     animate(time) {
       land.tick(time);

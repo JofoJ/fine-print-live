@@ -1,12 +1,14 @@
 // Draws what the perks of oddPerks.js have that no field or decoy shows: the ring that
-// fills round one who stands its ground, the links between joined foes, and the moments a
-// roll drags, or a cast is paid for. Reads the state and the events, and changes nothing.
+// fills round one who stands its ground, or is there while a cast, a change of school or
+// something solid beside it pays, the links between joined foes, and the moments a roll
+// drags, or a cast is paid for. Reads the state and the events, and changes nothing.
 
 import * as THREE from 'three';
 import { requireIsHidden } from './hidden.js';
 
 const GOLD = '#ffd84a';
 const PLANTED = '#7dffb0';
+const LEANING = '#d8c7a4';
 const LINK = '#e07ad8';
 const TIDE = '#5cb8ff';
 const STAND_RADIUS = 0.78;
@@ -48,16 +50,21 @@ export class OddPerkView {
   /** Small and dim as it fills, bright and full once it pays. */
   #updateStands(time) {
     for (const { id, body, derived } of this.game.contestants) {
-      const { planted, paid } = derived.odd;
-      if (!planted && !paid) continue;
+      const { paid, cover, alternate } = derived.odd;
+      const planted = derived.odd.planted ?? derived.odd.stance;
+      if (!planted && !paid && !cover && !alternate) {
+        if (this.stands.has(id)) this.stands.get(id).visible = false; // Whatever it was for has been taken off.
+        continue;
+      }
       if (!this.stands.has(id)) this.stands.set(id, this.#mesh(this.ring, PLANTED, 0));
       const mesh = this.stands.get(id);
       const share = planted ? (this.oddPerks.still[id] ?? 0) / planted.after : 0;
-      const bought = paid && this.oddPerks.paid[id] > 0;
-      mesh.visible = body.alive && (share > 0.15 || bought) && !this.isHidden(body);
+      const bought = (paid && this.oddPerks.paid[id] > 0) || (alternate && this.oddPerks.changed[id] > 0);
+      const leaning = Boolean(this.oddPerks.covered[id]);
+      mesh.visible = body.alive && (share > 0.15 || bought || leaning) && !this.isHidden(body);
       if (!mesh.visible) continue;
-      const full = share >= 1 || bought;
-      mesh.material.color.set(share >= 1 ? PLANTED : bought ? GOLD : PLANTED);
+      const full = share >= 1 || bought || leaning;
+      mesh.material.color.set(share >= 1 ? PLANTED : bought ? GOLD : leaning ? LEANING : PLANTED);
       mesh.material.opacity = full ? 0.85 + 0.15 * Math.sin(time * 6) : 0.35;
       mesh.scale.setScalar(STAND_RADIUS * (full ? 1 : 1.7 - 0.7 * share));
       mesh.position.set(body.x, 0.065, body.z);

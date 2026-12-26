@@ -72,6 +72,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 9 | Lesser Haven, booked as the Eviction | The same town in the grey before the last morning of its lease, half packed, with a third town, Keepside, under a keep that is lit at last | Whoever has come to empty it: a Bailiff, a heron who serves papers, and the furniture. Mini-boss: the Surveyor. Boss: the Undersigned. |
 | 10 | Undertow | A temple town the sea moved into, lit by candles that do not mind | Whoever stayed: acolytes, a hermit in somebody else's font, a bell rope that is an eel. Mini-boss: the Diving Oracle. Boss: the High Tide, who is only in for half of it. |
 | 11 | Low Orbit | The show's own space station, a wheel over a small blue world, that nobody has been up to look at in some time | What was left running: suits with nobody in them, dinners that got loose, a night shift that was never relieved. Mini-boss: Life Support. Boss: Mission Control, who is always counting down. |
+| 12 | Holding Over | Lesser Haven again. The lease ran out and nobody left; the towns have put the show's machines to work, and a Receiver has been appointed | Movers, polite and with paperwork (Floor 9's until its own are in). Mini-boss: the Second-in-Possession. Boss: the Receiver. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -460,6 +461,23 @@ where the detail lives.
   the Ground, the Gardener and the Off-Duty Astronaut. What the Gardener gives is a Seed, Mind Made
   Up. Nobody up there says how long they have been, and nobody is a joke about anybody who has
   really gone. Claude's calls.
+- 2026-12-25. Floor 12's gear is what a village has about the house, with some of the show's magic got
+  into it: a smock, a hat, a lantern, a handshake, a turnip, a crook, and a Deed, Held Over. None of it
+  is one of the three machines, which stay on the floor. The ten residents of Lesser Haven are back,
+  with two of the show's machines and hands: Cobb, who minds the desk of the Career Fair and has read
+  none of it, and the queue announcer of the fair, whom the village asked its name and who had only the
+  one word to hand. It is Turnip, Once Till Four. Pim is No Longer Nine. The machines are people here,
+  and nobody laughs at them. What Turnip gives is a Place, Kept for You. Nobody is told that there is
+  a right answer to whether the village should sign. Claude's calls.
+- 2026-12-25: Floor 12, Holding Over, in pictures and sound. The village has put the show's machines to
+  work: flight cases are houses, hens live in monitors, the till sells turnips. The Receiver's things are
+  tied in pink ribbon with a bow, and he is courteous on paper ("Received, with thanks."). The floor's
+  tune is Lesser Haven's in a major key, on brass; the Receiver has it in the minor, in tune. The line
+  under the title is "The lease has ended. Nobody has left." Claude's calls.
+- 2026-12-25. Floor 12's rule is the Notice of Possession: two greens are named, and neighbours are
+  **hands**. The machines are The Weather, Second-Hand, The Follow Spot and The Big Crane. The new town is
+  Makeshift, and its places are named for what they were: The Flats, Crate Row, The Rig House, Prompt
+  Corner. Rooms are the village's own (The Lit Beans, The Lost Flock, The Show Castle, Let). Claude's calls.
 
 ## Sources
 

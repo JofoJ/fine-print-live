@@ -24,6 +24,7 @@ import { contractDue, deskFloor } from '../game/careers.js';
 import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
 import { countedOut, gravityLine } from './gravityLines.js';
+import { HOLDING_EVENTS, holdingLine } from './holdingLines.js';
 import { createHudStrip } from './hudStrip.js';
 import { createLobAim } from './lobAim.js';
 import { createNotices } from './notices.js';
@@ -41,6 +42,7 @@ import { portraitOf } from './portraits.js';
 import { createPrompts } from './prompts.js';
 import { createResultsCard } from './resultsCard.js';
 import { createRoomCardView } from './roomCardView.js';
+import { createNoticeCard } from './noticeCard.js';
 import { createSegmentCard, offerCard, playCard } from './segmentCard.js';
 import { SHOW_EVENTS, cameFor, showLine } from './showLines.js';
 import { createWorldUi } from './worldUi.js';
@@ -69,6 +71,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   if (speech) lower.append(speech);
   const card = createRoomCardView(root);
   const segmentCard = createSegmentCard(root);
+  const possession = createNoticeCard(root, { game, dungeonOf: () => sim.floor.dungeon });
   const strip = createHudStrip({ parent: root, game });
   const notices = createNotices(root);
   const bossHint = createBossHint(root);
@@ -130,6 +133,13 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   // On a floor that gangs hold, what changes hands.
   for (const type of ['blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost']) {
     game.events.on(type, ({ roomId, gang }) => say(type, { block: sim.floor.dungeon.rooms[roomId].name, gang: GANGS[gang]?.name }));
+  }
+  // On the floor whose towns are come for, what is held and what is lost.
+  for (const type of HOLDING_EVENTS) {
+    game.events.on(type, (event) => {
+      const line = holdingLine(type, event, sim.floor.dungeon.rooms);
+      say(line.event, line.vars);
+    });
   }
   game.events.on('guardLeft', ({ roomId, gang, left }) => {
     const { name, bossName = name } = bossIn(roomId);
@@ -231,6 +241,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
     const floor = game.floorNumber;
     const { segment } = game;
     const playing = game.gameState === 'playing';
+    possession.sync(playing);
     const alive = segment ? [...sim.floor.enemies.enemies.values()].filter((monster) => monster.alive && monster.roomId === segment.roomId).length : 0;
     segmentCard.sync(
       playing && !panels.modal ? offerCard({ sign: sim.floor.interactables.sign, floor, contestant: game.local(), contestants: game.contestants }) : null,
@@ -286,7 +297,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
       root.classList.toggle('downed', state.gameState === 'deathCard');
     },
     getInfo: () => ({
-      strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), segment: segmentCard.text(), paused: pause.paused,
+      strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), segment: segmentCard.text(), possession: possession.text(), paused: pause.paused,
     }),
   };
 }

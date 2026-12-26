@@ -17,6 +17,7 @@ import { healthFactor } from './party.js';
 import { installRiders, ridersOf, updateRider } from './riders.js';
 import { fetchStrays } from './strays.js';
 import { pickTarget } from './targeting.js';
+import { comersTo } from './holding.js';
 import { crewOf } from './turf.js';
 
 const TAU = Math.PI * 2;
@@ -492,11 +493,12 @@ export class EnemySystem {
     if (room?.kind !== 'sealed' || !slots?.length) return [];
     const rng = new RNG(deriveSeed(this.game.runSeed, 'posts', roomId));
     if (room.monsters) {
-      const crew = crewOf(this.game.turf, room);
+      const comers = comersTo(this.game.holding, roomId);
+      const crew = comers?.kinds ?? crewOf(this.game.turf, room);
       const riding = ridersOf(this.game.runSeed, this.game.floorNumber, this.dungeon.rooms).get(roomId);
       return crew.map((kind, i) => {
         const rider = riding?.post === i ? riding.rider : null;
-        const info = this.spawnEnemy(kind, { ...slots[i], roomId, attackCooldown: rng.float(0.5, 1.6), rider, rng });
+        const info = this.spawnEnemy(kind, { ...slots[comers?.posts?.[i] ?? i], roomId, attackCooldown: rng.float(0.5, 1.6), rider, rng });
         const enemy = this.enemies.get(info.id);
         enemy.held = true;
         enemy.keyGuardian = room.role === 'key' && i === 0; // The first on its list has the key.

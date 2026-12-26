@@ -290,6 +290,8 @@ export function buildLand({ world, materials, mist }) {
       return at === null ? 0 : second[at + 3] / 255;
     },
     tick(time) { uniforms.uClock.value = time; },
+    /** The mist it ends in, which is the colour of the hour. */
+    setMist(color) { uniforms.uMist.value.copy(color); },
     dispose() {
       geometry.dispose();
       material.dispose();

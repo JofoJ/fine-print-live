@@ -1,8 +1,9 @@
 // The music of Floor 9, in the way of songs.js, which hands over its `piece`: the waltz the fair
 // had, six years on and slower, with most of the band sent home. It ends on a major chord, once.
 
-const HOME_CHORDS = 'Dm Dm Bb Bb Gm Gm A7 A7 Dm Dm Bb F Gm Dm A7 A7 F F C7 C7 Bb Bb F F Gm Gm Dm Dm A7 A7 Dm D';
-const HOME_TUNE = `A4:1 D5:1 F5:1 | E5:.5 F5:.5 D5:2 | D5:1 F5:1 Bb5:1 | A5:.5 Bb5:.5 F5:2
+// Lesser Haven's own. Floor 12 hands it to somebody else.
+export const HOME_CHORDS = 'Dm Dm Bb Bb Gm Gm A7 A7 Dm Dm Bb F Gm Dm A7 A7 F F C7 C7 Bb Bb F F Gm Gm Dm Dm A7 A7 Dm D';
+export const HOME_TUNE = `A4:1 D5:1 F5:1 | E5:.5 F5:.5 D5:2 | D5:1 F5:1 Bb5:1 | A5:.5 Bb5:.5 F5:2
   | G5:1 Bb5:1 D6:1 | C6:.5 Bb5:.5 G5:2 | A5:1 G5:1 E5:1 | C#5:3
   | A4:1 D5:1 F5:1 | A5:2 F5:1 | D6:2 Bb5:1 | C6:2 A5:1
   | Bb5:1 G5:1 D5:1 | F5:2 D5:1 | E5:1 G5:1 C#5:1 | A4:2 r:1
