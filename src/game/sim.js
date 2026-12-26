@@ -350,6 +350,7 @@ export function createSim({
   const cook = new CookSystem(ctx);
   ctx.cook = cook;
   combat.terms.push((source, target) => gravity.softenedBy(target));
+  combat.terms.push((source, target) => cook.softerOf(target));
   combat.terms.push((source, target) => mannersFactor(combat, source, target));
   installHardship(ctx);
   const neighbours = new NeighbourSystem(ctx);

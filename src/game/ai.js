@@ -472,8 +472,8 @@ export class AIController {
     const wanted = this.#segmentGoal(game.segment, body, nearestThreat);
     if (wanted) return wanted;
 
-    const cover = game.cook && coverWorth(game.cook, currentRoom?.id ?? null, body, this.cookWay);
-    if (cover && !this.#isBlacklisted(`cover:${cover.id}`, time)) {
+    const cover = game.cook && coverWorth(game.cook, currentRoom?.id ?? null, body, { way: this.cookWay, isOff: this.goalKey.startsWith('cover:') });
+    if (cover) {
       return {
         goal: 'clear', reason: 'cook', key: `cover:${cover.id}`, target: { kind: 'cover', id: cover.id, x: cover.x, z: cover.z, stop: cover.radius * 0.5 },
       };
@@ -1455,9 +1455,13 @@ export class AIController {
         };
         return;
       }
-      if (dodgeThreat && this.#canDodge(body)) {
+      // On its way under something it rolls there, and once it is there it stays.
+      const toCover = target.kind === 'cover' ? normalize(target.x - body.x, target.z - body.z) : null;
+      const isUnder = toCover && distance(body.x, body.z, target.x, target.z) < target.stop * 1.6;
+      if (dodgeThreat && !isUnder && this.#canDodge(body)) {
         this.lastBranch = `dodge:${dodgeThreat.reason}`;
         this.#startAIDodge(floor, body, dodgeThreat.enemy, dodgeThreat.reason, intent, time);
+        if (toCover) Object.assign(intent, { moveX: toCover.x, moveZ: toCover.z });
         return;
       }
     }

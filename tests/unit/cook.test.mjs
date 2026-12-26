@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { coverWorth } from '../../src/game/botCook.js';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import {
-  FIRST_LOOK, LOOK_EVERY, PUT_BACK, STEPS, STEPS_FOR, boardOf, comingIn, cookOf, coversOf, isCovered, newCook, stepsBy,
+  FIRST_LOOK, LOOK_EVERY, PUT_BACK, SOFTER, STEPS, STEPS_FOR, boardOf, comingIn, cookOf, coversOf, isCovered, newCook, stepsBy,
 } from '../../src/game/cook.js';
 import { createSim } from '../../src/game/sim.js';
 import { snapshotSim } from '../../src/game/stateHash.js';
@@ -103,7 +103,8 @@ test('whoever is in the open is on the board and stunned, monsters for longer, a
     assert.ok(Math.abs(stunOf(body) - PUT_BACK.contestant) < 0.05);
     for (const monster of monsters) assert.ok(Math.abs(stunOf(monster) - PUT_BACK.monster) < 0.05);
     assert.equal(hurt.length, 0);
-    stepFor(sim, 0.7);
+    assert.deepEqual(stateOf(sim).fight.served, []);
+    stepFor(sim, PUT_BACK.contestant + 0.1);
     assert.ok(!hasStatus(body, 'stunned') && monsters.every((monster) => hasStatus(monster, 'stunned')), 'they are awake first');
   }
 });
@@ -114,12 +115,19 @@ test('whoever is under something is not seen, and is not where anybody else is p
   const [mine, its] = coversOf(stateOf(sim), room.id);
   const { body } = local(sim);
   Object.assign(body, { x: mine.x, z: mine.z });
-  Object.assign(hidden, { x: its.x, z: its.z, attackCooldown: 999 });
+  Object.assign(hidden, { x: its.x, z: its.z, attackCooldown: 999, weak: [], resist: [] });
+  Object.assign(rest[0], { weak: [], resist: [] });
   assert.ok(isCovered(stateOf(sim), room.id, mine.x + mine.radius - 0.01, mine.z) && !isCovered(stateOf(sim), room.id, mine.x + mine.radius + 0.01, mine.z));
   assert.ok(!isCovered(stateOf(sim), room.id + 1, mine.x, mine.z));
   const looks = heard(sim, 'cookLooks');
   lookNow(sim);
   assert.deepEqual(looks[0].caught.toSorted(), rest.map(({ id }) => id).toSorted());
+  assert.ok(Math.abs(stunOf(rest[0]) - PUT_BACK.served) < 0.05, 'nobody is there to wake them');
+  assert.deepEqual(stateOf(sim).fight.served.toSorted(), looks[0].caught.toSorted());
+  const blow = (target) => { const { hp } = target; sim.combat.hurt(target, { amount: 1000, type: 'blunt', source: body, x: target.x, z: target.z, bypassGuard: true }); return hp - target.hp; };
+  // Blunt does half as much again to whoever is stunned, as anywhere: Kicked While Down.
+  const [served, spared] = [blow(rest[0]), blow(hidden)];
+  assert.ok(Math.abs(served / spared - SOFTER * 1.5) < 0.01, `${served} against ${spared}`);
   assert.ok(gap(body, mine) < 0.1 && !hasStatus(body, 'stunned') && !hasStatus(hidden, 'stunned'));
 });
 
@@ -235,7 +243,7 @@ test('nothing hits a contestant until they can do something about it', () => {
   lookNow(sim);
   const hit = () => sim.combat.hurt(body, { amount: 50, type: 'blunt', source: one, x: one.x, z: one.z });
   const { hp } = body;
-  stepFor(sim, 0.5);
+  stepFor(sim, PUT_BACK.contestant);
   hit();
   assert.equal(body.hp, hp);
   stepFor(sim, 0.6);
@@ -375,7 +383,7 @@ test('a save holds nothing of it, and after a fall it begins anew', () => {
 
 test('the bot leaves for cover just in time, and not when it is too late', () => {
   const cook = { ...newCook({ covers: [{ id: 'cup', roomId: 1, x: 0, z: 0, radius: 1.2 }, { id: 'far', roomId: 1, x: 30, z: 0, radius: 1.2 }] }), fight: { roomId: 1, left: 3, looks: 0, runs: {} } };
-  const at = (x, left, way) => { cook.fight.left = left; return coverWorth(cook, 1, { x, z: 0 }, way)?.id ?? null; };
-  assert.deepEqual([at(6, 10), at(6, 4), at(6, 2), at(6, 0.5), at(0, 0.4), at(0, 2), at(6, 2, 'never')], [null, null, 'cup', null, 'cup', null, null]);
+  const at = (x, left, more) => { cook.fight.left = left; return coverWorth(cook, 1, { x, z: 0 }, more)?.id ?? null; };
+  assert.deepEqual([at(6, 10), at(6, 4), at(6, 2), at(6, 0.5), at(0, 0.4), at(0, 2), at(6, 2, { way: 'never' }), at(6, 0.5, { isOff: true })], [null, null, 'cup', null, 'cup', null, null, 'cup']);
   assert.equal(coverWorth(cook, 2, { x: 0, z: 0 }), null);
 });

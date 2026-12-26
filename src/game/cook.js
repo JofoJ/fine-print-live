@@ -4,15 +4,18 @@
 // It is `game.cook`, plain data:
 //   covers  { id, roomId, x, z, radius } of each thing that somebody can be under
 //   boards  { roomId, x, z, radius } of the chopping board of each room that has a cover
-//   fight   the clock of the room that is being fought in, or null: { roomId, left, looks, runs }. `left` is the
-//           seconds until she looks in, `looks` how often she has in this fight, and `runs` the id of a monster ->
-//           the id of the cover it is making for or under, or null for one that has given it up
+//   fight   the clock of the room that is being fought in, or null: { roomId, left, looks, runs, served }. `left` is the
+//           seconds until she looks in, `looks` how often she has in this fight, `runs` the id of a monster ->
+//           the id of the cover it is making for or under, or null for one that has given it up, and `served` the ids
+//           of the monsters that lie on the board with nobody put back among them, until they are awake
 //   open    { roomId, left } for the moment that the door is open, and then null
 //
 // She comes on the clock alone: there is no chance in it, so whoever has counted once knows. Her steps are heard for
 // STEPS_FOR seconds before. Then everybody who is seen, contestant or monster, is on the board at once and stunned,
 // and whatever they were in the middle of is over. She takes no Health, and for as long as a contestant cannot do
 // anything about it nor does anybody else. A boss is too big to be put anywhere, unless its kind is `boarded`.
+// A contestant who is put down among monsters wakes them. If she has seen no contestant the room is served: they lie
+// there for longer, and every blow does them more until they wake. That is what it is worth to be under something.
 //
 // A cover is no wall. Whoever has their middle inside its circle is under it. One monster fits under one, or two
 // contestants: a monster does not go where a contestant is, and gives up a cover that somebody comes to.
@@ -22,11 +25,12 @@
 import { cancelCast } from './castState.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { canReach, moverOf } from './shapes.js';
+import { hasStatus } from './statuses.js';
 import { isItsGround } from './strays.js';
 
 /** The seconds of a fight before she looks in, and those between one time and the next. */
-export const FIRST_LOOK = 14;
-export const LOOK_EVERY = 20;
+export const FIRST_LOOK = 12;
+export const LOOK_EVERY = 16;
 /** How long before it she is heard, and how long before it the light under the door goes across the floor. */
 export const STEPS_FOR = 4;
 export const LIGHT_FOR = 1;
@@ -34,8 +38,10 @@ export const LIGHT_FOR = 1;
 export const STEPS = Object.freeze([4, 3.35, 2.7, 2.05, 1.4, 0.75]);
 /** How long the door is open, for the picture: what it does is done as it opens. */
 export const DOOR_SECONDS = 0.9;
-/** The seconds whoever is put back is stunned for. A kind may be `boarded` for longer. */
-export const PUT_BACK = Object.freeze({ contestant: 0.6, monster: 2.2 });
+/** The seconds whoever is put back is stunned for: `served` is a monster's with no contestant among them. A kind may be `boarded` for a time of its own. */
+export const PUT_BACK = Object.freeze({ contestant: 1, monster: 1.8, served: 4.5 });
+/** How many times as much a blow does to a monster that is served. */
+export const SOFTER = 1.4;
 /** Nothing hits a contestant who is put back until so long after they can move again. */
 export const SAFE_AFTER = 0.3;
 /** How far a monster runs for cover, how much faster than it walks, and how near to its way a contestant is in it. */
@@ -128,9 +134,10 @@ export class CookSystem {
       cook.fight = null;
       return;
     }
-    if (cook.fight?.roomId !== roomId) cook.fight = { roomId, left: FIRST_LOOK, looks: 0, runs: {} };
+    if (cook.fight?.roomId !== roomId) cook.fight = { roomId, left: FIRST_LOOK, looks: 0, runs: {}, served: [] };
     const { fight } = cook;
     const before = fight.left;
+    if (fight.served.length > 0) fight.served = fight.served.filter((id) => this.#isLying(id));
     fight.left -= dt;
     this.#tellSteps(fight, before);
     if (fight.left <= STEPS_FOR + EPSILON) this.#tendRuns(fight);
@@ -186,14 +193,16 @@ export class CookSystem {
     }
     const taken = [...contestants.map(({ body }) => body), ...monsters].filter((body) => !caught.some((each) => each.body === body))
       .map(({ x, z, radius }) => ({ x, z, radius }));
+    const isServed = !caught.some(({ contestant }) => contestant);
     const moved = caught.map(({ contestant, body }, i) => {
       const from = { fromX: body.x, fromZ: body.z };
       const spot = this.#placeFor(body, boardOf(cook, roomId), (i / caught.length) * Math.PI * 2, taken) ?? { x: body.x, z: body.z };
       taken.push({ ...spot, radius: body.radius });
       if (contestant) this.#putContestant(contestant, spot, boardOf(cook, roomId));
-      else this.#putMonster(body, spot, boardOf(cook, roomId));
+      else this.#putMonster(body, spot, boardOf(cook, roomId), isServed ? PUT_BACK.served : PUT_BACK.monster);
       return { id: body.id, ...from, x: body.x, z: body.z };
     });
+    cook.fight.served = isServed ? caught.map(({ body }) => body.id).filter((id) => this.#isLying(id)) : [];
     cook.open = { roomId, left: DOOR_SECONDS };
     ctx.events.emit('cookLooks', { roomId, caught: moved.map(({ id }) => id), moved });
   }
@@ -228,10 +237,10 @@ export class CookSystem {
     this.ctx.fields.letGo(enemy.id);
   }
 
-  #putMonster(enemy, { x, z }, board) {
+  #putMonster(enemy, { x, z }, board, seconds) {
     Object.assign(enemy, { x, z, facing: facingTo({ x, z }, board), path: null, repathTimer: 0, strayed: 0 });
     if (isItsGround(this.ctx, enemy, enemy)) enemy.footing = { x, z };
-    this.ctx.combat.applyStatus(enemy, 'stunned', this.kinds[enemy.kind]?.boarded ?? PUT_BACK.monster);
+    this.ctx.combat.applyStatus(enemy, 'stunned', this.kinds[enemy.kind]?.boarded ?? seconds);
   }
 
   #putContestant({ id, body }, { x, z }, board) {
@@ -242,6 +251,16 @@ export class CookSystem {
     Object.assign(body, { hurtInvuln, dodgeCooldown }); // It is no way to have either of them sooner.
     this.ctx.combat.applyStatus(body, 'stunned', PUT_BACK.contestant);
     body.slipAway(PUT_BACK.contestant + SAFE_AFTER);
+  }
+
+  #isLying(id) {
+    const target = this.ctx.combat.byId(id);
+    return Boolean(target?.alive) && hasStatus(target, 'stunned');
+  }
+
+  /** What a blow does to somebody, times this: one of combat's terms. */
+  softerOf(target) {
+    return target && this.cook?.fight?.served.includes(target.id) ? SOFTER : 1;
   }
 
   // ---- Who runs for cover --------------------------------------------------------
