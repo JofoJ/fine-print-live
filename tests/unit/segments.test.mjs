@@ -91,9 +91,9 @@ test('a run has a different segment on each floor until all have been on, and tw
 });
 
 test('Floor 10 has the one that is left, and no floor before it is dealt another for that', () => {
-  const { 10: _, 11: __, 12: _____, ...asItWas } = TUNING.after;
+  const { 10: _, 11: __, 12: _____, 13: ______, ...asItWas } = TUNING.after;
   for (const seed of SEEDS) {
-    const { 10: last, 11: ___, 12: ____, ...before } = segmentsOf(seed);
+    const { 10: last, 11: ___, 12: ____, 13: _______, ...before } = segmentsOf(seed);
     assert.deepEqual(before, segmentsOf(seed, asItWas));
     assert.deepEqual([...Object.values(before).map(({ id }) => id), last.id].sort(), [...SEGMENT_IDS].sort());
     assert.ok(SEGMENTS[last.id].deal, seed);
@@ -101,10 +101,10 @@ test('Floor 10 has the one that is left, and no floor before it is dealt another
 });
 
 test('Floor 11 plays one again that was on at least six floors before, and changes none for it', () => {
-  const { 11: _, 12: __, ...asItWas } = TUNING.after;
+  const { 11: _, 12: __, 13: ____, ...asItWas } = TUNING.after;
   const again = new Set();
   for (const seed of SEEDS) {
-    const { 11: rerun, 12: ___, ...before } = segmentsOf(seed);
+    const { 11: rerun, 12: ___, 13: _____, ...before } = segmentsOf(seed);
     assert.deepEqual(before, segmentsOf(seed, asItWas));
     const on = Object.entries(before).filter(([, { id }]) => id === rerun.id).map(([floor]) => Number(floor));
     assert.ok(on.length === 1 && on[0] <= 5, `${seed}: ${rerun.id} was on Floor ${on}`);
@@ -116,7 +116,7 @@ test('Floor 11 plays one again that was on at least six floors before, and chang
 
 test('its words have every number filled in, and every monster of it exists', () => {
   for (const id of SEGMENT_IDS) {
-    for (const floor of (SEGMENTS[id].deal ? [...TUNING.deals, 7, 8, 9, 10, 11, 12] : [...BUILT, 4, 5, 6, 7, 8, 9, 10, 11, 12])) {
+    for (const floor of (SEGMENTS[id].deal ? [...TUNING.deals, 7, 8, 9, 10, 11, 12, 13] : [...BUILT, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])) {
       const words = Object.values(segmentWords(id, floor));
       for (const text of words) assert.ok(!/[{}]|undefined|NaN|\[object/.test(text), text);
       assert.ok(words[0].length <= 22);
