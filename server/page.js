@@ -1,7 +1,7 @@
 // The built page. It is read once and shared by every visitor, and a browser that has it is told so.
 
 import { createHash } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
+import { readFileSync, statSync } from 'node:fs';
 
 /** Vercel serves the page itself, so `vercel.json` sends the framing rule and `nosniff` too. */
 const HEADERS = {
@@ -11,8 +11,8 @@ const HEADERS = {
   'content-security-policy': "frame-ancestors 'none'",
 };
 
-async function read(file) {
-  const html = await readFile(file);
+function read(file) {
+  const html = readFileSync(file);
   // Weak, as the host's edge compresses the page: what arrives is the same page, but not the same bytes.
   return { html, etag: `W/"${createHash('sha256').update(html).digest('hex').slice(0, 32)}"` };
 }
@@ -24,21 +24,23 @@ function has(req, etag) {
   return tags.includes(bare(etag)) || tags.includes('*');
 }
 
-/** Answers with a status, a body and headers. It fails as `readFile` does when there is no page. */
+/**
+ * Answers with a status, a body and headers. It fails as `readFileSync` does when there is no page.
+ * The file is looked at in place, not with a promise: those wait on the few threads that hash
+ * passwords, behind everybody who is signing in.
+ */
 export function createPage(file) {
   let version = null;
   let kept = null;
 
-  return async (req) => {
+  return (req) => {
     // Looked at each time, so that a new build shows without a restart.
-    const { mtimeMs, size } = await stat(file);
+    const { mtimeMs, size } = statSync(file);
     if (version !== `${mtimeMs} ${size}`) {
-      version = `${mtimeMs} ${size}`;
-      const mine = read(file);
-      kept = mine;
-      mine.catch(() => { if (kept === mine) version = null; });
+      kept = read(file);
+      version = `${mtimeMs} ${size}`; // After the read, so that one that fails is tried again.
     }
-    const { html, etag } = await kept;
+    const { html, etag } = kept;
     const headers = { ...HEADERS, etag };
     return has(req, etag) ? [304, Buffer.alloc(0), headers] : [200, html, headers];
   };
