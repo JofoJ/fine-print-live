@@ -1,6 +1,7 @@
 // The people of Floor 13, the garden of a starship. The words of a group are explained at the top
-// of talk.js. What can be said again stands last, or it would come between the news. The ship is the Long Way Round, and today it has been out for four hundred years to
-// the day: 146,097 of them. It got there ninety years ago, and nobody was told.
+// of talk.js. What can be said again stands last, or it would come between the news. The ship is the
+// Long Way Round, and today it has been out for four hundred years to the day: 146,097 of them. It
+// got there ninety years ago, and nobody was told.
 //
 // Who they are, what each of them wants, and what there is to come back for:
 //   The Gardener Emeritus  retired for three hundred years, and cannot stop. Was given a deckchair, and
@@ -160,7 +161,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
     ],
     idle: [
       'I am not working. I am only looking at it, with a trowel.',
-      { when: { not: { cleared: BORDER } }, line: 'The border is four hundred metres long. By the time I get to the end, the start of it has gone again.' },
+      { when: { not: { cleared: BORDER } }, line: 'The border is a quarter of a mile long. By the time I get to the end, the start of it has gone again.' },
       { when: { cleared: BORDER }, line: 'You can see down the border again, with the lamps on. I had forgotten that there was an end to it.' },
       { when: { favour: { f13_deckchair: 'done' } }, line: 'I sat for eleven minutes. I am working up to a quarter of an hour. My hands went on without me.' },
       { when: { record: LEASE }, line: 'There is a village below that signed for its own hill. I sent them seed. I wrote "welcome home" on the packet.' },
@@ -247,6 +248,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
     id: 'f13_fern',
     name: 'A Fern, as Far as We Know',
     short: 'the fern',
+    fixed: true,
     groups: [
       {
         id: 'tell',
@@ -302,6 +304,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
     id: 'f13_ship',
     name: 'The Ship, Speaking',
     short: 'the ship',
+    fixed: true,
     groups: [
       {
         id: 'paid',
@@ -315,7 +318,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
         id: 'hello',
         once: true,
         lines: [
-          'Hello. You are standing in me. I am the Long Way Round. Ten thousand aboard, and you are the first to say it back.',
+          'Hello. You are standing in me. I am the Long Way Round. I say it ten thousand times a day. Two people have said it back.',
           'You need not whisper. Nothing wakes them. I only do it myself because it seems polite.',
         ],
         answers: [
@@ -352,7 +355,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
         id: 'sleep',
         reply: true,
         lines: [
-          'Yes. All right. I shall ask again when nobody down here has a sword. It is a very good beach. It will keep.',
+          'Yes. All right. I shall ask again when nobody down here is armed. It is a very good beach. It will keep.',
           'I have put them all up by half a degree. You did not ask me to. I felt like it.',
         ],
       },
@@ -374,7 +377,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
         when: { cleared: COMPOST },
         lines: [
           'You were in the Compost Core. Then you know what I run on. It is breakfast. It goes in every night, still warm.',
-          'She thinks that nobody has ever had one. I have had every single one. I have never known how to say it.',
+          'The cook thinks nobody has ever eaten one. I have had every single one. I have never known how to say it.',
         ],
       },
       {
@@ -467,7 +470,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
         once: true,
         when: { talked: [1], ...UNDECIDED },
         lines: [
-          'It has asked you about waking them, has it? It asks me too. I always say, not just yet. I would want to tidy up.',
+          'It will ask you about waking them, sooner or later. It asks me too. I always say, not just yet. I would want to tidy up.',
           'She said, "You will be here when I wake up?" and I said, "Where would I go?" She has never seen this hat, you know.',
         ],
       },
@@ -579,7 +582,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
       'I ring a bell at seven. It is a small one. I do not want to WAKE anybody.',
       { when: { record: WAKE }, line: 'One of them asked if there was any more. ANY MORE. I had to go and stand in the larder.' },
       { when: { record: SLEEP }, line: 'I set your place this morning. I know that you do not live here. It is only a plate.' },
-      { when: { cleared: LILIES }, line: 'The way to the Lily Tanks is open, so there is mint. There has not been mint since the spring before last century.' },
+      { when: { cleared: LILIES }, line: 'The way to the Lily Tanks is open, so there is mint. There has been no mint since before I had this apron.' },
     ],
   },
   {
@@ -655,7 +658,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
         id: 'hello',
         once: true,
         lines: [
-          'Can not stop! There are forty thousand of us on the job sheet, and the rest have called in sick.',
+          'Cannot stop! There are forty thousand of us on the job sheet, and the rest have called in sick.',
           'Clockwork. We wind each other up, that was the arrangement. I do my own now. I have to run into a wall.',
         ],
         answers: [
@@ -717,7 +720,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
       ),
     ],
     idle: [
-      'Can not stop. Well. Hello. Can not stop.',
+      'Cannot stop. Well. Hello. Cannot stop.',
       { when: { not: { cleared: LILIES } }, line: 'The lilies are shut. There is something in the water, and I do not float. I sort of tick.' },
       { when: { cleared: LILIES }, line: 'Did the lilies, first time in years. I was so pleased that I did them twice. There may be rather a lot of lilies.' },
       { when: { record: TOMATO }, line: 'I have packed. One more round of the pears, and I am going down to see somebody about a brush.' },
@@ -736,6 +739,7 @@ export const FLOOR13_FAVOURS = deepFreeze([
     thing: 'A Deckchair, Never Sat In',
     look: 'deckchair',
     room: ORCHARD,
+    lies: { x: 0.02, z: 0.08 }, // Clear of the trees, which lean.
     goal: 'Fetch the deckchair from The Orchard, Sideways',
     pay: { gold: 320, gear: 'green_thumb' },
   },
@@ -752,18 +756,15 @@ export const FLOOR13_FAVOURS = deepFreeze([
   },
 ]);
 
-/**
- * Where each of them would stand, for whoever draws the map: the room by its name, and what they
- * stand by. Whoever is `fixed` does not turn to look, which the mark on the map has to say as well.
- */
+/** Where each of them would stand, for whoever draws the map: the room by its name, and what they stand by. */
 export const GLASSHOUSE_PLACES = deepFreeze({
   f13_retired: { room: 'The Potting Shed', where: 'at the potting bench, with the pots in reach' },
-  f13_fern: { room: 'The Potting Shed', where: 'on its own under the window, away from the shop', fixed: true },
+  f13_fern: { room: 'The Potting Shed', where: 'on its own under the window, away from the shop' },
   f13_under: { room: 'The Potting Shed', where: 'by the way out into the garden, to one side of it' },
-  f13_ship: { room: 'The Cold Drawers', where: 'against the end wall, in sight of the drawers: it is a brass mouthpiece on a pillar', fixed: true },
+  f13_ship: { room: 'The Cold Drawers', where: 'against the end wall, in sight of the drawers: it is a brass mouthpiece on a pillar' },
   f13_hat: { room: 'The Cold Drawers', where: 'in front of the drawers, away from the shop: 4,419 is the one beside him' },
   f13_cook: { room: 'The Cold Drawers', where: 'near the cot, with her trolley' },
-  f13_scarecrow: { room: BORDER, where: 'in the bed at the tidy end, facing whoever comes in, out of the way of the fight', fixed: true },
+  f13_scarecrow: { room: BORDER, where: 'in the bed at the tidy end, facing whoever comes in, out of the way of the fight' },
   f13_bee: { room: ORCHARD, where: 'by a tree in a corner, out of the way of the fight' },
 });
 
