@@ -251,7 +251,7 @@ const LAST_TWO = Object.freeze([
     permit: { id: 'their_stage', says: 'their_stage', needs: 1, behind: 'key' },
     loot: { gold: 1050, items: {} },
     rows: [
-      '     .....Э__.....     ',
+      '     .Э__.........     ',
       '     .............     ',
       '     ......E..Ю___     ',
       'П....Щ__......____....Р',
@@ -307,9 +307,9 @@ const COUNTRY = Object.freeze([
   ...all('1', [158, 69]), ...all('2', [152, 132]), ...all('3', [64, 43]), ...all('4', [149, 145]), ...all('5', [119, 157]), ...all('6', [128, 165]),
 ]);
 
-/** Where more signs can stand, for whoever writes them: clear of the furniture, of every door and of the roads. */
+/** The tiles where more signs can stand, for whoever writes them: clear of the furniture, of every door and of the roads. */
 export const SIGN_SPOTS = Object.freeze([
-  { x: 158, z: 104 }, { x: 146, z: 52 }, { x: 95, z: 48 }, { x: 91, z: 148 }, { x: 118, z: 100 }, { x: 188, z: 112 }, { x: 70, z: 96 }, { x: 160, z: 156 },
+  { x: 158, z: 104 }, { x: 146, z: 52 }, { x: 94, z: 47 }, { x: 104, z: 151 }, { x: 118, z: 100 }, { x: 186, z: 112 }, { x: 66, z: 95 }, { x: 160, z: 156 },
 ]);
 
 const sign = (id, name, lines, more = { post: true }) => ({ kind: 'sign', ...more, id: `f15_sign_${id}`, name, lines });

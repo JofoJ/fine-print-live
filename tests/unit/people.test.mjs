@@ -557,10 +557,10 @@ test('every record a person asks after is one that something writes', () => {
   }
   for (const { groups } of Object.values(PEOPLE)) {
     for (const { writes, answers = [], when } of groups) {
-      const floors = when?.floor ? [when.floor] : [1, 2, 3, 6, 9, 10, 11, 12, 13, 14];
+      const floors = when?.floor ? [when.floor] : [1, 2, 3, 6, 9, 10, 11, 12, 13, 14, 15];
       for (const entry of [writes, ...answers.map((answer) => answer.writes)]) if (entry) for (const floor of floors) written.add(`f${floor}:${entry}`);
       // What a reply writes goes under the floor of the answer that led to it.
-      if (writes && !when?.floor) for (const floor of [3, 6, 9, 10, 11, 13, 14]) written.add(`f${floor}:${writes}`);
+      if (writes && !when?.floor) for (const floor of [3, 6, 9, 10, 11, 13, 14, 15]) written.add(`f${floor}:${writes}`);
     }
   }
   for (const { id, groups, idle, moves = [] } of Object.values(PEOPLE)) {

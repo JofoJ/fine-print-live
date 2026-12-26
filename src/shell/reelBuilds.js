@@ -139,6 +139,15 @@ export const REEL_BUILDS = Object.freeze([
     floor: 14, startAt: 'entrance', show: 'Somebody has to cook. Press {skill1}, {skill2}, {skill3}, and stand well back from {skill4}.',
   },
   {
+    id: 'guest_host', title: 'Special Guest, Uninvited', name: 'Hoopla', race: 'off_brand_mascot', look: { body: 1, color: 2 },
+    cls: 'rodeo_clown', level: 63, stats: ['reflex', 'reflex', 'charm'],
+    gear: ['lightning_on_its_word', 'fine_print_lens', 'ogre_coat', 'pixie_slippers', 'stolen_hour', 'following_lantern'],
+    loadout: ['over_here', 'several_of_me', 'phantom_pie', 'grand_illusion'],
+    spare: ['conjure_puddle', 'hex_of_tripping', 'switcheroo', 'walk_it_off'],
+    items: { healing_potion: 3, throwing_knife: 3 }, belt: { restorative: 'healing_potion', gadget: 'throwing_knife' },
+    floor: 15, startAt: 'boss', show: 'It is their stage. Press {skill2}, then {skill1}, and let them clap for the wrong one.',
+  },
+  {
     id: 'unsigned', title: 'No Class at All', name: 'Several', race: 'trenchcoat_bees', look: { body: 1, color: 3 },
     cls: null, level: 10, stats: ['brawn', 'reflex', 'grit'],
     gear: ['dull_dagger', 'gambeson', 'loaner_boots', 'ring_strength'],

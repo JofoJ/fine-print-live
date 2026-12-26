@@ -47,7 +47,7 @@ function shipShare(dungeon, x, z) {
   const ship = dungeon.world?.buildings.find(({ style }) => style === 'softShip');
   if (!ship) return 0;
   const gap = Math.hypot(Math.max(ship.x - x, 0, x - ship.x - ship.width), Math.max(ship.z - z, 0, z - ship.z - ship.depth));
-  return Math.max(0, Math.min(1, 1 - (gap - 4) / 26));
+  return Math.max(0, Math.min(1, 1 - (gap - 10) / 24));
 }
 
 /** Whose light it is at a point, from 0, the village's lanterns, to 1, the ship's. A place that is held has the light of whoever holds it. */
