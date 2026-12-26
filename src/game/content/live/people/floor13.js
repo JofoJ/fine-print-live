@@ -259,7 +259,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
         once: true,
         lines: [
           'It is a fern, in a pot. There is a passport leaning on the pot. The photograph is of a fern.',
-          'There is a ticket in the passport. One way, paid in full, by the window. Occupation: "resting".',
+          'There is a ticket in the passport. One way, paid in full, window seat. Occupation: "resting".',
         ],
         answers: [
           { text: 'Good evening.', to: 'polite' },

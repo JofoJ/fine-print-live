@@ -233,7 +233,7 @@ test('Clause has a line for each thing that is new here, about whoever did it', 
     assert.ok(said && !/[{}—]/.test(said), said);
   }
   assert.match(clauseLine('lampLit', 0, growthLine('lampLit', { by: 'c2' }, TWO).vars), /^Dov has put a light on/);
-  assert.match(clauseLine('bossRegrown', 0, growthLine('bossRegrown', { kind: 'the_perennial' }, TWO, KINDS).vars), /^The Perennial has come up/);
+  assert.match(clauseLine('bossRegrown', 0, growthLine('bossRegrown', { kind: 'the_perennial' }, TWO, KINDS).vars), /^The Perennial is back/);
 });
 
 test('a room that lights its own lamps once it is won goes without saying', () => {

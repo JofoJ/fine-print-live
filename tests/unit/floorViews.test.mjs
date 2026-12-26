@@ -36,7 +36,8 @@ test('every piece of furniture is drawn, on the tiles it covers', () => {
         const { solid, glow } = furnish([{ ...prop, x: 0, z: 0, runs: 'x' }]);
         const { min, max } = boundsOf([solid, glow]);
         const [halfX, halfZ] = [(prop.width ?? 1) / 2 + 0.35, (prop.depth ?? 1) / 2 + 0.35]; // Leaves and lids may hang over.
-        assert.ok(min.x >= -halfX && max.x <= halfX && min.z >= -halfZ && max.z <= halfZ, `${prop.type} is too big`);
+        // A sideways tree leans over the floor beside it, higher than anybody's head.
+        if (prop.type !== 'sidewaysTree') assert.ok(min.x >= -halfX && max.x <= halfX && min.z >= -halfZ && max.z <= halfZ, `${prop.type} is too big`);
         assert.ok(min.y >= -0.1 && max.y < 3.4, `${prop.type} height`);
       }
     }

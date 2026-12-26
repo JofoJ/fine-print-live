@@ -288,12 +288,13 @@ test('every boss of every floor has the floor\u2019s boss music, and calm comes 
         for (const monster of monstersIn(sim, id)) sim.combat.hurt(monster, { amount: 1e6, type: 'blunt', source: me, x: 0, z: 0, bypassGuard: true, flat: true });
         stepFor(sim, 1);
       };
-      // One who is out with the tide is beaten once she is back, and has her music all the while.
-      for (let i = 0; i < 30 && boss.ebbed; i += 1) {
+      // One who is out with the tide is beaten once she is back, and one that comes up in another bed as often as it does. Each has its music all the while.
+      const isToCome = () => boss.ebbed || (boss.alive && boss.ups !== undefined);
+      for (let i = 0; i < 60 && isToCome(); i += 1) {
         assert.equal(musicScene(sim).part, 'boss', boss.kind);
         beat();
       }
-      beat();
+      if (boss.alive) beat();
       assert.equal(musicScene(sim).part, 'calm', `after ${boss.kind}`);
     }
   }
