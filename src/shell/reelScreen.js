@@ -32,7 +32,7 @@ function makePreview() {
 /** A portrait is only a picture: without one the card has its words. */
 function portraitOf(preview, contestant) {
   try {
-    return preview?.portrait(contestant) ?? null;
+    return preview?.face(contestant) ?? null;
   } catch (error) {
     console.error(error);
     return null;

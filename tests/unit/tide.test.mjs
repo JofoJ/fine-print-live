@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { RNG } from '../../src/core/rng.js';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { DODGE } from '../../src/game/contestantBody.js';
 import { hashSim } from '../../src/game/stateHash.js';
@@ -142,6 +143,34 @@ test('the bot counts a causeway as shut from the moment the water comes until it
       assert.equal(cell, isShut && !isDry(middle) ? 1 : built[i], `${middle.x}, ${middle.z} at ${phase}`);
     });
   }
+});
+
+test('as a causeway opens, its cells are what they would be if every collider were asked, whatever stands in it or beside it', (t) => {
+  const sim = undertow();
+  const { collision, floor: { navGrid } } = sim;
+  const rng = new RNG('beside');
+  const inside = (cell, i) => cell === 1 && !isDry(navGrid.cellToWorld(i % navGrid.cols, Math.floor(i / navGrid.cols)));
+  let shut = 0;
+  for (let round = 0; round < 12; round += 1) {
+    const things = causeways.flatMap(({ x, z, width, depth }) => Array.from({ length: 12 }, () => {
+      // Along the edges and at the corners, some in it and some just out of reach.
+      const at = { x: x + (rng.pick([-1, 1]) * width) / 2 + rng.float(-0.7, 0.7), z: z + (rng.chance(0.5) ? rng.pick([-0.5, 0.5]) : rng.float(-0.5, 0.5)) * depth + rng.float(-0.7, 0.7) };
+      const stops = rng.pick([null, null, ['monster'], ['contestant']]);
+      return collision.add(rng.chance(0.5) ? { ...at, stops, type: 'circle', radius: rng.float(0.05, 0.6) }
+        : { ...at, stops, type: 'box', halfX: rng.float(0.05, 2), halfZ: rng.float(0.05, 0.3), rotation: rng.float(-4, 4) });
+    }));
+    for (const phase of ['falling', 'low']) {
+      setTide(sim, phase);
+      const near = navGrid.blocked.slice();
+      const whole = t.mock.method(collision, 'around', () => collision);
+      setTide(sim, phase);
+      whole.mock.restore();
+      assert.deepEqual(near, navGrid.blocked, `round ${round}, ${phase}`);
+      shut += near.filter(inside).length;
+    }
+    for (const thing of things) collision.remove(thing);
+  }
+  assert.ok(shut > 500, `${shut} cells`);
 });
 
 test('with every causeway running and the Sluice shut, every room can still be walked to, by dry floor', () => {

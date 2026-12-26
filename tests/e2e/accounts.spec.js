@@ -93,6 +93,12 @@ const contrast = (image) => {
   const { min, max } = imageLumaStats(image);
   return max - min;
 };
+/** The model comes in a moment after its screen, once its shaders are built. Gives its picture. */
+async function modelIn(page) {
+  let seen;
+  await expect.poll(async () => contrast(seen = await picture(preview(page)))).toBeGreaterThan(MODEL_CONTRAST);
+  return seen;
+}
 
 /**
  * The contrast in the middle of the floor's own canvas, read just after a frame is drawn on it. A
@@ -308,8 +314,7 @@ test('the model on New Contestant follows the race and the look', async ({ page,
   const plain = await shown(page);
   expect(plain.race).toBe('');
   expect(Object.keys(plain.look)).toHaveLength(10);
-  const human = await picture(preview(page));
-  expect(contrast(human)).toBeGreaterThan(MODEL_CONTRAST);
+  const human = await modelIn(page);
 
   await page.locator('button[data-race=gargoyle]').click();
   await ui(page, 'next').click();
@@ -327,15 +332,14 @@ test('the model on New Contestant follows the race and the look', async ({ page,
 
 test('the model turns, and stands still for someone who asks for less motion', async ({ page, server, diag }) => {
   await openNewContestant(page, server);
-  const before = await picture(preview(page));
+  const before = await modelIn(page);
   await expect.poll(async () => meanAbsDiff(before, await picture(preview(page)))).toBeGreaterThan(1);
   expect(changed(before, await picture(preview(page)))).toBeGreaterThan(1000);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await ui(page, 'back').click();
   await ui(page, 'new-contestant').click();
-  const still = await picture(preview(page));
-  expect(contrast(still)).toBeGreaterThan(MODEL_CONTRAST);
+  const still = await modelIn(page);
   await page.waitForTimeout(500);
   expect(changed(still, await picture(preview(page)))).toBe(0);
   // Standing still, it still changes with the race and the look.
@@ -388,7 +392,7 @@ test('one renderer draws every model, and it is gone before the floor', async ({
   await toContestants(page);
   await expect(portraits(page)).toHaveCount(1);
   await ui(page, 'new-contestant').click();
-  expect(contrast(await picture(preview(page)))).toBeGreaterThan(MODEL_CONTRAST);
+  await modelIn(page);
   expect(await contextsLost(page)).toEqual([false]);
 
   await ui(page, 'back').click();
@@ -636,7 +640,7 @@ test('a portrait that fails leaves its row without a picture', async ({ page, se
   // The half-made portrait is cleared away: the model has its canvas to itself again.
   await ui(page, 'new-contestant').click();
   expect(await preview(page).evaluate(({ width, height }) => [width, height])).toEqual([300, 410]);
-  expect(contrast(await picture(preview(page)))).toBeGreaterThan(MODEL_CONTRAST);
+  await modelIn(page);
   expect(diag.consoleErrors.every((text) => text.includes('no picture')), String(diag.consoleErrors)).toBe(true);
   assertClean({ ...diag, consoleErrors: [] });
 });

@@ -63,7 +63,7 @@ export function runScreens({
 
     function portrait({ look, race }) {
       try {
-        return modelPreview()?.portrait({ look, race }) ?? null;
+        return modelPreview()?.face({ look, race }) ?? null;
       } catch (error) {
         console.error(error);
         return null;

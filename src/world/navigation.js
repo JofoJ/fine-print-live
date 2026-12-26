@@ -316,10 +316,13 @@ export class NavGrid {
     // the grid clearance alone might miss).
     if (this.collision) {
       const steps = Math.max(1, Math.ceil(distance / (this.cellSize * 0.25)));
+      // Asked by itself, a line has no patches: what is near it is picked out once, not at each point. A hair to spare for rounding.
+      const near = this.#patches ? null : this.collision.around?.(a.x + dx / 2, a.z + dz / 2, distance / 2 + clearance + 0.01);
       for (let i = 0; i <= steps; i += 1) {
         const t = i / steps;
-        const [x, z] = [a.x + dx * t, a.z + dz * t];
-        if (!this.#worldAt(x, z, clearance).isFree(x, z, clearance)) return false;
+        const x = a.x + dx * t;
+        const z = a.z + dz * t;
+        if (!(near ?? this.#worldAt(x, z, clearance)).isFree(x, z, clearance)) return false;
       }
     }
     return true;
