@@ -307,6 +307,33 @@ export const SOUNDS = Object.freeze({
   },
   // In a light room a blow goes on in the walls for a little.
   ringsOn: () => [{ type: 'sine', freq: 1175, endFreq: 1160, duration: 0.55, gain: 0.03, attack: 0.03, delay: 0.04 }, { type: 'sine', freq: 1760, duration: 0.38, gain: 0.014, attack: 0.03, delay: 0.06 }],
+  // Holding Over. A Notice of Possession is served: three knocks, which are polite, and a page.
+  noticeServed: () => [
+    ...[0, 0.24, 0.48].flatMap((delay) => [noise('lowpass', 620, { pan: 0, endFreq: 130, duration: 0.11, gain: 0.34, delay }), { pan: 0, type: 'sine', freq: 176, endFreq: 128, duration: 0.12, gain: 0.2, delay }]),
+    noise('highpass', 2600, { pan: 0, endFreq: 5200, duration: 0.3, gain: 0.07, attack: 0.1, delay: 0.82 }), ...[587, 466].map((freq, i) => ({ pan: 0, type: 'triangle', freq, duration: 0.7, gain: 0.12, delay: 1.05 + i * 0.26 })),
+  ],
+  // Somebody has come to the door.
+  noticeAnswered: () => [...notes([440, 587], { gap: 0.12, gain: 0.12, hold: 0.35 }), noise('lowpass', 700, { endFreq: 160, duration: 0.14, gain: 0.2 })],
+  // The lamps come up, one after another, and then the chord. The neighbours do it by themselves from further off, and cheer.
+  greenHeld: ({ by } = {}) => (by === 'neighbours'
+    ? [...notes([294, 370, 440], { gap: 0.13, gain: 0.09, hold: 0.7 }), noise('bandpass', 900, { endFreq: 1500, q: 0.7, duration: 1.1, gain: 0.08, attack: 0.25, delay: 0.3 })]
+    : [...[0, 0.11, 0.22, 0.33].map((delay) => noise('bandpass', 1900, { q: 2.5, duration: 0.05, gain: 0.17, delay })), ...notes([294, 370, 440, 587, 740], { gap: 0.09, gain: 0.13, hold: 0.8 })]),
+  // The ribbon is drawn round, the lamps go out, and there is a small bell, as in a shop.
+  greenLost: () => [
+    noise('bandpass', 1100, { endFreq: 3400, q: 1.6, duration: 0.7, gain: 0.13, attack: 0.3 }), ...[0.55, 0.7, 0.85].map((delay) => noise('lowpass', 800, { endFreq: 90, duration: 0.12, gain: 0.22, delay })),
+    ...[440, 370, 277, 220].map((freq, i) => ({ type: 'triangle', freq, duration: 0.55, gain: 0.12, delay: 0.62 + i * 0.17 })), { type: 'sine', freq: 1865, duration: 0.9, gain: 0.05, delay: 1.4 },
+  ],
+  // Two snips, and it is theirs again.
+  greenRetaken: () => [...[0, 0.16].flatMap((delay) => [noise('highpass', 3600, { duration: 0.035, gain: 0.2, delay }), noise('highpass', 5200, { duration: 0.03, gain: 0.15, delay: delay + 0.06 })]), ...notes([370, 440, 587, 740, 880], { gap: 0.08, gain: 0.13, hold: 0.7 }).map((note) => ({ ...note, delay: (note.delay ?? 0) + 0.3 }))],
+  // Each of the three big machines, as somebody finds the switch.
+  machineStarted: ({ machine } = {}) => ({
+    // A kettle, then a chimney.
+    weather: [noise('highpass', 1800, { endFreq: 3000, duration: 0.8, gain: 0.1, attack: 0.3 }), { type: 'sine', freq: 740, endFreq: 988, duration: 0.8, gain: 0.07, attack: 0.25 }, ...[0.9, 1.25, 1.55, 1.8].map((delay) => noise('lowpass', 520, { endFreq: 120, duration: 0.24, gain: 0.26, delay }))],
+    // A clunk, and the arc catches.
+    spot: [noise('lowpass', 900, { endFreq: 130, duration: 0.12, gain: 0.34 }), ...[0.2, 0.31, 0.38].map((delay) => noise('bandpass', 3800, { q: 1.5, duration: 0.05, gain: 0.17, delay })), { type: 'sawtooth', freq: 100, duration: 1.3, gain: 0.05, attack: 0.1, delay: 0.42 }, { type: 'sine', freq: 440, endFreq: 1175, duration: 1.1, gain: 0.08, attack: 0.3, delay: 0.42 }],
+    // A ratchet, and a motor that has been asked to lift something.
+    crane: [...[0, 0.09, 0.18, 0.27, 0.36, 0.45].map((delay) => noise('bandpass', 1500, { q: 4, duration: 0.035, gain: 0.17, delay })), { type: 'sawtooth', freq: 48, endFreq: 92, duration: 1.7, gain: 0.12, attack: 0.3, delay: 0.4 }, { type: 'triangle', freq: 310, endFreq: 196, duration: 0.4, gain: 0.07, attack: 0.1, delay: 1.7 }],
+  }[machine] ?? [noise('lowpass', 900, { endFreq: 130, duration: 0.16, gain: 0.3 })]),
   // Mission Control's count, on a radio: a syllable for each number, by its own two notes, and at nothing a long low one.
   countSaid: ({ number = 1, loud } = {}) => {
     const by = loud ? 1 : 0.22;
