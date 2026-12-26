@@ -249,7 +249,7 @@ export class GrowthSystem {
     if (!growth) return;
     const roomId = this.#roomIdAt({ x, z });
     const room = this.#roomOf(roomId);
-    if (room ? room.crept === null : roomId !== null || !hallAt(growth, x, z)) return;
+    if (room ? room.crept === null : roomId !== null || hallAt(growth, x, z)?.left !== 0) return;
     const at = growth.cut.findIndex((each) => each.roomId === roomId && gapTo(each, x, z) <= CUT.same);
     if (at >= 0) {
       const [again] = growth.cut.splice(at, 1);

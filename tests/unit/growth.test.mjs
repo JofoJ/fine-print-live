@@ -3,6 +3,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { installExactMath } from '../../src/net/exactMath.js';
 import { lampWorth } from '../../src/game/botLamp.js';
 import { SLOW_PACE } from '../../src/game/content/convert.js';
 import { CREEP_SECONDS, CUT, GROWN_PACE, HALL_SECONDS, LAMP_REACH, MEND, growthOf, isGrown, lampsOf, newGrowth } from '../../src/game/growth.js';
@@ -300,6 +302,13 @@ test('a hall grows over ten seconds after the last has left it, is slower to wal
   stepFor(sim, HALL_SECONDS + 0.1);
   assert.equal(at(), true);
   assert.equal(sim.game.contestants[0].id, id);
+
+  // Fire clears it too, and in a hall that has not grown there is nothing to clear.
+  sim.growth.cutAt({ x, z });
+  assert.equal(at(), false);
+  const { length } = news;
+  sim.growth.cutAt({ x: 33, z: 57 });
+  assert.equal(news.length, length);
 });
 
 test('a hall with a lit lamp never closes, and to light one opens it', () => {
@@ -438,6 +447,16 @@ test('the bot goes to a lamp if nothing lights the fight, one that is near does,
   assert.equal(pick(growthWith(lamp('a', 1, { lit: true }), lamp('bed', 5, { bed: 'x' }))), 'bed');
   assert.equal(pick({ ...growthWith(lamp('b', 5)), rooms: [] }), null);
   assert.equal(pick(null), null);
+});
+
+test('it asks nothing of Math that two engines answer differently', () => {
+  const exact = {};
+  installExactMath(exact); // those that a page for two has its own of
+  for (const file of ['growth.js', 'botLamp.js']) {
+    const source = readFileSync(new URL(`../../src/game/${file}`, import.meta.url), 'utf8').replace(/\/\*[^]*?\*\/|\/\/.*/g, '');
+    for (const [, name] of source.matchAll(/Math\.(\w+)/g)) assert.ok(exact[name] || ['ceil', 'max', 'min', 'abs', 'floor'].includes(name), `${file}: Math.${name}`);
+    assert.doesNotMatch(source, /\*\*|random|Date|performance/);
+  }
 });
 
 test('a room is won with no lamp touched', () => {

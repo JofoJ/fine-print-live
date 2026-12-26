@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RNG, deriveSeed } from '../core/rng.js';
-import { CUT, HALL_SECONDS, creptIn, newGrowth } from '../game/growth.js';
+import { CREEP_SECONDS, CUT, HALL_SECONDS, creptIn, newGrowth } from '../game/growth.js';
 import { tileKey } from '../world/dungeon.js';
 import { comfort } from './comfort.js';
 import { requireIsHidden } from './hidden.js';
@@ -21,6 +21,8 @@ const EASE = Object.freeze({ lamp: 6, hall: 2.5, cut: 5 }); // of the whole way,
 const TUFTS = 1.3; // to a tile
 /** How far in from its sides a hall shows leaves while it has yet to close, of the way to its middle. It is no slower for it. */
 const WARNING = 0.45;
+/** Once it has got to the middle it goes on by this much, as it is thin at its edge and there is none there. */
+const DEEP = 0.8;
 const NEAREST = 4;
 /** What a hall is called where rooms go by their ids. */
 const HALLS = -1;
@@ -98,8 +100,8 @@ void main() {
   // Leaf by leaf at its edge, and thick from half a metre in.
   float thick = smoothstep(0.0, 0.5, inside);
   if (leaf.y < 0.55 * (1.0 - thick)) discard;
-  vec3 color = mix(vec3(0.012, 0.05, 0.03), mix(vec3(0.03, 0.2, 0.07), vec3(0.16, 0.42, 0.12), leaf.x), step(0.01, leaf.y));
-  color += vec3(0.1, 0.2, 0.04) * (1.0 - smoothstep(0.0, 0.28, inside));
+  vec3 color = mix(vec3(0.006, 0.024, 0.016), mix(vec3(0.014, 0.09, 0.036), vec3(0.075, 0.23, 0.07), leaf.x), step(0.01, leaf.y));
+  color += vec3(0.05, 0.1, 0.02) * (1.0 - smoothstep(0.0, 0.28, inside));
   fragColor = vec4(color, mix(0.72, 0.9, thick));
 }
 `;
@@ -134,7 +136,7 @@ in float vTip;
 flat in float vShade;
 out vec4 fragColor;
 void main() {
-  vec3 color = mix(vec3(0.02, 0.1, 0.05), mix(vec3(0.1, 0.4, 0.12), vec3(0.3, 0.5, 0.12), vShade), vTip);
+  vec3 color = mix(vec3(0.01, 0.045, 0.024), mix(vec3(0.05, 0.21, 0.07), vec3(0.16, 0.28, 0.07), vShade), vTip);
   fragColor = vec4(color, 0.95);
 }
 `;
@@ -146,8 +148,8 @@ in vec4 aLamp; // where, how lit, and whether it is to be seen: 1, or 2 by a bed
 out vec3 vColor;
 void main() {
   float facing = 0.5 + 0.5 * max(0.0, dot(normal, normalize(vec3(-0.35, 0.85, 0.45))));
-  vec3 lit = aLamp.w > 1.5 ? vec3(1.5, 0.95, 0.85) : vec3(1.6, 1.15, 0.5);
-  vColor = aPart > 0.5 ? mix(vec3(0.16, 0.34, 0.3) * (0.6 + facing), lit, aLamp.z) : color * facing * mix(0.8, 1.35, aLamp.z);
+  vec3 lit = aLamp.w > 1.5 ? vec3(1.2, 0.42, 0.3) : vec3(1.3, 0.66, 0.13);
+  vColor = aPart > 0.5 ? mix(vec3(0.02, 0.075, 0.062) * (0.6 + facing), lit, aLamp.z) : color * facing * mix(0.8, 1.35, aLamp.z);
   gl_Position = aLamp.w < 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(position + vec3(aLamp.x, 0.0, aLamp.y), 1.0);
 }
 `;
@@ -201,8 +203,8 @@ function lampShape() {
   const iron = 0x4c5a52;
   const parts = [
     [rod(iron, 0.05, 1.75, [0, 0.875, 0]), rod(iron, 0.19, 0.1, [0, 0.05, 0]), rod(0x9a7a3c, 0.075, 0.07, [0, 1.45, 0]), rod(iron, 0.17, 0.05, [0, 1.76, 0]), rod(iron, 0.19, 0.06, [0, 2.2, 0]),
-      ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => box(iron, [0.03, 0.44, 0.03], [x * 0.12, 1.98, z * 0.12]))],
-    [ball(0xffffff, 0.13, [0, 1.98, 0], [1, 1.3, 1])],
+      ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => box(iron, [0.03, 0.44, 0.03], [x * 0.13, 1.98, z * 0.13]))],
+    [ball(0xffffff, 0.16, [0, 1.98, 0], [1, 1.25, 1])],
   ].map((list, part) => {
     const shape = merged(list);
     shape.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count).fill(part), 1));
@@ -268,6 +270,7 @@ export class GrowthView {
     this.rooms = drawn.rooms.length;
     this.areas = [...drawn.rooms, ...drawn.halls].map(({ id, x, z, width, depth }) => ({ id, x: x + width / 2, z: z + depth / 2, half: Math.min(width, depth) / 2 }));
     this.in = new Float32Array(this.areas.length).fill(-1);
+    this.deep = new Float32Array(this.rooms);
     this.reaches = new Float32Array(this.lamps.length * 3);
     this.cuts = new Float32Array(CUT.most * 4);
     this.lit = new Float32Array(this.lamps.length);
@@ -380,11 +383,12 @@ export class GrowthView {
       const area = this.areas[i];
       if (i < this.rooms) {
         const room = growth.rooms[i];
-        this.in[i] = room.crept === null || this.isHidden(area) ? -1 : creptIn(room);
+        this.deep[i] = room.crept === CREEP_SECONDS ? toward(this.deep[i], DEEP, first ? DEEP : dt * EASE.hall) : 0;
+        this.in[i] = room.crept === null || this.isHidden(area) ? -1 : creptIn(room) + this.deep[i];
         continue;
       }
       const { left } = growth.halls[i - this.rooms];
-      const to = left === null ? 0 : left === 0 ? area.half + 0.01 : WARNING * area.half * (1 - left / HALL_SECONDS);
+      const to = left === null ? 0 : left === 0 ? area.half + DEEP : WARNING * area.half * (1 - left / HALL_SECONDS);
       const now = Math.max(0, this.in[i]);
       const next = first ? to : toward(now, to, dt * EASE.hall * area.half);
       this.in[i] = next > 0 ? next : -1;
