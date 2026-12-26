@@ -336,6 +336,13 @@ export class FieldSystem {
     for (const hazard of [...this.hazards]) this.#updateHazard(ctx, hazard, dt);
   }
 
+  /** End what goes about with a combatant, and what it draws others to: it has just been put somewhere else. */
+  letGo(id) {
+    const isGone = ({ sourceId, follow, path }) => sourceId === id && (follow || path === 'well');
+    for (const zone of this.zones.filter(isGone)) this.events?.emit('zoneEnded', { id: zone.id });
+    for (const list of [this.zones, this.hazards]) list.splice(0, list.length, ...list.filter((field) => !isGone(field)));
+  }
+
   /** Drop everything, with no effect and no event: the floor it was on is gone. */
   clear() {
     this.zones.length = 0;
