@@ -1325,68 +1325,82 @@ body {
   text-align: center;
 }
 
+/* Every floor there is, nine to a row and two rows of them, with where to start in each. The place that is picked is named beside the button. */
 #screens .places {
   display: grid;
-  grid-template-columns: 84px;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: 6px;
-  padding: 8px 12px 10px;
+  grid-template-columns: minmax(0, 1fr) 168px;
+  gap: 14px;
+  padding: 7px 12px 9px;
 }
 
-/* A table: a column for each floor, a row for each kind of place, whose names stand at the left. */
-#screens .places h2 {
-  height: 45px;
-  margin: 0 0 4px;
-  font-size: 13px;
-  letter-spacing: 0;
-  line-height: 15px;
-}
-
-#screens .places h2 span {
-  display: block;
-  color: var(--muted);
-}
-
-#screens .spots,
-#screens .kinds {
+#screens .floors {
   display: grid;
-  grid-auto-rows: 34px;
-  gap: 4px;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-auto-rows: 69px;
+  gap: 7px 8px;
 }
 
-#screens .kinds {
+#screens .floors h2 {
+  display: flex;
+  gap: 5px;
   align-items: center;
-  padding-top: 49px;
-  color: var(--muted);
-  font-size: 14px;
+  height: 34px;
+  margin: 0 0 3px;
+  font-size: 11px;
+  letter-spacing: 0;
+  line-height: 11px;
+}
+
+#screens .floors h2 span {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 22px;
+  background: rgba(255, 224, 168, 0.12);
+  color: var(--gold);
+  font-size: 15px;
+}
+
+#screens .spots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
 }
 
 #screens .spots button {
+  height: 32px;
   min-height: 0;
-  padding: 0 5px;
-  text-align: left;
-}
-
-/* The row says it already; a screen reader is told it here. */
-#screens .spots small {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-#screens .spots strong {
-  display: block;
+  padding: 0;
   font-size: 12px;
-  line-height: 14px;
+  text-align: center;
 }
 
 #screens .places .go {
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: 1fr auto auto;
   gap: 6px;
+}
+
+#screens .places .from {
+  align-self: center;
+  margin: 0;
+  line-height: 1.2;
+}
+
+#screens .places .from small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+#screens .places .from strong {
+  font-size: 14px;
+}
+
+#screens .places .go button {
+  min-height: 0;
+  padding: 5px 0;
 }
 
 #screens .places [data-ui='roll'] {
@@ -1401,18 +1415,10 @@ body {
 
   #screens .places {
     grid-template-columns: minmax(0, 1fr);
-    grid-auto-flow: row;
   }
 
-  #screens .kinds {
-    display: none;
-  }
-
-  #screens .spots small {
-    position: static;
-    width: auto;
-    height: auto;
-    clip-path: none;
+  #screens .floors {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   }
 }
 

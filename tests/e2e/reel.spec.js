@@ -25,10 +25,33 @@ test('the reel puts a finished build at the boss door it was asked for', async (
     return [...covered, ...cut].map(({ textContent }) => textContent);
   })).toEqual([]);
 
+  // Nor is anything with all eighteen floors on it, the last of them with as long a name as there may be.
+  expect(await page.evaluate(() => {
+    const floors = document.querySelector('.places .floors');
+    const copies = Array.from({ length: 18 - floors.children.length }, (_, i) => {
+      const copy = floors.children[i % floors.children.length].cloneNode(true);
+      copy.querySelector('h2').lastChild.data = ' A Name of Twenty-Six Chars';
+      return copy;
+    });
+    floors.append(...copies);
+    const { clientHeight, scrollHeight } = document.getElementById('screens');
+    const box = document.querySelector('.places').getBoundingClientRect();
+    const cut = [...document.querySelectorAll('.places h2, [data-place], .places .from')].filter((each) => {
+      const { bottom, right } = each.getBoundingClientRect();
+      return each.scrollHeight > each.clientHeight + 1 || each.scrollWidth > each.clientWidth + 1 || bottom > box.bottom || right > box.right;
+    });
+    const covered = [...document.querySelectorAll('[data-build]')].filter((card) => card.getBoundingClientRect().bottom > box.top);
+    const count = floors.children.length;
+    copies.forEach((copy) => copy.remove());
+    return { count, scroll: scrollHeight - clientHeight, wrong: [...cut, ...covered].map(({ textContent }) => textContent) };
+  })).toEqual({ count: 18, scroll: 0, wrong: [] });
+
   await page.locator('[data-build=blink]').click();
   await expect(ui(page, 'rundown')).toContainText('Phase Runner');
   await expect(page.locator('[data-place="4-keeper"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(ui(page, 'from')).toContainText('Floor 4');
   await page.locator('[data-place="3-boss"]').click();
+  await expect(ui(page, 'from')).toContainText('Floor 3. The boss');
   await ui(page, 'roll').click();
   await page.waitForFunction(() => Boolean(window.__game));
   const { floorNumber, contestants: [me], hasKey } = await page.evaluate(() => window.__game.state());
