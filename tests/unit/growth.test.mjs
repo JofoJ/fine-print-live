@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { installExactMath } from '../../src/net/exactMath.js';
 import { lampWorth } from '../../src/game/botLamp.js';
 import { SLOW_PACE } from '../../src/game/content/convert.js';
-import { CREEP_SECONDS, CUT, GROWN_PACE, HALL_SECONDS, LAMP_REACH, MEND, growthOf, isGrown, lampsOf, newGrowth } from '../../src/game/growth.js';
+import { CREEP_SECONDS, CUT, GROWN_PACE, HALL_SECONDS, LAMP_REACH, LEAF_COVER, MEND, growthOf, isGrown, lampsOf, newGrowth } from '../../src/game/growth.js';
 import { paceOf, slow } from '../../src/game/pace.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { readSave, saveOf } from '../../src/game/worldSave.js';
@@ -169,6 +169,26 @@ test('a plant mends in growth, and not in the light, nor when it was hurt just n
   assert.equal(mended({ boss: true }), 0);
   assert.equal(mended({ kind: 'lapsed_satellite' }), 0);
   assert.equal(mended({ hp: 1000 }), 500);
+});
+
+test('the leaves take some of a blow at a plant in growth, and none in the light, of what ticks, or for a boss or whoever is no plant', () => {
+  const taken = ({ kind = 'freeze_dried_dinner', lit = false, dot = false, ...more } = {}) => {
+    const { sim, roomId } = inBay();
+    sim.growth.kinds = { freeze_dried_dinner: { plant: true } };
+    stepFor(sim, CREEP_SECONDS);
+    const lamp = lampOf(sim, `${BAY}:west`);
+    if (lit) sim.growth.light(lamp.id);
+    const enemy = monstersIn(sim, roomId).find((each) => each.kind === kind);
+    Object.assign(enemy, { maxHp: 1000, hp: 1000, x: lamp.x, z: lamp.z, guarding: false, weak: [], resist: [], ...more });
+    const told = heard(sim, 'leavesTook');
+    sim.combat.hurt(enemy, { amount: 100, type: 'blunt', x: enemy.x, z: enemy.z, dot });
+    return [1000 - enemy.hp, told.length];
+  };
+  assert.deepEqual(taken(), [100 * LEAF_COVER, 1]);
+  assert.deepEqual(taken({ lit: true }), [100, 0]);
+  assert.deepEqual(taken({ dot: true }), [100, 0]);
+  assert.deepEqual(taken({ boss: true }), [100, 0]);
+  assert.deepEqual(taken({ kind: 'lapsed_satellite' }), [100, 0]);
 });
 
 test('a plant that was hurt mends again two seconds later', () => {
