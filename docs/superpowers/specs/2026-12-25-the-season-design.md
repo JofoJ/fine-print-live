@@ -35,7 +35,7 @@ A clickable mock of the doors and the upgrades: https://claude.ai/artifact/2y7Vg
 | Coaching | Door reward: learn a class skill |
 | Upgrade | Door reward: raise an Addendum's rarity |
 | First Aid | Door reward: get Health back |
-| Royalties | Later: currency kept between runs |
+| Royalties | Currency kept between runs, spent Backstage |
 | Additional Terms | Later: penalties added after winning, for better pay |
 
 The Temp's perk is already called Addendum. It becomes **Footnote** when that class joins the mode.
@@ -257,6 +257,8 @@ rooms and has its own button. With no Encore Addendum it is a plain shockwave th
 | 5. The run | Backstage, mini-boss, safe room, boss, death and renew | Two people play it from the first screen with no help, one of them on a controller |
 | 6. Tune, then test | Joint Ventures and the Term, then eight testers | The pass marks are met, or we know why not |
 
+What a run leaves for the next, Royalties among it, has its own design, built since: `2026-12-26-after-the-run-design.md`.
+
 ## Pass marks
 
 Judgement, not data, and agreed before testing.
@@ -267,5 +269,5 @@ Judgement, not data, and agreed before testing.
 
 ## Left out of the test
 
-Royalties (now proposed in `2026-12-26-after-the-run-design.md`) and Additional Terms, story beyond Clause's lines, two players, Floors 2 and 3, the other classes and
+Additional Terms, story beyond Clause's lines, two players, Floors 2 and 3, the other classes and
 the other four sponsors.

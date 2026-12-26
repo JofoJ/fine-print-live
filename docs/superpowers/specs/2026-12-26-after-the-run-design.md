@@ -1,10 +1,10 @@
 # After the run: design
 
-2026-12-26. For approval. Nothing here is built. What a run of The Season leaves behind for the next one.
+2026-12-26. Approved the same day, all of it, and built. What a run of The Season leaves behind for the next one.
 
 ## The problem
 
-Today a lost run leaves nothing. "Go again" starts the same class and sponsor from zero, and Clause says one of three
+Before this, a lost run left nothing. "Go again" started the same class and sponsor from zero, and Clause said one of three
 lines, picked by the kind of room it ended in.
 
 ## The rule
@@ -63,7 +63,7 @@ a row. Clause uses it in two places, the card and the start of a room. Lines lik
 | Fifth loss in a row | "Five in a row. The audience has started to root for you, which Clause considers a conflict of interest." |
 | First finish | "Clause has reread the contract. It appears you were allowed to do that." |
 
-About 25 lines to begin with. Backstage gets a page that shows the numbers.
+27 lines to begin with. Backstage gets a page that shows the numbers.
 
 ### Royalties
 
@@ -100,7 +100,7 @@ Two kinds of thing, and both are choices. Nothing you can use today gets locked.
 | Catering | One more Healing Potion | 10 |
 | Petty Cash | Start with 60 gold, the price of an early door | 10 |
 | Warm-Up Act | Start with your Encore half full | 15 |
-| Second Reading | Once a run, swap the three on offer for three others | 20 |
+| Second Reading | Once a run, swap the Addenda on offer for three from another sponsor | 20 |
 | Stunt Insurance | Once a run, stand up at 20% Health instead of going down | 25 |
 
 It all comes to 170: about 8 runs at a bot's pace, and perhaps 15 for somebody who mostly falls at the mini-boss. The
@@ -140,13 +140,13 @@ Left and right choose, E or A goes. The rest needs no reading.
 
 ## How it would be built
 
-- **Rules in `src/game`.** `createSim` takes `carry`, plain data like `sponsor` and `term`: the Rerun, the Rematch, the
-  Retainer, the way to start and the file. One function works out the next `carry` from the last one and how the run ended. "Go
+- **Rules in `src/game`.** The contestant has a `file`, plain data: the Rerun, the Rematch, the Retainer, the ways to
+  start and the record. One function works out the next file from the last one and how the run ended. "Go
   again" never leaves the page, so the rules do it, not the screen, and a recording still replays.
 - **The choice of a Rerun is a field on the Intent**, like every other choice.
 - **Much of it is there.** Stunt Insurance is the `standUp` perk. A Rematch uses the Crowd Favorite's sign. The first room
   already lays out three.
-- **One new fact is needed:** the rules do not note who downed you. Only the HUD does.
+- **One new fact was needed:** the rules did not note who downed you. Only the HUD did.
 - **Kept in this browser,** beside your last class and sponsor, with a version number. A damaged file starts afresh.
   Clearing the browser's data loses it. Accounts could hold it later: each contestant there has a place for data.
 - **Two players:** a Rerun and a Retainer are each contestant's own, and a Rematch is the run's.
@@ -157,19 +157,28 @@ Left and right choose, E or A goes. The rest needs no reading.
 | 2 | Rematch | Bots win as often with one open as without, within 5 in 100 |
 | 3 | Royalties, Retainers, other ways to start | No Retainer adds more than 10 wins in 100. If one does, it is weakened |
 
-## One argument against doing step 3 now
+## As built, and what changed
 
-The season's design has a test: do 6 of 8 people start a second run without being told to? A shop is a reason to go
-again that has nothing to do with whether the fights are fun, so it could hide a weak core. Steps 1 and 2 are part of
-the run itself and do less of that. **I would build 1 and 2, let some people play, and then build 3.**
+- **Second Reading brings another sponsor's Addenda.** A sponsor has five in all, so three others of the same one could
+  not be had. It lies on the floor as a fourth thing beside the three, so it needs no key of its own, and says whose it
+  would bring. It is gone once you take an Addendum in that room, and there again in the next that offers any.
+- **The Rerun can be changed Backstage** too. Whoever goes there without picking has the rarest of what they held.
+- **A Rematch is never behind a door with a price.**
+- **Escape goes back Backstage,** as B does on a controller.
 
-## To decide
+## Balance
 
-1. **Bring one Retainer, or stack them?** I recommend one. It keeps strength capped and makes each a choice.
-2. **Does a Rerun come back at common, or at the rarity it had?** I recommend common. At its old rarity a rare one would be
-   the right pick every time.
-3. **Steps 1 and 2 first, or all three at once?** I recommend 1 and 2 first.
-4. **Are the names right?** Rerun, Rematch, Your File, Retainer, and the five Retainers.
+Still being measured with bots. Until the numbers are here, the limits in the table above are aims, not results.
+
+## Settled
+
+1. One Retainer comes along at a time.
+2. A Rerun comes back at common.
+3. All three steps at once. The argument against, still true: the season's design has a test, do 6 of 8 people start a
+   second run without being told to? A shop is a reason to go again that has nothing to do with whether the fights are
+   fun, so it could hide a weak core. **To test the core alone,** have testers start with a fresh browser and do not
+   show them Your File.
+4. The names stand as written.
 
 ## Source
 

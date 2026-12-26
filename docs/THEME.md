@@ -141,6 +141,11 @@ thing.
 | Contestants on File | The screen that lists an account's contestants |
 | New Contestant | The screen where a contestant is made |
 | File Unavailable | The screen a signed-in player sees when their contestants cannot be loaded |
+| Rerun | The Season: an Addendum from a lost run, on offer again in the next first room |
+| Rematch | The Season: a door to the kind of monster that downed you, for a bounty |
+| Your File | The Season: what the show has on a contestant's runs, and the page Backstage that shows it |
+| Royalties | The Season: what a run pays, for subscribers. Spent Backstage |
+| Retainer | The Season: a small advantage bought with Royalties. One comes along on a run |
 | Sign here | The button that starts the floor with the picked contestant |
 
 The rank names and the major quest names are Claude's proposals. They are in
