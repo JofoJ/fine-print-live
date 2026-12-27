@@ -1,8 +1,11 @@
 // The whole state of a sim as plain data, and a short hash of it. Two sims with
 // the same hash are in the same state, and will stay so given the same Intents.
 
-/** Each system describes itself; what no system owns is added here. */
-export function snapshotSim(sim) {
+/**
+ * Each system describes itself; what no system owns is added here. Without the `walls` it leaves out the colliders
+ * and the grid of the ground, which on a large floor are most of the state and most of the work.
+ */
+export function snapshotSim(sim, { walls = true } = {}) {
   const { game, collision, combat, fields, rooms, shortcuts, perks, sponsors, people, pickups, placed, loot, gearPowers, oddPerks, gearDrops, segments, neighbours, ai, floor } = sim;
   const { navGrid } = floor;
   return {
@@ -35,11 +38,13 @@ export function snapshotSim(sim) {
       traps: floor.traps.snapshot(),
       // Doors and chests change both of these as they open. The order of the
       // colliders counts: a body is pushed out of them one after another.
-      colliders: collision.colliders.map((collider) => ({ ...collider })),
-      navGrid: {
-        blocked: navGrid.blocked.join(''),
-        hazardCost: Array.from(navGrid.hazardCost),
-      },
+      ...(walls && {
+        colliders: collision.colliders.map((collider) => ({ ...collider })),
+        navGrid: {
+          blocked: navGrid.blocked.join(''),
+          hazardCost: Array.from(navGrid.hazardCost),
+        },
+      }),
     },
   };
 }
