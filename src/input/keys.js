@@ -11,13 +11,13 @@ export const DEFAULT_KEYS = Object.freeze({
   attack: ['KeyJ', 'KeyF'], // beside WASD's free hand, and beside the arrow keys'
   dodge: ['Space'],
   interact: ['KeyE'],
-  skill1: ['Digit1'],
-  skill2: ['Digit2'],
-  skill3: ['Digit3'],
-  skill4: ['Digit4'],
+  skill1: ['KeyK'], // the skills and the gadget are under the right hand, beside the attack
+  skill2: ['KeyL'],
+  skill3: ['KeyU'],
+  skill4: ['KeyI'],
   swap: ['KeyR'],
   restorative: ['KeyQ'],
-  gadget: ['Digit5'],
+  gadget: ['KeyO'],
   // The rest are the shell's, and are on no Intent.
   prep: ['Tab'],
   map: ['KeyM'],
@@ -51,13 +51,26 @@ export function rebind(keys, action, place, code) {
   return Object.fromEntries(Object.entries(keys).map(([name, codes]) => [name, codes.map(moved)]));
 }
 
-/** The keys out of storage, or as many of them as make sense. */
-export function readKeys(kept) {
-  let keys = DEFAULT_KEYS;
+/** The keys out of storage, or as many of them as make sense. The rest are as they `start`. */
+export function readKeys(kept, start = DEFAULT_KEYS) {
+  let keys = start;
   for (const [action, codes] of Object.entries(DEFAULT_KEYS)) {
     codes.forEach((_, place) => { keys = rebind(keys, action, place, kept?.[action]?.[place]); });
   }
   return keys;
+}
+
+/** Where the skills and the gadget were until they moved beside the attack. */
+const ON_DIGITS = Object.freeze({ skill1: 'Digit1', skill2: 'Digit2', skill3: 'Digit3', skill4: 'Digit4', gadget: 'Digit5' });
+
+/** Keys kept from before that move, with what the player had left on its digit moved too, unless they have its new key in use. */
+export function offDigits(kept) {
+  const keys = readKeys(kept, { ...DEFAULT_KEYS, ...Object.fromEntries(Object.entries(ON_DIGITS).map(([action, code]) => [action, [code]])) });
+  const used = new Set(Object.values(keys).flat());
+  return Object.fromEntries(Object.entries(keys).map(([action, codes]) => {
+    const [next] = DEFAULT_KEYS[action];
+    return [action, codes[0] === ON_DIGITS[action] && !used.has(next) ? [next] : codes];
+  }));
 }
 
 // ---- What is in use ------------------------------------------------------------
@@ -78,12 +91,7 @@ export function usePad(names) {
   pad = names;
 }
 
-/**
- * The Season has keys of its own beside the player's: the skills and the gadget are under the right hand
- * too, beside the attack, unless the player has something else there. There is no second bar in it to
- * swap to, so that key is the Encore's.
- */
-const SEASON_KEYS = Object.freeze({ skill1: 'KeyK', skill2: 'KeyL', skill3: 'KeyU', skill4: 'KeyI', gadget: 'KeyO' });
+/** The Season has the player's keys. There is no second bar in it to swap to, so that key is the Encore's. */
 export function useSeason(on) {
   inSeason = on;
 }
@@ -91,17 +99,11 @@ export function useSeason(on) {
 /** What a key does, or undefined. */
 export function actionOf(code) {
   const action = actions.get(code);
-  if (!inSeason) return action;
-  return action === 'swap' ? 'encore' : action ?? Object.keys(SEASON_KEYS).find((each) => SEASON_KEYS[each] === code);
+  return inSeason && action === 'swap' ? 'encore' : action;
 }
 
-/** The key that is shown for an action: in a season its own, for what the player has left as it was. */
-export function codeFor(action) {
-  if (action === 'encore') return inUse.swap[0];
-  const [code] = inUse[action];
-  const own = inSeason && code === DEFAULT_KEYS[action][0] ? SEASON_KEYS[action] : null;
-  return own && !actions.has(own) ? own : code;
-}
+/** The key that is shown for an action. */
+export const codeFor = (action) => inUse[action === 'encore' ? 'swap' : action][0];
 
 /** The buttons of the pad that is used now, or null. In a season's fight the Encore is where Interact is, and the gadget is on an arrow. */
 const onPad = () => pad && (inSeason ? { ...pad, encore: pad.interact, gadget: '\u2191' } : pad);

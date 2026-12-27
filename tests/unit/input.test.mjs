@@ -58,16 +58,16 @@ test('with the bot on a key takes over and idling hands control back', () => {
 
 test('the digit keys press the four skills and the gadget, Q the restorative', () => {
   const { intent, input, press } = makeInput();
-  press('Digit2');
-  press('Digit4');
+  press('KeyL');
+  press('KeyI');
   input.update(1 / 60);
   assert.deepEqual(intent.skillPressed, [false, true, false, true]);
   assert.equal(intent.gadgetPressed, false);
 
   clearEdges(intent);
-  press('Digit1');
-  press('Digit3');
-  press('Digit5');
+  press('KeyK');
+  press('KeyU');
+  press('KeyO');
   press('KeyQ');
   input.update(1 / 60);
   assert.deepEqual(intent.skillPressed, [true, false, true, false]);
@@ -83,7 +83,7 @@ test('the digit keys press the four skills and the gadget, Q the restorative', (
 test('a key pressed with Cmd, Ctrl or Alt is left to the browser', () => {
   const { intent, input, press } = makeInput();
   for (const modifier of ['metaKey', 'ctrlKey', 'altKey']) {
-    for (const code of ['KeyD', 'Digit1', 'Digit5', 'KeyE']) {
+    for (const code of ['KeyD', 'KeyK', 'KeyO', 'KeyE']) {
       assert.equal(press(code, { [modifier]: true }).defaultPrevented, false, `${modifier} ${code}`);
     }
     input.update(1 / 60);
@@ -172,7 +172,7 @@ test('J and F attack for as long as they are down, as the left button does', () 
 test('nothing pressed on a paused floor happens when it goes on, but what is still held does', () => {
   let paused = true;
   const { intent, input, press, release, pointer } = makeInput({ isPaused: () => paused });
-  for (const code of ['Digit1', 'Space', 'KeyQ', 'KeyJ']) { press(code); release(code); }
+  for (const code of ['KeyK', 'Space', 'KeyQ', 'KeyJ']) { press(code); release(code); }
   pointer('pointerdown', { button: 0 });
   pointer('pointerup', { button: 0 });
   press('KeyW');
@@ -293,19 +293,19 @@ test('a move key tapped between two steps still turns them, for one step', () =>
   assert.deepEqual([intent.moveX, intent.moveZ], [0, 0]);
 });
 
-test('at a question the first three digits are its answers, and no skill is pressed', () => {
+test('at a question the first three skill keys are its answers, and no skill is pressed', () => {
   let asked = { id: 'dot', group: 'hello', answers: [{ choice: 0, text: 'Yes.' }, { choice: 2, text: 'No.' }] };
   const { intent, input, press, release } = makeInput({ questionFor: () => asked });
   const tap = (code) => { press(code); release(code); };
   const step = () => { clearEdges(intent); input.update(1 / 60); return [intent.command, intent.skillPressed.some(Boolean)]; };
-  tap('Digit2');
+  tap('KeyL');
   assert.deepEqual(step(), [{ type: 'answer', speaker: 'dot', group: 'hello', choice: 2 }, false]);
-  tap('Digit3');
+  tap('KeyU');
   assert.deepEqual(step(), [null, false], 'there is no third answer, and nothing is cast by mistake');
-  tap('Digit4');
+  tap('KeyI');
   assert.deepEqual(step(), [null, true]);
   asked = null;
-  tap('Digit1');
+  tap('KeyK');
   assert.deepEqual(step(), [null, true], 'with no question it is a skill again');
 });
 
@@ -457,16 +457,21 @@ function inSeason(t) {
   t.after(() => { useSeason(false); usePad(null); useKeys(DEFAULT_KEYS); });
 }
 
-test('in a season K, L, U and I press the four skills as well, and O the gadget; on the show they press nothing', (t) => {
-  const pressed = () => {
+test('K, L, U and I press the four skills and O the gadget, on the show and in a season alike, and the digits nothing', (t) => {
+  const pressed = (...codes) => {
     const { intent, input, press } = makeInput();
-    for (const code of ['KeyK', 'KeyI', 'KeyO']) press(code);
+    for (const code of codes) press(code);
     input.update(1 / 60);
     return [...intent.skillPressed, intent.gadgetPressed];
   };
-  assert.deepEqual(pressed(), [false, false, false, false, false]);
+  const both = () => {
+    assert.deepEqual(pressed('KeyK', 'KeyI', 'KeyO'), [true, false, false, true, true]);
+    assert.deepEqual(pressed('KeyL', 'KeyU'), [false, true, true, false, false]);
+    assert.deepEqual(pressed('Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'), [false, false, false, false, false]);
+  };
+  both();
   inSeason(t);
-  assert.deepEqual(pressed(), [true, false, false, true, true]);
+  both();
 });
 
 test('the D-pad walks on the show and is for the gadget in a season', () => {
@@ -508,13 +513,13 @@ test('Y on a pad asks for the Encore, but only in a fight of a season', () => {
   }
 });
 
-test('a season names its own keys, but one the player has moved keeps its new place, and a pad its buttons', (t) => {
+test('a season names the same keys and one for the Encore, and a pad its buttons', (t) => {
   inSeason(t);
   assert.deepEqual(namesFor('skills'), ['K', 'L', 'U', 'I']);
   assert.deepEqual(['gadget', 'encore', 'interact', 'choose'].map(nameFor), ['O', 'R', 'E', 'E']);
   useKeys(rebind(rebind(DEFAULT_KEYS, 'skill1', 0, 'KeyZ'), 'dodge', 0, 'KeyL'));
-  assert.deepEqual(namesFor('skills'), ['Z', '2', 'U', 'I'], 'L is the dodge now');
-  assert.deepEqual([actionOf('KeyL'), actionOf('KeyK')], ['dodge', 'skill1']);
+  assert.deepEqual(namesFor('skills'), ['Z', 'Space', 'U', 'I'], 'L is the dodge now');
+  assert.deepEqual([actionOf('KeyL'), actionOf('KeyK')], ['dodge', undefined]);
   usePad(padNames({ id: 'Xbox' }));
   assert.deepEqual(['skill1', 'gadget', 'encore', 'interact', 'choose'].map(nameFor), ['LB', '\u2191', 'Y', 'Y', 'A']);
   useSeason(false);

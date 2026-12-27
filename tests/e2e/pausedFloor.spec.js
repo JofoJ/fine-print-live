@@ -156,7 +156,7 @@ test('what Settings changes over a pause is behind the card at once: larger text
   await again('large text', () => press('text-large'));
   await again('normal text', () => press('text-normal'));
   await page.locator('[data-bind=skill1-0]').click();
-  await again('a key', () => page.keyboard.press('k'));
+  await again('a key', () => page.keyboard.press('z'));
   await page.evaluate(() => { window.__deaf = true; });
   await again('a pad', () => pad.tap(10));
   expect(await paused(page)).toBe(true);

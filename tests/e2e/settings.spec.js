@@ -43,8 +43,8 @@ test('a key is changed, used, swapped and put back, and whatever shows it shows 
   const says = card(page).locator('[data-ui=keys-say]');
   await page.keyboard.press('Escape');
   await page.locator('#pause [data-ui=settings]').click();
-  await bind('skill1-0', 'k');
-  await expect(says).toHaveText('Skill 1 is on K.');
+  await bind('skill1-0', 'z');
+  await expect(says).toHaveText('Skill 1 is on Z.');
   await bind('dodge-0', 'e');
   await expect(says).toHaveText('Dodge is on E. Open, talk, use has Space.');
   await expect(card(page).locator('[data-bind="interact-0"]')).toHaveText('Space');
@@ -53,18 +53,18 @@ test('a key is changed, used, swapped and put back, and whatever shows it shows 
   await expect(says).toContainText('spoken for');
   await page.keyboard.press('Escape');
   await expect(card(page)).toBeVisible();
-  await expect(card(page).locator('[data-bind="gadget-0"]')).toHaveText('5');
+  await expect(card(page).locator('[data-bind="gadget-0"]')).toHaveText('O');
   await page.keyboard.press('Escape');
   const keyOf = (what) => page.locator('#pause .keys li', { hasText: what }).locator('kbd').allInnerTexts();
-  expect([await keyOf(/Skills$/), await keyOf('Dodge'), await keyOf('Open, talk')].map(([first]) => first)).toEqual(['K', 'E', 'Space']);
+  expect([await keyOf(/Skills$/), await keyOf('Dodge'), await keyOf('Open, talk')].map(([first]) => first)).toEqual(['Z', 'E', 'Space']);
   await page.keyboard.press('Escape');
 
-  await expect.poll(async () => (await skillBar(page))[0].key).toBe('K');
+  await expect.poll(async () => (await skillBar(page))[0].key).toBe('Z');
   const casts = () => page.evaluate(() => Object.values(window.__game.state().contestants[0].cooldowns).some((left) => left > 0));
-  await page.keyboard.press('1');
+  await page.keyboard.press('k');
   await page.waitForTimeout(200);
   expect(await casts()).toBe(false);
-  await page.keyboard.press('k');
+  await page.keyboard.press('z');
   await expect.poll(casts).toBe(true);
 
   // They outlast the page, and one button puts them all back.
@@ -74,7 +74,7 @@ test('a key is changed, used, swapped and put back, and whatever shows it shows 
   await page.locator('#pause [data-ui=settings]').click();
   await card(page).locator('[data-ui=keys-back]').click();
   await card(page).locator('[data-ui=settings-done]').click();
-  expect([(await keyOf(/Skills$/)).join(' '), (await keyOf('Dodge'))[0]]).toEqual(['1 2 3 4', 'Space']);
+  expect([(await keyOf(/Skills$/)).join(' '), (await keyOf('Dodge'))[0]]).toEqual(['K L U I', 'Space']);
   assertClean(diag);
 });
 
@@ -131,7 +131,7 @@ test('a pad walks through the first screen, the pause card, the settings and the
 
   // A key is what was used last, so keys are what is shown.
   await page.keyboard.press('n');
-  await expect.poll(async () => (await skillBar(page))[2].key).toBe('3');
+  await expect.poll(async () => (await skillBar(page))[2].key).toBe('U');
   assertClean(diag);
 });
 

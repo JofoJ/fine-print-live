@@ -163,7 +163,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   game.events.on('gearGained', waits);
   game.events.on('gearAdvice', waits);
 
-  // A skill without a key is in hand at the next look, before any gear: a number puts it on one.
+  // A skill without a key is in hand at the next look, before any gear: a skill key puts it on one.
   const keyed = ({ loadout, spare }, id) => loadout.includes(id) || spare.includes(id);
   game.events.on('skillLearned', ({ id, skillId }) => {
     if (id === game.localId && !keyed(me().sheet, skillId)) skillNews = skillId;

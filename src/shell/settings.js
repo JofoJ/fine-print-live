@@ -1,7 +1,7 @@
 // What the player has changed, kept between visits: the keys, and what is easier on the eyes. The sound has a store of its own,
 // in src/audio/settings.js. Nothing here reaches the rules, so two players may differ in all of it.
 
-import { readKeys } from '../input/keys.js';
+import { offDigits, readKeys } from '../input/keys.js';
 
 export const SETTINGS_KEY = 'fine-print-live.settings';
 
@@ -12,10 +12,14 @@ export const CHOICES = Object.freeze({
   text: { calm: 'normal', of: ['normal', 'large'] },
 });
 
-/** What was stored, whatever it is. */
+/** Which keys a player starts with, kept beside those they chose: 2 since the skills left the digits. */
+const LAYOUT = 2;
+
+/** What was stored, whatever it is, with keys from an older layout brought to this one. */
 function read(storage) {
   try {
-    return { ...JSON.parse(storage.getItem(SETTINGS_KEY)) };
+    const kept = { ...JSON.parse(storage.getItem(SETTINGS_KEY)) };
+    return kept.keys && kept.layout !== LAYOUT ? { ...kept, keys: offDigits(kept.keys) } : kept;
   } catch {
     return {}; // Blocked, or not ours.
   }
@@ -38,7 +42,7 @@ export function createSettings({ storage = null, calm = false } = {}) {
   return {
     get now() { return now; },
     set(change) {
-      chosen = { ...chosen, ...change };
+      chosen = { ...chosen, ...change, layout: LAYOUT };
       now = settle();
       try {
         storage.setItem(SETTINGS_KEY, JSON.stringify(chosen));
