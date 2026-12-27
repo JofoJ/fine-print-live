@@ -1,8 +1,14 @@
 // The skill bar along the bottom of the HUD: the icons, their keys and cooldowns, the
-// flash when Hastened takes time off them, and the name of the skill under the mouse.
+// flash when Hastened takes time off them, and the name of the skill under the mouse. To
+// its right, small and under the key that swaps them, are the four of the other bar.
 
 import { canPay, costOf } from '../../game/costs.js';
+import { countersignFor } from '../../game/countersign.js';
+import { shortNameFor } from '../../input/keys.js';
 import { skillById } from '../../game/skills.js';
+import { classColor } from '../classColors.js';
+import { comfort } from '../comfort.js';
+import { drawMark, markOf } from '../contractMarks.js';
 import { drawPixelText, pixelTextHeight, pixelTextWidth } from '../pixelFont.js';
 import { ICON_SIZE, drawSkillIcon } from '../skillIcons.js';
 import { localEntry } from './local.js';
@@ -37,18 +43,21 @@ function cooldownText(left) {
 /**
  * The skill bar, one entry per slot. `cooldown` is the text on the icon and `cooling`
  * the share of the cooldown left; `dim` marks a skill the contestant cannot pay for.
+ * `signs` is the colour it would be Countersigned in if it were pressed now, or null, and `mark`
+ * the shape that says by which contract.
  * `flash` is the seconds left of the bar's flash, which the filled slots show.
  */
-function skillEntries(state, flash, me, keys) {
+function skillEntries(state, flash, me) {
   const entry = localEntry(state);
   if (!entry) return [];
   return entry.loadout.map((id, slot) => {
     const skill = id === null ? null : skillById(id);
-    const key = keys[slot];
+    const key = shortNameFor(`skill${slot + 1}`);
     if (!skill) {
-      return { slot, id: null, key, name: null, level: null, cooldown: null, cooling: 0, dim: true, flash: 0, cost: null };
+      return { slot, id: null, key, name: null, level: null, cooldown: null, cooling: 0, dim: true, signs: null, mark: null, flash: 0, cost: null };
     }
     const left = entry.cooldowns[id] ?? 0;
+    const signer = me && left <= 0 ? countersignFor(me, skill) : null;
     return {
       slot,
       id,
@@ -58,30 +67,56 @@ function skillEntries(state, flash, me, keys) {
       cooldown: cooldownText(left),
       cooling: left / skill.cooldown,
       dim: me ? !canPay(skill, me) : false,
+      signs: classColor(signer),
+      mark: signer ? markOf(me.sheet, signer) : null,
       flash,
       cost: me && skill.cost > 0 ? { pays: skill.pays, text: String(costOf(skill, me.body)) } : null,
     };
   });
 }
 
+const swapKeyWidth = (scale) => pixelTextWidth(shortNameFor('swap'), scale) + scale * 2;
+
 /**
  * Where `count` square slots sit along the bottom of the screen. `cell` is the size of
- * one icon pixel: as large as the HUD's scale allows, and smaller in a narrow window.
+ * one icon pixel: as large as the HUD's scale allows, and smaller in a narrow window. There the
+ * other bar, if there is one, is made room for as well.
  */
-function skillBarSlots(count, { width, height, scale, margin }) {
+function skillBarSlots(count, { width, height, scale, margin }, { withSpare = false } = {}) {
   const frame = scale;
   const gap = 2 * scale;
   const sizeAt = (cell) => ICON_SIZE * cell + frame * 2;
   const widthAt = (cell) => count * sizeAt(cell) + (count - 1) * gap;
   let cell = scale + 1;
-  while (cell > 1 && widthAt(cell) > width - margin * 2) cell -= 1;
+  const besideAt = (cell) => (withSpare ? 3 * scale + swapKeyWidth(scale) + ICON_SIZE * cell + scale * 2 : 0);
+  while (cell > 1 && widthAt(cell) + besideAt(cell) > width - margin * 2) cell -= 1;
   const size = sizeAt(cell);
-  const left = Math.round((width - widthAt(cell)) / 2);
+  const left = Math.round(Math.min((width - widthAt(cell)) / 2, width - margin - besideAt(cell) - widthAt(cell)));
   const y = height - margin - size;
   return {
     cell,
     frame,
     slots: Array.from({ length: count }, (_, i) => ({ x: left + i * (size + gap), y, size })),
+  };
+}
+
+/**
+ * Where the four of the other bar sit: two by two, as tall as the bar at hand, right of it, with
+ * the key that swaps them in a strip of its own before them.
+ */
+function spareSlots({ cell, slots }, { scale }) {
+  const last = slots.at(-1);
+  const small = cell / 2;
+  const frame = scale / 2;
+  const size = ICON_SIZE * small + frame * 2;
+  const keyWidth = swapKeyWidth(scale);
+  const x = last.x + last.size + 3 * scale;
+  const left = x + keyWidth;
+  return {
+    cell: small,
+    frame,
+    key: { x, y: last.y, width: keyWidth, height: last.size },
+    slots: Array.from({ length: 4 }, (_, i) => ({ x: left + (i % 2) * size, y: last.y + Math.floor(i / 2) * size, size })),
   };
 }
 
@@ -91,9 +126,8 @@ export function nameplate({ name, level }) {
 }
 
 export class SkillBar {
-  /** `pointer()` returns where the mouse is, in pixels from the canvas's top left corner, or null. `keys()` names the keys of the four slots. */
-  constructor({ game, pointer, keys = () => ['1', '2', '3', '4'] }) {
-    this.keys = keys;
+  /** `pointer()` returns where the mouse is, in pixels from the canvas's top left corner, or null. */
+  constructor({ game, pointer }) {
     this.game = game;
     this.pointer = pointer;
     this.flashUntil = 0; // when the bar stops flashing
@@ -103,6 +137,12 @@ export class SkillBar {
   clear() {
     this.flashUntil = 0;
     this.refusal = null;
+  }
+
+  /** The other four are at hand now: what was said of the first four is over. */
+  swapped() {
+    this.refusal = null;
+    this.flash();
   }
 
   /** A skill was asked for and could not be used: its slot shakes and says why. */
@@ -136,8 +176,8 @@ export class SkillBar {
     // Rounded, so that the last step of a flash is not left a hair above nothing.
     const flash = Number(Math.max(0, this.flashUntil - this.game.time).toFixed(3));
     const me = this.game.local?.() ?? null;
-    const entries = skillEntries(state, flash, me, this.keys());
-    const { cell, frame, slots } = skillBarSlots(entries.length, layout);
+    const entries = skillEntries(state, flash, me);
+    const { cell, frame, slots } = skillBarSlots(entries.length, layout, { withSpare: Boolean(localEntry(state)?.spare?.some(Boolean)) });
     const at = this.pointer();
     const under = at
       ? slots.findIndex(({ x, y, size }) => at.x >= x && at.x < x + size && at.y >= y && at.y < y + size)
@@ -149,17 +189,64 @@ export class SkillBar {
     };
   }
 
-  /** The skill bar, and the name of the skill under the mouse; returns its top edge. */
+  /** The other bar, or null while there is nothing on it: { cell, frame, key, slots }. */
+  spare(state, layout) {
+    const entry = localEntry(state);
+    if (!entry?.spare?.some(Boolean)) return null;
+    const me = this.game.local?.() ?? null;
+    const { cell, slots: atHand } = this.slots(state, layout);
+    const { slots, ...rest } = spareSlots({ cell, slots: atHand }, layout);
+    const entries = skillEntries({ ...state, contestants: [{ ...entry, loadout: entry.spare }], localId: entry.id }, 0, me);
+    const at = this.pointer();
+    return {
+      ...rest,
+      slots: entries.map((each, i) => {
+        const place = slots[i];
+        const hovered = Boolean(at) && each.name !== null && at.x >= place.x && at.x < place.x + place.size
+          && at.y >= place.y && at.y < place.y + place.size;
+        return { ...each, ...place, hovered };
+      }),
+    };
+  }
+
+  #drawSpare(ctx, state, layout) {
+    const spare = this.spare(state, layout);
+    if (!spare) return null;
+    const { cell, frame, key, slots } = spare;
+    const { scale } = layout;
+    ctx.fillStyle = 'rgba(8,10,16,0.8)';
+    ctx.fillRect(key.x, key.y, key.width, key.height);
+    drawPixelText(ctx, shortNameFor('swap'), key.x + scale, Math.round(key.y + (key.height - pixelTextHeight(scale)) / 2), {
+      scale, color: '#ffe0a8', shadow: null,
+    });
+    for (const { x, y, size, id, cooling, dim, hovered, signs, mark } of slots) {
+      ctx.fillStyle = signs ?? SLOT_FRAME[hovered ? 'hovered' : dim ? 'dim' : cooling > 0 ? 'cooling' : 'ready'];
+      ctx.fillRect(x, y, size, size);
+      if (!drawSkillIcon(ctx, id, x + frame, y + frame, cell, { grey: dim, cooling })) {
+        ctx.fillStyle = '#0c0e14';
+        ctx.fillRect(x + frame, y + frame, size - frame * 2, size - frame * 2);
+      }
+      if (mark) drawMark(ctx, mark, x + size / 2, y + size / 2, Math.max(1, Math.floor(cell)), signs);
+    }
+    return slots.find(({ hovered }) => hovered) ?? null;
+  }
+
+  /** Both bars, and the name of the skill under the mouse; returns their top edge. */
   draw(ctx, state, layout) {
     const { width, height, scale, margin } = layout;
     const { cell, frame, slots } = this.slots(state, layout);
     const textScale = Math.min(scale, cell);
+    const pointedAt = this.#drawSpare(ctx, state, layout);
     let top = height - margin;
-    for (const { x: restX, y, size, id, key, cooldown, cooling, dim, hovered, flash, cost, refusal } of slots) {
+    for (const { x: restX, y, size, id, key, cooldown, cooling, dim, hovered, signs, mark, flash, cost, refusal } of slots) {
       top = Math.min(top, y);
       const shaking = refusal && refusal.age < SHAKE_SECONDS;
       const x = restX + (shaking ? Math.round(Math.sin(refusal.age * 70) * 3 * scale * (1 - refusal.age / SHAKE_SECONDS)) : 0);
-      ctx.fillStyle = refusal ? '#ff6a52' : SLOT_FRAME[hovered ? 'hovered' : dim ? 'dim' : cooling > 0 ? 'cooling' : 'ready'];
+      if (signs) { // A second frame round the first, so that it is seen without looking.
+        ctx.fillStyle = signs;
+        ctx.fillRect(x - scale, y - scale, size + scale * 2, size + scale * 2);
+      }
+      ctx.fillStyle = refusal ? '#ff6a52' : signs ?? SLOT_FRAME[hovered ? 'hovered' : dim ? 'dim' : cooling > 0 ? 'cooling' : 'ready'];
       ctx.fillRect(x, y, size, size);
       // An empty slot, or a skill nobody has drawn yet, is a dark square.
       if (!drawSkillIcon(ctx, id, x + frame, y + frame, cell, { grey: dim, cooling })) {
@@ -187,9 +274,10 @@ export class SkillBar {
       }
       // Over the icon and under the seconds left, which still have to be read.
       if (flash > 0) {
-        ctx.fillStyle = `rgba(255,244,214,${(0.75 * flash / FLASH_SECONDS).toFixed(3)})`;
+        ctx.fillStyle = `rgba(255,244,214,${(0.75 * comfort.flash * flash / FLASH_SECONDS).toFixed(3)})`;
         ctx.fillRect(x, y, size, size);
       }
+      if (mark) drawMark(ctx, mark, x + size / 2, y + scale, scale, signs);
       if (cooldown) {
         drawPixelText(ctx, cooldown, x + size / 2, y + (size - pixelTextHeight(textScale)) / 2, {
           scale: textScale, align: 'center', color: '#fff4d6', shadow: 'rgba(0,0,0,0.9)',
@@ -197,7 +285,7 @@ export class SkillBar {
       }
     }
     // Why a skill did not go off matters more than what one is called.
-    const named = slots.find(({ refusal }) => refusal) ?? slots.find(({ hovered }) => hovered);
+    const named = slots.find(({ refusal }) => refusal) ?? slots.find(({ hovered }) => hovered) ?? pointedAt;
     if (named) {
       const pad = 3 * scale;
       const text = named.refusal?.text ?? nameplate(named);

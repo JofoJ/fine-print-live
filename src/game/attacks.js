@@ -7,12 +7,12 @@ import { contestantOf } from './contestants.js';
 import { applyEffects, castLanded, landedOn } from './effects.js';
 import { modsOf } from './power.js';
 import {
-  CARRIED, canReach, clampToRange, directionTo, inArc, inCircle, inLine, lastFit, lastInSight, linesOf, marksOf, pointAhead,
-  travel,
+  CARRIED, canReach, clampToRange, directionTo, inArc, inCircle, inLine, lastFit, lastInSight, linesOf, marksOf, moverOf,
+  pointAhead, setDown, travel,
 } from './shapes.js';
 
 // A foe counts as ahead of a cast when it is within this angle of the facing.
-const AHEAD_HALF = Math.PI / 3;
+export const AHEAD_HALF = Math.PI / 3;
 // In a season nobody aims by hand, so a narrow attack bends up to this far to the nearest foe ahead.
 const BEND = Math.PI / 9;
 const NARROW = Object.freeze(['projectile', 'beam', 'dash', 'line']);
@@ -178,9 +178,10 @@ function relocate(source, { x, z }) {
 
 function resolveBlink(ctx, { source, record, origin, facing, aim, effects }) {
   const length = Math.min(record.shape.distance, Math.hypot(aim.x - origin.x, aim.z - origin.z));
-  const { x, z } = travel(origin, directionTo(origin, aim, facing), length, {
+  const end = travel(origin, directionTo(origin, aim, facing), length, {
     radius: source.radius, collision: ctx.collision, as: CARRIED,
   });
+  const { x, z } = setDown(ctx.collision, origin, end, source.radius, moverOf(source));
   relocate(source, { x, z });
   source.slipAway?.(SLIP_SECONDS);
   ctx.events?.emit('blink', { id: source.id, fromX: origin.x, fromZ: origin.z, x, z });
@@ -217,6 +218,7 @@ function resolveShadow(ctx, { source, record, origin, facing, aim, effects, stat
   } else {
     to = travel(origin, directionTo(origin, aim, facing), miss, { radius: source.radius, collision: ctx.collision, as: CARRIED });
   }
+  to = setDown(ctx.collision, origin, to, source.radius, moverOf(source));
   relocate(source, to);
   source.slipAway?.(SLIP_SECONDS);
   source.facing = turned;
@@ -236,7 +238,8 @@ function resolveShadow(ctx, { source, record, origin, facing, aim, effects, stat
 function startLeap(ctx, { source, origin, aim }) {
   const cast = contestantOf(ctx.game, source)?.cast;
   if (!cast) throw new TypeError('Only a cast can leap');
-  const end = lastFit(ctx.collision, origin, lastInSight(ctx.collision, origin, aim, { leaving: true }), source.radius);
+  const fit = lastFit(ctx.collision, origin, lastInSight(ctx.collision, origin, aim, { leaving: true }), source.radius);
+  const end = setDown(ctx.collision, origin, fit, source.radius, moverOf(source));
   cast.leap = { fromX: origin.x, fromZ: origin.z, x: end.x, z: end.z, share: 0 };
   return [];
 }
@@ -303,6 +306,10 @@ export function advanceDash(ctx, { source, record, dash, dt }) {
   if (record.trail) leaveTrail(ctx, { source, record, dash, distance: path.distance });
   const results = met.map(({ target, from }) => applyEffects(ctx, { source, target, record, from }));
   const over = path.touched !== null || path.blocked || dash.left <= 1e-6;
+  const cast = contestantOf(ctx.game, source)?.cast; // A hit that ended the cast has set its source down.
+  if (over && cast) {
+    relocate(source, setDown(ctx.collision, { x: cast.fromX, z: cast.fromZ }, source, source.radius, moverOf(source)));
+  }
   if (over || met.length > 0) {
     castLanded(ctx, dash, { source, record, struck: landedOn(met.map(({ target }) => target), results) });
   }
@@ -340,20 +347,30 @@ function layLattice(ctx, { source, record, origin, point, castId }) {
   }
 }
 
+/** How far ahead of whoever swings it the head of a hammer comes down. */
+const HEAD_AT = 1;
+
+/** Send out the ring of a swing that quakes, hit or miss, from where it came down. */
+function quake(ctx, { source, record, origin, facing }) {
+  const { x, z } = lastInSight(ctx.collision, origin, pointAhead(origin, facing, HEAD_AT));
+  ctx.fields.spawnWave({ source, record: record.quake, x, z });
+}
+
 /**
  * Resolve a record once, from `origin` along `facing`; a shape with a range lands
  * at `aim`, which is final, or that far ahead without one. A circle with a range
  * of 0 is centred on `origin`, whatever the aim; any other is pulled back to the
  * last point in sight of `origin`. Returns the result for each combatant it landed
  * on: none yet for a zone, a wave, a projectile, a dash or a leap, which land later.
- * An arc is a swing, and says whether it hit anything. A circle with `marks` lands in
+ * An arc is a swing, and says whether it hit anything; one with a `quake` sends that ring out as well. A circle with `marks` lands in
  * that many places, and the one numbered `harmless` does nothing. `castId` numbers a
  * skill's cast; `state` is what stays with a cast that lands more than once, and
- * `strike` which of its strikes this is.
+ * `strike` which of its strikes this is. A lone projectile bends toward `targetId`, the
+ * foe it is meant for, if it is given one: see aiming.js.
  */
 export function resolveAttack(ctx, {
   source, record, origin, facing, aim = null, comboStep = null, castId = null, state = { castId }, strike = null,
-  harmless = null,
+  harmless = null, targetId = null,
 }) {
   const { shape } = record;
   const onSource = shape.kind === 'circle' && shape.range === 0;
@@ -389,6 +406,7 @@ export function resolveAttack(ctx, {
         const [sine, cosine] = [Math.sin(angle), Math.cos(angle)];
         volley = ctx.fields.spawnProjectile({
           source, record, x: origin.x, z: origin.z, dirX: x * cosine + z * sine, dirZ: z * cosine - x * sine, castId, volley,
+          seeks: angles.length === 1 ? targetId : null,
         }).volley;
       }
       if (record.swing) {
@@ -405,6 +423,7 @@ export function resolveAttack(ctx, {
     default: // The rest land now.
   }
 
+  if (shape.kind === 'cone') ctx.growth?.underCone(record, origin, facing);
   const effects = strike === null ? undefined : strikeEffects(record, strike);
   const given = { source, record, origin, facing, aim: point, effects, state };
   let met;
@@ -432,6 +451,7 @@ export function resolveAttack(ctx, {
     } else {
       ctx.events?.emit('swingMiss', swing);
     }
+    if (record.quake) quake(ctx, { source, record, origin, facing });
   }
   castLanded(ctx, state, { source, record, struck });
   return results;

@@ -3,16 +3,20 @@
 // Nothing runs down while the room is on hold, and a clear or a reset takes all of it away.
 
 import { ITEMS, liveRecord } from './content/index.js';
+import { applySheet } from './contestants.js';
 import { restore } from './effects.js';
 import { interruptWindup } from './enemies.js';
 import { slow } from './pace.js';
-import { countOf } from './pack.js';
+import { addItem, countOf } from './pack.js';
+import { isOnRevolve } from './revolve.js';
+import { nearestOn } from './rooms.js';
 import { travel } from './shapes.js';
 
-/** How far from the doorway's centre an item can land. */
+/** How far an item can land from the doorway's centre, or from the nearest of an edge to whoever throws it. */
 export const LOB_REACH = 4;
 const NEEDS_FREE = 0.4;
 const NEEDS_APART = 0.8;
+const OFF_REVOLVE = 1.6; // Further off than half a line of chalk: what turns would sweep through one.
 const STEP_ON = 0.4; // How near a body's edge comes to have stepped on something.
 const EPSILON = 1e-6;
 
@@ -22,12 +26,15 @@ export const PLACED = Object.freeze({
   stasis_plate: { stun: 3 },
   bottled_puddle: { charges: 3, soaked: 9, slowed: 2 },
   decoy_hologram: { seconds: 20, radius: 6 },
-  warding_chalk: { seconds: 30, length: 3, thickness: 0.16 },
+  warding_chalk: { seconds: 30, length: 3, thickness: 0.16, stops: ['monster'] },
   summoning_circle: { radius: 8, to: 1, speed: 16 },
   fruit_basket: { charges: 3, hp: 25 },
+  washing_line: { seconds: 30, length: 3.4, thickness: 0.3, stops: ['monster', 'effect'] }, // Nobody lobs one: the Big Crane sets it down (machines.js).
   war_banner: { seconds: 60, radius: 3, shielded: 6, every: 0.5 },
 });
 
+/** Whether it stands across the way. */
+const isLine = ({ itemId }) => PLACED[itemId].length !== undefined;
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Why this contestant cannot lob this item there, or null. */
@@ -38,9 +45,10 @@ export function lobProblem(ctx, contestant, { itemId, x, z }) {
   const near = body.alive ? ctx.rooms.onHoldNear(body) : null;
   if (!near) return 'no_door';
   if (!Number.isFinite(x) || !Number.isFinite(z)) return 'outside';
-  if (gapBetween(near.door, { x, z }) > LOB_REACH) return 'too_far';
+  if (gapBetween(nearestOn(near.door, body), { x, z }) > LOB_REACH) return 'too_far';
   if (ctx.rooms.roomAt({ x, z }) !== near.room) return 'outside';
   const free = ctx.collision.isFree(x, z, NEEDS_FREE, { as: 'monster' })
+    && !ctx.game.revolves.some((revolve) => isOnRevolve(revolve, { x, z }, OFF_REVOLVE))
     && ctx.placed.items.every((item) => gapBetween(item, { x, z }) >= NEEDS_APART);
   return free ? null : 'blocked';
 }
@@ -67,7 +75,7 @@ export class PlacedSystem {
     };
     this.nextId += 1;
     this.items.push(item);
-    if (itemId === 'warding_chalk') this.#drawLine(item);
+    if (isLine(item)) this.#drawLine(item);
     this.events.emit('itemPlaced', { id: item.id, itemId, roomId, ownerId, x, z });
     return item;
   }
@@ -82,10 +90,10 @@ export class PlacedSystem {
       .map(({ id, x, z }) => ({ id, x, z, radius: 0.3, reach: PLACED.decoy_hologram.radius, alive: true, dead: false }));
   }
 
-  // ---- A line of chalk ---------------------------------------------------------
+  // ---- A line, of chalk or of washing -------------------------------------------
 
-  #lineOf({ x, z, along }) {
-    const { length, thickness } = PLACED.warding_chalk;
+  #lineOf({ itemId, x, z, along }) {
+    const { length, thickness } = PLACED[itemId];
     return {
       type: 'box', x, z, halfX: (along === 'x' ? length : thickness) / 2, halfZ: (along === 'x' ? thickness : length) / 2,
     };
@@ -93,7 +101,7 @@ export class PlacedSystem {
 
   #drawLine(item) {
     const line = this.#lineOf(item);
-    this.collision.add({ ...line, tag: item.id, stops: ['monster'] });
+    this.collision.add({ ...line, tag: item.id, stops: [...PLACED[item.itemId].stops] });
     this.#blockCells(item);
   }
 
@@ -117,14 +125,14 @@ export class PlacedSystem {
     const grid = this.getNavGrid();
     for (const { ix, iz } of item.cells) grid?.setBlocked(ix, iz, false);
     // Another line may have found some of those cells taken.
-    for (const other of this.items) if (other.itemId === 'warding_chalk') this.#blockCells(other);
+    for (const other of this.items) if (isLine(other)) this.#blockCells(other);
   }
 
   // ---- Going to work -----------------------------------------------------------
 
   #end(item, quietly = false) {
     this.items = this.items.filter((other) => other !== item);
-    if (item.itemId === 'warding_chalk') this.#rubOut(item);
+    if (isLine(item)) this.#rubOut(item);
     if (!quietly) this.events.emit('placedEnded', { id: item.id, itemId: item.itemId, roomId: item.roomId, x: item.x, z: item.z });
   }
 
@@ -258,6 +266,15 @@ export class PlacedSystem {
   /** Take away everything in a room, with no word of it. */
   clearRoom(roomId) {
     for (const item of this.inRoom(roomId)) this.#end(item, true);
+  }
+
+  /** Take away everything in a room that nobody fought in after all: whoever lobbed a thing has it back, if they are here still. */
+  giveBack(roomId) {
+    for (const { ownerId, itemId } of this.inRoom(roomId)) {
+      const owner = this.ctx.game.contestants.find(({ id }) => id === ownerId);
+      if (owner && !this.ctx.game.sandbox) applySheet(this.ctx, owner, addItem(owner.sheet, itemId).sheet);
+    }
+    this.clearRoom(roomId);
   }
 
   /** Take away everything, as a floor is unloaded. Call it while the floor's colliders are still there. */

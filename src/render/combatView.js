@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
+import { comfort } from './comfort.js';
 
 export const STATUS_COLORS = Object.freeze({
   burning: '#ff8a2a',
@@ -22,7 +23,7 @@ const SLOWED_COLOR = '#9fb4c8';
 const MONSTER_LINES = 2;
 
 /** How far above the floor a combatant's label hangs. */
-function labelHeight({ kind, side, boss, bossScale }) {
+export function labelHeight({ kind, side, boss, bossScale }) {
   if (boss) return (LIVE_MONSTERS[kind] ? 1.9 : 2.4) * (bossScale ?? 1.5);
   if (side === 'contestant') return 2;
   return kind === 'rat' ? 1 : 1.7 * (LIVE_MONSTERS[kind]?.scale ?? 1);
@@ -34,7 +35,7 @@ function labelHeight({ kind, side, boss, bossScale }) {
  * the bottom up.
  */
 export function combatLabels(combat) {
-  return combat.combatants().map((target) => {
+  return combat.combatants().filter(({ ebbed }) => !ebbed).map((target) => {
     const lines = Object.keys(target.statuses).map((id) => ({ text: id.toUpperCase(), color: STATUS_COLORS[id] }));
     if (target.kind === 'dummy' && target.name) lines.unshift({ text: target.name, color: NAME_COLOR });
     if (target.slowed > 0) lines.push({ text: 'SLOWED', color: SLOWED_COLOR });
@@ -113,7 +114,7 @@ export class CombatView {
       view.root.visible = target.alive;
       view.root.rotation.z = target.stagger > 0 ? Math.sin(target.stagger * 28) * 0.09 : 0;
       view.flash.visible = target.hitFlash > 0.01;
-      view.flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.32;
+      view.flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.32 * comfort.flash;
       view.flash.scale.setScalar(0.7 + target.hitFlash * 0.25);
     }
     for (const [id, view] of this.views) {

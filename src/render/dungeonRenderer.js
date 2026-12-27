@@ -2,13 +2,19 @@ import * as THREE from 'three';
 import { RNG, deriveSeed } from '../core/rng.js';
 import { tileKey } from '../world/dungeon.js';
 import { summarizePlan } from '../world/templates.js';
+import { buildCountryside } from './countryside.js';
 import { WallCutaway } from './cutaway.js';
 import { lookOf, styleOf } from './floorLooks.js';
 import { FURNITURE, TURNING, furnish } from './furniture.js';
 import { StaticMeshBuilder } from './geometry.js';
 import { edgePieces } from './openEdges.js';
+import { LightPools, poolMaterial } from './lightPools.js';
 import { glowMaterial, merged, solidMaterial } from './paint.js';
+import { glassMesh, paneFrames, paneTiles } from './panes.js';
+import { byPlot } from './plots.js';
+import { RoomLight } from './roomLight.js';
 import { LOWER_DECK, shipOutside } from './shipOutside.js';
+import { tracesOf } from './traces.js';
 import {
   addBanner,
   addBarrel,
@@ -21,6 +27,9 @@ import {
   addPuddle,
   addRubble,
 } from './props.js';
+
+/** The painted light of a lamp in the open: there are more of them than there are real lights to lend. */
+const OUTDOORS = Object.freeze({ y: 2.1, pool: 6.4 });
 
 function shrinkRange(min, max, shrink) {
   if (max - min > shrink * 2 + 0.5) return [min + shrink, max - shrink];
@@ -56,22 +65,24 @@ function addTowers(builder, { wall, roof }, y, { minX, maxX, minZ, maxZ }, margi
 }
 
 /** The night outside, as far as the camera can see past the last room. */
-function addSurroundings(builder, { material, y, towers }, bounds) {
+function addSurroundings(builder, { material, y, towers, across = 6 }, bounds) {
   const { minX, maxX, minZ, maxZ } = bounds;
   const margin = 24 - y; // the lower it is, the more of it is in view
   if (towers) addTowers(builder, towers, y, bounds, margin);
   const width = maxX - minX + margin * 2;
   const depth = maxZ - minZ + margin * 2;
   builder.addPlane(material, width, depth, [(minX + maxX) / 2, y, (minZ + maxZ) / 2], {
-    rotation: [-Math.PI / 2, 0, 0], uvScale: [width / 6, depth / 6], castShadow: false, receiveShadow: true,
+    rotation: [-Math.PI / 2, 0, 0], uvScale: [width / across, depth / across], castShadow: false, receiveShadow: true,
   });
 }
 
 /**
  * The light of a lamp, painted: real ones cost every surface on the screen, and a floor may have dozens.
- * `pool` is how wide it is on the ground, and `y` how high its glow in the air is, if it has one.
+ * `pool` is how wide it is on the ground, and `y` how high its glow in the air is, if it has one. `own` is
+ * the paint of the floor's lamps, for one that has none of its own.
  */
-function addHalo(builder, { x, z, halo: { y = null, pool = 5.4, glow = 'lampGlow', ground = 0 } }) {
+function addHalo(builder, { x, z, halo }, own = 'lampGlow') {
+  const { y = null, pool = 5.4, glow = own, ground = 0 } = halo;
   const painted = { kind: 'basic', castShadow: false, receiveShadow: false, renderOrder: 1 };
   builder.addPlane(glow, pool, pool, [x, ground + 0.014, z], { ...painted, rotation: [-Math.PI / 2, 0, 0] });
   if (y === null) return;
@@ -88,6 +99,22 @@ function addShip(builder, { size, halos }, { deck, side, y }) {
   builder.addPlane(side, width, tall, [x, y + tall / 2, maxZ], { uvScale: [width / 4, 1], castShadow: false });
   builder.addPlane(side, depth, tall, [maxX, y + tall / 2, z], { rotation: [0, Math.PI / 2, 0], uvScale: [depth / 4, 1], castShadow: false });
   for (const at of halos) addHalo(builder, { ...at, halo: { ground: LOWER_DECK + 0.5, pool: 6 } });
+}
+
+/** The floor of a room as far as its walls and no further, row by row of tiles, with its picture lying where it would on the whole. */
+function addFittedFloor(builder, material, room, floorMap) {
+  const isIts = (x, z) => { const tile = floorMap.get(tileKey(x, z)); return tile?.type === 'room' && tile.id === room.id; };
+  for (let z = room.z; z < room.z + room.depth; z += 1) {
+    for (let x = room.x; x < room.x + room.width; x += 1) {
+      if (!isIts(x, z) || isIts(x - 1, z)) continue;
+      let width = 1;
+      while (isIts(x + width, z)) width += 1;
+      const strip = new THREE.PlaneGeometry(width, 1);
+      const uv = strip.getAttribute('uv');
+      for (let i = 0; i < uv.count; i += 1) uv.setXY(i, (x + uv.getX(i) * width) / 4, (uv.getY(i) - z) / 4);
+      builder.add(material, strip, { position: [x + width / 2, 0, z + 0.5], rotation: [-Math.PI / 2, 0, 0], castShadow: false, receiveShadow: true });
+    }
+  }
 }
 
 function addWallGeometry(builder, wall, palette) {
@@ -110,9 +137,10 @@ function addWallGeometry(builder, wall, palette) {
 /**
  * Build the visible floor, walls, props and brazier lights for a generated
  * dungeon from its floor layout. What belongs to rooms alone is in a group of
- * its own, not drawn until `setRoomSeen` says that one of them is seen.
+ * its own, not drawn until `setRoomLook` says that one of them is to be.
  */
 export function buildDungeonWorld({ dungeon, layout, materials }) {
+  const halls = dungeon.halls?.props ?? [];
   const parts = new Map(); // 'room ids' -> { rooms, builder }; no ids for what is always drawn
   const builderFor = (rooms) => {
     const key = rooms.join();
@@ -138,10 +166,19 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     side(depth, -(z + depth / 2), [x + width / 2, y, z], Math.PI / 2);
   };
   const corridorStyle = styleOf(palette);
-  const styleOfWall = (wall) => wallStyle(wall, dungeon.floorMap, styles, corridorStyle);
+  const styleOfWall = (wall) => (wall.roomId !== null && dungeon.world ? styles[wall.roomId] : wallStyle(wall, dungeon.floorMap, styles, corridorStyle));
+
+  // A world has land of its own, and only what is indoors has a floor and walls.
+  const { world = null } = dungeon;
+  const country = world ? buildCountryside({ dungeon, materials }) : null;
+  const drawnWalls = world ? walls.filter(({ roomId }) => roomId !== null) : walls;
 
   // Floor slabs for every room and corridor.
-  for (const room of dungeon.rooms) {
+  for (const room of world ? dungeon.rooms.filter(({ indoors }) => indoors) : dungeon.rooms) {
+    if (palette.fitted) {
+      addFittedFloor(builderFor([room.id]), styles[room.id].floor, room, dungeon.floorMap);
+      continue;
+    }
     builderFor([room.id]).addBox(styles[room.id].floor, [room.width, 0.5, room.depth], [room.cx, -0.25, room.cz], {
       uvScale: [room.width / 4, room.depth / 4],
       castShadow: false,
@@ -155,7 +192,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       });
     }
   }
-  for (const corridor of dungeon.corridors) {
+  for (const corridor of world ? [] : dungeon.corridors) {
     builderFor([]).addBox(palette.corridor, [corridor.width, 0.5, corridor.depth], [
       corridor.x + corridor.width / 2,
       -0.25,
@@ -172,7 +209,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   }
 
   const open = []; // the walls that are a rail or a fence instead
-  for (const wall of walls) {
+  for (const wall of drawnWalls) {
     const style = styleOfWall(wall);
     if (style.edge === 'wall') addWallGeometry(builderFor(wall.rooms), wall, style);
     else {
@@ -184,7 +221,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     const showsSide = [[1, 0], [0, 1]].some(([dx, dz]) => !dungeon.wallSet.has(tileKey(wall.x + dx, wall.z + dz)));
     if (palette.skirt && showsSide) addSkirt(builderFor(wall.rooms), 1, 1, wall.x + 0.5, wall.z + 0.5);
   }
-  if (palette.around) addSurroundings(builderFor([]), palette.around, bounds);
+  if (palette.around && !world) addSurroundings(builderFor([]), palette.around, bounds);
   const ship = palette.around?.ship ? shipOutside(dungeon, bounds) : null;
   if (ship) addShip(builderFor([]), ship, { ...palette.around.ship, y: palette.around.y });
 
@@ -290,23 +327,34 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
 
     for (const prop of plan.props) {
       if (prop.light) lamps.push({ x: prop.x, z: prop.z, ...prop.light });
-      if (prop.halo) addHalo(builder, prop);
+      if (prop.halo) addHalo(builder, prop, palette.glow);
+      else if (world && !room.indoors && prop.light) addHalo(builder, { ...prop, halo: OUTDOORS });
     }
     lightsByRoom.set(room.id, { flameSlots, coldAccents, lamps });
   }
 
+  if (country) {
+    for (const prop of dungeon.props) if (prop.light) addHalo(builderFor([]), { ...prop, halo: OUTDOORS });
+    lightsByRoom.set('country', { flameSlots: [], coldAccents: [], lamps: country.lamps });
+  }
+  for (const prop of halls) if (prop.halo) addHalo(builderFor([]), prop, palette.glow);
+
   const drifting = palette.around?.drifts ? materials.get(palette.around.material).map : null;
+  const sway = 0.12 / (palette.around?.across ?? 6); // of a picture, which is as far on any floor
   const root = new THREE.Group();
   root.name = 'DungeonWorld';
   const meshes = [];
   let propCount = 0;
   const seenRooms = new Set();
   const roomParts = []; // { rooms, group }
+  const furniture = []; // { rooms, casting }, of the rooms and of the halls: the meshes that cast a shadow
+  const roomLight = new RoomLight();
   for (const { rooms, builder } of parts.values()) {
     const built = builder.build(root, `DungeonStatic:${rooms.join()}`);
     meshes.push(...built.meshes);
     propCount += builder.addedCount;
     if (rooms.length === 0) continue;
+    if (rooms.length === 1) roomLight.take(rooms[0], built.meshes);
     built.group.visible = false;
     roomParts.push({ rooms, group: built.group });
   }
@@ -332,16 +380,24 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     addPainted(group, { solid: merged(ship.solid), glow: merged(ship.glow) });
     root.add(group);
   }
+  const glazed = paneTiles(dungeon, (wall) => styleOfWall(wall).edge === 'wall');
+  const isFurniture = ({ type }) => FURNITURE.includes(type);
+  const edgesOf = (rooms) => open.filter((wall) => wall.rooms.join() === rooms.join());
   const places = [
-    ...[...plans.values()].map(({ roomId, props }) => ({ rooms: [roomId], props })), { rooms: [], props: [] },
+    // The halls run all over the floor and a street along all of it, so what is in them is drawn plot by plot, and only where one looks.
+    ...[...plans.values()].flatMap(({ roomId, props }) => {
+      const lists = { pieces: props.filter(isFurniture), edges: edgesOf([roomId]) };
+      return (dungeon.rooms[roomId].kind === 'street' ? byPlot(lists) : [lists]).map((plot) => ({ rooms: [roomId], ...plot }));
+    }),
+    ...byPlot({ pieces: halls.filter(isFurniture), edges: edgesOf([]), panes: glazed }).map((plot) => ({ rooms: [], ...plot })),
   ];
-  for (const { rooms, props } of places) {
-    const pieces = props.filter(({ type }) => FURNITURE.includes(type));
-    const edges = open.filter((wall) => wall.rooms.join() === rooms.join());
-    if (pieces.length + edges.length === 0) continue;
+  for (const { rooms, pieces, edges, panes = [] } of places) {
+    if (pieces.length + edges.length + panes.length === 0) continue;
+    const shapes = edgePieces(edges, dungeon);
+    shapes.solid.push(...paneFrames(panes, glazed));
     const group = new THREE.Group();
     group.name = `Furniture:${rooms.join()}`;
-    addPainted(group, furnish(pieces.filter(({ type }) => !TURNING[type]), edgePieces(edges, dungeon)));
+    addPainted(group, furnish(pieces.filter(({ type }) => !TURNING[type]), shapes));
     for (const piece of pieces.filter(({ type }) => TURNING[type])) {
       const own = new THREE.Group();
       group.add(own);
@@ -351,10 +407,41 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     }
     propCount += pieces.length;
     root.add(group);
+    const casting = [];
+    group.traverse((mesh) => { if (mesh.castShadow) casting.push(mesh); });
+    furniture.push({ rooms, casting });
     if (rooms.length === 0) continue;
+    if (rooms.length === 1) roomLight.take(rooms[0], group.children.filter(({ isMesh }) => isMesh));
     group.visible = false;
     roomParts.push({ rooms, group });
   }
+  const glass = glassMesh(glazed);
+  if (glass) {
+    meshes.push(glass);
+    root.add(glass);
+  }
+  // What a room is before it is cleared, and what it is from then on.
+  const overhead = poolMaterial(materials, 0.24);
+  const changes = new Map(); // room id -> { before, after, pools }
+  for (const room of dungeon.drawn ? dungeon.rooms : []) {
+    const traces = tracesOf(room, plans.get(room.id), dungeon.seed, dungeon.theme?.look);
+    if (!traces) continue;
+    const [before, after] = ['before', 'after'].map((when) => {
+      const { solid, glow } = traces[when];
+      const group = new THREE.Group();
+      group.name = `Traces:${when}:${room.id}`;
+      group.visible = false;
+      addPainted(group, { solid: solid.length ? merged(solid) : null, glow: glow.length ? merged(glow) : null });
+      root.add(group);
+      return group;
+    });
+    // Small things all of them, and a shadow is one more draw.
+    for (const mesh of [...before.children, ...after.children]) mesh.castShadow = false;
+    roomLight.take(room.id, [...before.children, ...after.children]);
+    const pools = new LightPools({ parent: after, material: overhead, spots: traces.lights, name: `Overhead:${room.id}` });
+    changes.set(room.id, { before, after, pools });
+  }
+  const looks = new Map(); // room id -> { look, since, snap, done }
   const cutaway = new WallCutaway({
     tallWalls: tallWalls.flatMap((wall) => {
       const { edge, wall: plain, upper, every, cap } = styleOfWall(wall);
@@ -364,6 +451,15 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     materials,
     parent: root,
   });
+  if (country) {
+    root.add(country.group);
+    // Houses and canvas give way to whoever is behind them when the walls do.
+    const lower = cutaway.update.bind(cutaway);
+    cutaway.update = (x, z, dt = 0, options = {}) => {
+      country.look(x, z, dt, options);
+      return lower(x, z, dt, options);
+    };
+  }
 
   let staticTriangles = 0;
   for (const mesh of meshes) staticTriangles += mesh.geometry.getAttribute('position').count / 3;
@@ -373,6 +469,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
 
   return {
     group: root,
+    country,
     lightsByRoom,
     cutaway,
     stations: [...plans.values()].flatMap(({ roomId, stations }) => stations.map((station) => ({ ...station, roomId }))),
@@ -381,22 +478,64 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     staticMeshes: meshes.length,
     staticTriangles,
     propCount,
-    setRoomSeen(roomId, seen) {
-      if (seenRooms.has(roomId) === seen) return;
-      if (seen) seenRooms.add(roomId);
+    onDeck: ship?.taken,
+    /**
+     * Draw a room as it now is: null for not at all, or a look of `lookOfRoom` (glimpse.js). The change comes
+     * over it bit by bit, or with `snap` at once, as for one that was won before the floor was loaded.
+     */
+    setRoomLook(roomId, look, { snap = false } = {}) {
+      if ((looks.get(roomId)?.look ?? null) === look) return;
+      if (look) looks.set(roomId, { look, since: null, snap, done: false });
+      else looks.delete(roomId);
+      if (look) seenRooms.add(roomId);
       else seenRooms.delete(roomId);
       for (const { rooms, group } of roomParts) group.visible = rooms.some((id) => seenRooms.has(id));
-      cutaway.setRoomSeen(roomId, seen);
+      const change = changes.get(roomId);
+      if (change) {
+        change.before.visible = look === 'glimpsed' || look === 'seen';
+        change.after.visible = look === 'cleared' || look === 'played';
+        if (look === 'played') change.pools.levels.forEach((_, i) => change.pools.set(i, 0));
+      }
+      roomLight.aim(roomId, look, snap);
+      cutaway.setRoomSeen(roomId, look !== null);
     },
-    /** What moves by itself: the sea, and the carousel. */
+    /**
+     * The room that is lit by the lantern alone, or null. The lantern draws all that casts a shadow six times over,
+     * so where rooms are seen through glass, what stands outside this one casts none meanwhile. Its walls still do.
+     */
+    setDarkRoom(roomId) {
+      if (!palette.fitted) return;
+      for (const { rooms, casting } of furniture) {
+        for (const mesh of casting) mesh.castShadow = roomId === null || rooms.includes(roomId);
+      }
+    },
+    /** What moves by itself: the sea, the carousel, and the lights of a room that has just been cleared. */
     animate(time) {
+      roomLight.animate(time);
+      for (const [roomId, now] of looks) {
+        const pools = changes.get(roomId)?.pools;
+        if (now.look !== 'cleared' || now.done || !pools) continue;
+        now.since ??= time;
+        // One after another, each with a stutter as it catches.
+        pools.levels.forEach((_, i) => {
+          const on = now.snap ? 1 : Math.min(1, Math.max(0, (time - now.since - 0.35 - i * 0.2) / 0.5));
+          pools.set(i, on > 0 && on < 1 && Math.sin(on * 40) < -0.2 ? on * 0.2 : on);
+        });
+        now.done = pools.levels.every((level) => level === 1);
+      }
       for (const { mesh, speed } of turning) mesh.rotation.y = time * speed;
-      drifting?.offset.set((time * 0.012) % 1, Math.sin(time * 0.35) * 0.02);
+      country?.animate(time);
+      drifting?.offset.set((time * 0.012) % 1, Math.sin(time * 0.35) * sway);
     },
     hiddenRooms: () => dungeon.rooms.map(({ id }) => id).filter((id) => !seenRooms.has(id)),
     dispose() {
       for (const mesh of meshes) mesh.geometry.dispose();
+      country?.dispose();
       cutaway.dispose();
+      roomLight.dispose();
+      for (const { pools } of changes.values()) pools.dispose();
+      overhead.dispose();
+      glass?.material.dispose();
       for (const material of Object.values(paints)) material.dispose();
     },
   };

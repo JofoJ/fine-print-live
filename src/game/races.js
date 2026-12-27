@@ -1,38 +1,34 @@
-// The five races a contestant can be, as the screens and the server read them,
+// The races a contestant can be, as the screens and the server read them,
 // built from the content. A race is a frozen record; with no race, nothing changes.
 
 import { deepFreeze } from '../core/freeze.js';
-import { PERKS, RACES as CONTENT } from './content/index.js';
+import { CLASSES, PERKS, RACES as CONTENT } from './content/index.js';
 import { dodgeDiscountOf } from './derive.js';
 import { createStats } from './stats.js';
 
-/** The colors of a race's own parts on the model. A human has none. */
-const TONES = {
-  mallrat: { main: '#eaa6a6', shade: '#a85c68' },
-  gargoyle: { main: '#a2acb8', shade: '#66707e' },
-  mothfolk: { main: '#fff0d0', shade: '#a07848' },
-  bog_goblin: { main: '#5ac86e', shade: '#35914c' },
-};
-
 function perkOf(id) {
   const {
-    name, text, resist = [], weak = [], immune = [], dodge = 0, xpMult = 1, priceMult = 1,
+    name, text, drawback, resist = [], weak = [], immune = [], dodge = 0, xpMult = 1, priceMult = 1,
   } = PERKS[id];
   return {
-    id, name, text, resist, weak, immune, dodgeDiscount: dodgeDiscountOf(dodge), xpMult, priceMult,
+    id, name, text, drawback, resist, weak, immune, dodgeDiscount: dodgeDiscountOf(dodge), xpMult, priceMult,
   };
 }
 
-/** `stats` holds only the changes. */
+/** The live class that only this race may sign for, or null. */
+const ownClass = (raceId) => Object.values(CLASSES).find(({ live, races }) => live && races?.includes(raceId))?.id ?? null;
+
+/** `stats` holds only the changes, `cls` the class of its own, and `tones` the colors of its own parts on the model. */
 export const RACES = deepFreeze(Object.fromEntries(Object.values(CONTENT)
-  .filter((race) => race.starter)
-  .map(({ id, name, text, stats, perk }) => [id, {
-    id, name, text, stats: { ...stats }, perk: perkOf(perk), tones: TONES[id] ?? null,
+  .filter(({ order }) => order !== null)
+  .sort((a, b) => a.order - b.order)
+  .map(({ id, name, text, stats, perk, tones }) => [id, {
+    id, name, text, stats: { ...stats }, perk: perkOf(perk), tones, cls: ownClass(id),
   }])));
 
 export const RACE_IDS = Object.freeze(Object.keys(RACES));
 
-/** The record, or null. The id may come from outside, so only the five count. */
+/** The record, or null. The id may come from outside, so only these count. */
 export function raceById(id) {
   return typeof id === 'string' && Object.hasOwn(RACES, id) ? RACES[id] : null;
 }

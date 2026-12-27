@@ -23,6 +23,10 @@ won takes 11 to 12 minutes at the median. The losses are spread over Floors 2 an
 person, so this compares classes and floors and does not say how hard a run is. **Not settled:** a bot that wins still
 has about 2,000 gold it had no use for, so the last safe room could sell something dear.
 
+With the live game merged in, 48 more runs finished 21: the Bouncer 12 of 16, the Pyromancer 7 and the Stunt Double 2. The
+last is luck more than change. On the same 28 seeds the Stunt Double finished 8 before the merge and 7 after it, about one
+run in four, so it is the hardest of the three classes and was before. The strength of the monsters is as it was.
+
 ## Eight sponsors, each about one thing
 
 - All eight can be picked Backstage for the first room. Before, there were four.

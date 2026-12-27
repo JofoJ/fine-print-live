@@ -18,6 +18,15 @@ test('monsters have more Health for two, and less again when one leaves', () => 
   assert.ok(Math.abs(monster.hp / monster.maxHp - 0.5) < 0.05);
 });
 
+test('a kind may have a Health of its own for two, and keeps to it when one leaves', () => {
+  const [one, two] = [1, 2].map((count) => simFor(count, { floor: 12 }));
+  const [alone, together] = [one, two].map((sim) => [...sim.floor.enemies.enemies.values()].find(({ kind }) => kind === 'the_receiver'));
+  assert.ok(healthFactor(2, 'the_receiver') > healthFactor(2));
+  assert.equal(together.maxHp, Math.round(alone.maxHp * healthFactor(2, 'the_receiver')));
+  two.game.removeContestant('c2');
+  assert.ok(Math.abs(together.maxHp - alone.maxHp) <= 1);
+});
+
 test('a hit stops the clock for one alone and not for two', () => {
   const [one, two] = [simFor(1, { fixture: true }), simFor(2, { fixture: true })];
   for (const { game } of [one, two]) game.triggerHitPause(0.05);
@@ -72,6 +81,21 @@ test('one who leaves in the middle of a fight leaves nothing broken behind', () 
   step(sim, 12); // Its zones, bolts and Burning run out, and what it Taunted finds somebody else.
   assert.equal(game.contestants.length, 1);
 });
+
+for (const [name, left] of [['still falling', 0.5], ['on the floor', -5]]) {
+  test(`one who leaves with a live drop ${name} takes it with them, and the other plays on`, () => {
+    const sim = createSim({ seed: 'leaver', fixture: true, contestants: [null, null] });
+    const { game, sponsors } = sim;
+    const entry = { kind: 'item', itemId: 'healing_potion', count: 1 };
+    const dropFor = (contestantId) => ({ id: `drop_${contestantId}`, contestantId, sponsorId: 'grubb', entry, x: 50, z: 50, left });
+    sponsors.drops.push(dropFor('c1'), dropFor('c2'));
+    sponsors.lent.c2 = { slot: 'restorative', was: null, itemId: 'healing_potion' };
+    game.removeContestant('c2');
+    step(sim, 10);
+    assert.deepEqual(sponsors.drops.map(({ id }) => id), ['drop_c1'], 'only the drop of the one who stays');
+    assert.deepEqual(sponsors.lent, {});
+  });
+}
 
 test('one who is down when the other takes the stairs comes along, on their feet', () => {
   const sim = simFor(2);

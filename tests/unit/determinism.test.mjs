@@ -17,6 +17,7 @@ function drive(sim, tick) {
   i.dodgePressed = tick % 97 === 0;
   i.interactPressed = tick % 31 === 0;
   i.restorativePressed = tick % 211 === 0;
+  i.leavePressed = tick % 149 === 0;
 }
 
 /**

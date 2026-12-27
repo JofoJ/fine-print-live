@@ -2,6 +2,7 @@
 // the last floor Clause's verdict. It is drawn from state; the stairs themselves are the
 // interact key, which its button presses.
 
+import { deskCalls } from '../game/careers.js';
 import { FLOORS } from '../world/floors/index.js';
 import { oneOf, resultsLines } from '../render/hud/cards.js';
 import { button, el } from './dom.js';
@@ -13,7 +14,8 @@ import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { ROYALTIES, WARES, whyNotBuy } from '../game/seasonFile.js';
 import { RETAINERS } from '../game/content/live/retainers.js';
 import { cardLine } from './fileLines.js';
-import { classOf, crestIcon, key } from './panels/kit.js';
+import { ARROWS, arrowsMoveIn } from './moveFocus.js';
+import { classOf, classWords, crestIcon, keyFor } from './panels/kit.js';
 
 /** What Clause makes of a run of The Season that was not finished, by the kind of room it ended in, where it remembers nothing worth saying. */
 const LOST = Object.freeze({
@@ -38,10 +40,22 @@ export function verdict(name, subscribers) {
   return VERDICTS.findLast(([from]) => subscribers >= from)[1].replaceAll('{name}', name);
 }
 
-/** `beaten` has the bosses beaten this run, by floor number. `downedBy()` names whoever ended it, or gives null. `command` gives the contestant's Intent one. `toReel` goes to the Highlight Reel, or is null. */
-export function createResultsCard({ parent, game, press, again, toReel = null, beaten = new Map(), downedBy = () => null, command = () => {} }) {
+/**
+ * `toReel` goes to the Highlight Reel, or is null. `toWorlds` goes back to the list from a saved world,
+ * which is not run again once it is finished; null in any other game.
+ * Of The Season alone: `downedBy()` names whoever ended the run, or gives null, and `command` gives the contestant's Intent one.
+ */
+export function createResultsCard({ parent, game, press, again, toReel = null, toWorlds = null, downedBy = () => null, command = () => {} }) {
   const root = el('div', { id: 'results', hidden: true, role: 'dialog', 'aria-label': 'Results', data: { ui: 'results' } });
   parent.append(root);
+  // What does not fit is under the buttons: up and down go to it where there is no button that way.
+  let from = null;
+  root.addEventListener('keydown', () => { from = document.activeElement; }, true);
+  arrowsMoveIn(root);
+  root.addEventListener('keydown', ({ code }) => {
+    const page = root.querySelector('section');
+    if (from === document.activeElement && ARROWS[code]?.[1]) page?.scrollBy({ top: ARROWS[code][1] * page.clientHeight * 0.4 });
+  });
   let drawnFor = null;
   let finish = null; // the finish on show, which holds a model
 
@@ -55,13 +69,13 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
     const back = Object.values(sheet.addenda).filter((addendum) => file.lost.includes(addendum.id))
       .sort((a, b) => file.lost.indexOf(a.id) - file.lost.indexOf(b.id)).map((addendum) => {
         const { name: title, sponsor, kind } = readAddendum(addendum);
-        const pick = el('button', { type: 'button', data: { ui: `rerun-${addendum.id}` } }, crestIcon(SPONSORS[sponsor]), el('strong', {}, title, ' ', key('E')), el('span', {}, kind));
+        const pick = el('button', { type: 'button', data: { ui: `rerun-${addendum.id}` } }, crestIcon(SPONSORS[sponsor]), el('strong', {}, title, ' ', keyFor('choose')), el('span', {}, kind));
         pick.addEventListener('click', () => command({ type: 'rerun', addendum: addendum.id }));
         return pick;
       });
     const on = back[0] ?? button('results-on', 'Go again', { className: 'primary' });
     if (back.length === 0) {
-      on.append(' ', key('E'));
+      on.append(' ', keyFor('choose'));
       on.addEventListener('click', press);
     }
     const other = again ? button('results-new', again.text) : null;
@@ -105,17 +119,21 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
     const audience = state.contestants.find(({ id }) => id === state.localId)?.audience ?? { subscribers: 0, peak: 0 };
     const facts = [
       ['Slain', number(state.slain)], ['Gold carried', number(state.gold)],
-      ['Subscribers', number(audience.subscribers)], ['Most watched', number(audience.peak)],
+      ['Subscribers', number(audience.subscribers)],
+      // A saved world does not keep it, so there it would be the most of this visit alone.
+      ...(toWorlds ? [] : [['Most watched', number(audience.peak)]]),
     ];
-    const on = button('results-on', next ? 'Take the stairs down' : won ? `Go again as ${name}` : 'Run it again', { className: 'primary' });
-    on.append(' ', key('E'));
-    on.addEventListener('click', press);
+    const goOn = next ? 'Take the stairs down' : toWorlds ? 'Back to your worlds' : won ? `Go again as ${name}` : 'Run it again';
+    const on = button('results-on', goOn, { className: 'primary' });
+    on.append(' ', keyFor('interact'));
+    on.addEventListener('click', toWorlds && !next ? toWorlds : press);
     const other = again && !next ? button('results-new', again.text) : null;
     other?.addEventListener('click', again.go);
     root.classList.toggle('won', won);
     if (won) {
       const reel = toReel ? button('results-reel', 'The Highlight Reel') : null;
       reel?.addEventListener('click', toReel);
+      const beaten = new Map(game.beaten.map((each) => [each.floor, each.name]));
       finish = finishOf({
         me, name, beaten, verdict: verdict(name, audience.subscribers), actions: [on, reel, other].filter(Boolean),
         facts: [...facts, ['Times down', number(state.deaths)]],
@@ -129,10 +147,11 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
       el('p', { className: 'stamp-mark' }, 'Cleared'),
       el('small', {}, `Floor ${state.floorNumber}: ${FLOORS[state.floorNumber]?.name ?? 'Unlisted'}`),
       el('h2', {}, 'Floor cleared'),
-      el('p', { className: 'who' }, `${name}, level ${sheet.level}${classOf(sheet) ? ` ${classOf(sheet).name}` : ', unsigned'}`),
+      el('p', { className: 'who' }, `${name}, level ${sheet.level}${classWords(sheet) ? ` ${classWords(sheet)}` : ', unsigned'}`),
       el('dl', {}, ...facts.map(([what, value]) => el('div', {}, el('dt', {}, what), el('dd', {}, value)))),
       next ? el('p', { className: 'next' }, 'Next: ', el('strong', {}, `Floor ${next.number}, ${next.name}`)) : null,
-      next && !sheet.cls ? el('p', { className: 'next' }, 'The Career Fair is downstairs. ', el('strong', {}, 'Have a pen ready.')) : null,
+      next && deskCalls(sheet, next.number, next) ? el('p', { className: 'next' }, 'The Career Fair is downstairs. ',
+        el('strong', {}, sheet.cls ? 'It would like a second signature.' : 'Have a pen ready.')) : null,
       el('div', { className: 'actions' }, on, other)));
     root.hidden = false;
     on.focus({ preventScroll: true });

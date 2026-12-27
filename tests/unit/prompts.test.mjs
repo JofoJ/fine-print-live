@@ -3,7 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { promptFor } from '../../src/shell/prompts.js';
+import { addUse, grantXp, newSheet } from '../../src/game/sheet.js';
+import { sheetToGoIn } from '../../src/game/worldSave.js';
+import { isNew, promptFor } from '../../src/shell/prompts.js';
 
 const quiet = { live: false, atCurtain: false, health: 1, hasFood: true };
 const fight = { ...quiet, live: true };
@@ -41,4 +43,14 @@ test('once a blow has been seen coming, dodging out of the red comes before all 
   assert.equal(promptFor(done, { ...quiet, warned: true }), 'hit', 'and waits for the next fight');
   done.add('red');
   assert.equal(promptFor(done, { ...fight, warned: true }), 'hit');
+});
+
+test('who is new goes by what they have done, not by the level a world gave them', () => {
+  const start = newSheet('human');
+  assert.equal(isNew(start), true);
+  assert.equal(isNew(sheetToGoIn(null, 'human', 9)), true);
+  assert.equal(isNew({ ...start, gold: 12 }), true, 'gold is only walking');
+  assert.equal(isNew(grantXp(start, 1).sheet), false);
+  const [skill] = Object.keys(start.skills);
+  assert.equal(isNew(addUse(start, skill)), false);
 });

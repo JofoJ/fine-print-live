@@ -64,7 +64,11 @@ class MinHeap {
   }
 }
 
+const PATCH = 4; // metres along each side of what a way is straightened by, see `#worldAt`
+
 export class NavGrid {
+  #patches = null; // only while a way is being straightened
+
   constructor({
     bounds,
     cellSize = 0.5,
@@ -86,6 +90,8 @@ export class NavGrid {
     this.blocked = new Uint8Array(this.cols * this.rows);
     this.hazardCost = new Float32Array(this.cols * this.rows).fill(1);
     this.lastQuery = null;
+    this.areas = null; // For each cell the area it is in, once there is one.
+    this.fenced = new Set();
   }
 
   get length() {
@@ -124,6 +130,34 @@ export class NavGrid {
     return this.hazardCost[this.index(ix, iz)] > 1.01;
   }
 
+  /**
+   * Mark an area by a number: `holds(x, z)` says what is in it, and it is asked of no place outside `square`, a room's
+   * `x`, `z`, `width` and `depth`, if there is one. A way may be asked for that stays `within` the area.
+   */
+  fence(area, holds, square = { x: this.minX, z: this.minZ, width: Infinity, depth: Infinity }) {
+    this.areas ??= new Int16Array(this.length).fill(-1);
+    this.fenced.add(area);
+    const from = this.worldToCell(square.x, square.z);
+    const to = this.worldToCell(square.x + square.width, square.z + square.depth);
+    for (let iz = from.iz; iz <= to.iz; iz += 1) {
+      for (let ix = from.ix; ix <= to.ix; ix += 1) {
+        const { x, z } = this.cellToWorld(ix, iz);
+        if (holds(x, z)) this.areas[this.index(ix, iz)] = area;
+      }
+    }
+  }
+
+  /** Whether a cell is out of bounds, blocked, or not in the area. One that has no fence keeps nobody in. */
+  #isShut(ix, iz, within) {
+    return this.isBlocked(ix, iz) || (this.fenced.has(within) && this.areas[this.index(ix, iz)] !== within);
+  }
+
+  /** Whether a trap reaches here. */
+  isHazardAt(x, z) {
+    const { ix, iz } = this.worldToCell(x, z);
+    return this.isHazard(ix, iz);
+  }
+
   setBlocked(ix, iz, value = true) {
     if (!this.inBounds(ix, iz)) return false;
     this.blocked[this.index(ix, iz)] = value ? 1 : 0;
@@ -154,9 +188,10 @@ export class NavGrid {
     this.clearance = clearance;
     this.blocked.fill(0);
     for (let iz = 0; iz < this.rows; iz += 1) {
+      const row = collision.alongRow(this.cellToWorld(0, iz).z, clearance);
       for (let ix = 0; ix < this.cols; ix += 1) {
         const { x, z } = this.cellToWorld(ix, iz);
-        if (!collision.isFree(x, z, clearance)) this.blocked[this.index(ix, iz)] = 1;
+        if (!row.isFree(x, z, clearance)) this.blocked[this.index(ix, iz)] = 1;
       }
     }
     return this.getInfo();
@@ -172,8 +207,8 @@ export class NavGrid {
     return this.getInfo();
   }
 
-  #nearestWalkable(ix, iz, maxRadius = 8) {
-    if (this.inBounds(ix, iz) && !this.isBlocked(ix, iz)) return { ix, iz };
+  #nearestWalkable(ix, iz, within, maxRadius = 8) {
+    if (!this.#isShut(ix, iz, within)) return { ix, iz };
     for (let radius = 1; radius <= maxRadius; radius += 1) {
       let best = null;
       let bestDistance = Infinity;
@@ -182,7 +217,7 @@ export class NavGrid {
           if (Math.max(Math.abs(dx), Math.abs(dz)) !== radius) continue;
           const nx = ix + dx;
           const nz = iz + dz;
-          if (!this.inBounds(nx, nz) || this.isBlocked(nx, nz)) continue;
+          if (this.#isShut(nx, nz, within)) continue;
           const distance = dx * dx + dz * dz;
           if (distance < bestDistance) {
             bestDistance = distance;
@@ -203,10 +238,27 @@ export class NavGrid {
   }
 
   /**
+   * The collision world to ask about a point. Straightening a way asks about hundreds of them, so for that long each
+   * patch of the floor has a world of its own, with only what a circle in the patch can touch.
+   */
+  #worldAt(x, z, clearance) {
+    if (!this.#patches) return this.collision;
+    const [px, pz] = [Math.floor(x / PATCH), Math.floor(z / PATCH)];
+    const key = px * 65536 + pz;
+    let patch = this.#patches.get(key);
+    if (!patch) {
+      const reach = Math.hypot(PATCH, PATCH) / 2 + clearance + 0.01; // A hair to spare for rounding.
+      patch = this.collision.around((px + 0.5) * PATCH, (pz + 0.5) * PATCH, reach);
+      this.#patches.set(key, patch);
+    }
+    return patch;
+  }
+
+  /**
    * Collision- and hazard-checked line of sight used for string pulling.
    * Hazard cells are treated as blocked so smoothing never cuts through traps.
    */
-  lineOfSight(a, b, { allowHazards = false, clearance = this.clearance } = {}) {
+  lineOfSight(a, b, { allowHazards = false, clearance = this.clearance, within = null } = {}) {
     const dx = b.x - a.x;
     const dz = b.z - a.z;
     const distance = Math.hypot(dx, dz);
@@ -217,7 +269,7 @@ export class NavGrid {
     const start = this.worldToCell(a.x, a.z);
     const end = this.worldToCell(b.x, b.z);
     const cellClear = (ix, iz) => {
-      if (this.isBlocked(ix, iz)) return false;
+      if (this.#isShut(ix, iz, within)) return false;
       if (!allowHazards && this.isHazard(ix, iz)) return false;
       return true;
     };
@@ -264,16 +316,20 @@ export class NavGrid {
     // the grid clearance alone might miss).
     if (this.collision) {
       const steps = Math.max(1, Math.ceil(distance / (this.cellSize * 0.25)));
+      // Asked by itself, a line has no patches: what is near it is picked out once, not at each point. A hair to spare for rounding.
+      const near = this.#patches ? null : this.collision.around?.(a.x + dx / 2, a.z + dz / 2, distance / 2 + clearance + 0.01);
       for (let i = 0; i <= steps; i += 1) {
         const t = i / steps;
-        if (!this.collision.isFree(a.x + dx * t, a.z + dz * t, clearance)) return false;
+        const x = a.x + dx * t;
+        const z = a.z + dz * t;
+        if (!(near ?? this.#worldAt(x, z, clearance)).isFree(x, z, clearance)) return false;
       }
     }
     return true;
   }
 
   /**
-   * Find a path from start to goal.
+   * Find a path from start to goal, or one that stays `within` a fenced area.
    *
    * @returns {{
    *   points: {x:number,z:number}[], cells: {ix:number,iz:number}[],
@@ -286,12 +342,13 @@ export class NavGrid {
     smooth = true,
     allowHazards = false,
     clearance = this.clearance,
+    within = null,
   } = {}) {
     if (!start || !goal) throw new TypeError('findPath requires start and goal');
     const startCell = this.worldToCell(start.x, start.z);
     const goalCell = this.worldToCell(goal.x, goal.z);
-    const startWalkable = this.#nearestWalkable(startCell.ix, startCell.iz);
-    const goalWalkable = this.#nearestWalkable(goalCell.ix, goalCell.iz);
+    const startWalkable = this.#nearestWalkable(startCell.ix, startCell.iz, within);
+    const goalWalkable = this.#nearestWalkable(goalCell.ix, goalCell.iz, within);
     if (!startWalkable || !goalWalkable) {
       this.lastQuery = { reached: false, partial: false, expanded: 0, length: 0, points: 0, cost: Infinity };
       return {
@@ -352,10 +409,10 @@ export class NavGrid {
       for (const [dx, dz, multiplier] of CARDINALS) {
         const nx = currentX + dx;
         const nz = currentZ + dz;
-        if (this.isBlocked(nx, nz)) continue;
+        if (this.#isShut(nx, nz, within)) continue;
         // No corner cutting: a diagonal step requires both orthogonal cells open.
         if (dx !== 0 && dz !== 0) {
-          if (this.isBlocked(currentX + dx, currentZ) || this.isBlocked(currentX, currentZ + dz)) continue;
+          if (this.#isShut(currentX + dx, currentZ, within) || this.#isShut(currentX, currentZ + dz, within)) continue;
         }
         const nextIdx = this.index(nx, nz);
         if (closed[nextIdx]) continue;
@@ -405,7 +462,7 @@ export class NavGrid {
     // Use the real start/goal when they are valid and reachable from the cell.
     const startAdjusted = startWalkable.ix !== startCell.ix || startWalkable.iz !== startCell.iz;
     if (points.length > 0 && this.#pointIsFree(start, clearance)) {
-      if (points.length === 1 || this.lineOfSight(start, points[1] ?? points[0], { allowHazards, clearance })) {
+      if (points.length === 1 || this.lineOfSight(start, points[1] ?? points[0], { allowHazards, clearance, within })) {
         points[0] = { x: start.x, z: start.z };
       }
     }
@@ -414,18 +471,19 @@ export class NavGrid {
     const lastIndex = points.length - 1;
     if (points.length > 0 && this.#pointIsFree(goal, clearance)) {
       const previous = lastIndex > 0 ? points[lastIndex - 1] : points[0];
-      if (lastIndex === 0 || this.lineOfSight(previous, goal, { allowHazards, clearance })) {
+      if (lastIndex === 0 || this.lineOfSight(previous, goal, { allowHazards, clearance, within })) {
         points[lastIndex] = { x: goal.x, z: goal.z };
       }
     }
 
     if (smooth && points.length > 2) {
+      this.#patches = new Map(); // Nothing is moved, added or taken away until the way is straight.
       const simplified = [points[0]];
       let anchor = 0;
       while (anchor < points.length - 1) {
         let farthest = anchor + 1;
         for (let candidate = points.length - 1; candidate > anchor + 1; candidate -= 1) {
-          if (this.lineOfSight(points[anchor], points[candidate], { allowHazards, clearance })) {
+          if (this.lineOfSight(points[anchor], points[candidate], { allowHazards, clearance, within })) {
             farthest = candidate;
             break;
           }
@@ -434,6 +492,7 @@ export class NavGrid {
         anchor = farthest;
       }
       points = simplified;
+      this.#patches = null;
     }
 
     let length = 0;

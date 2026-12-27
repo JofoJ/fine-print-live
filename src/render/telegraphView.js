@@ -5,10 +5,12 @@
 import * as THREE from 'three';
 import { moveOf } from '../game/content/live/monsters.js';
 import { risingOf, sweepsOf, telegraphOf } from '../game/telegraph.js';
+import { comfort } from './comfort.js';
 import { requireIsHidden } from './hidden.js';
 import { createEdges, fitEdges } from './roomEdges.js';
+import { DANGER } from './sides.js';
 
-const HARM = '#ff4326';
+const HARM = DANGER;
 const HELP = '#54f0a0';
 const SAFE = '#fff2c0';
 const HEIGHT = 0.045;
@@ -96,14 +98,14 @@ export class TelegraphView {
       mesh.material.color.set(color);
     }
     base.scale.set(across, 1, along);
-    base.material.opacity = area.kind === 'ring' ? 0.8 : 0.2 + 0.1 * progress;
+    base.material.opacity = area.kind === 'ring' ? 0.8 : 0.26 + 0.1 * progress; // Seen on the palest floor there is.
     // A strip fills along its length, a donut all at once, and anything else from its middle.
     const donut = area.kind === 'donut';
     const grown = donut ? 1 : progress;
     fill.scale.set(area.kind === 'strip' ? across : across * grown, 1, along * grown);
     fill.material.opacity = donut ? 0.42 * progress * progress : 0.34;
     if (flash > 0) {
-      base.material.opacity = 0.75 * flash;
+      base.material.opacity = 0.75 * flash * comfort.flash;
       fill.material.opacity = 0;
     }
   }

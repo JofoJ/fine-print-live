@@ -8,13 +8,15 @@ import { cssColor } from '../../render/crests.js';
 import { changeWords, deskOf, notesFor, numbersApart, skillWords } from '../deskWords.js';
 import { el } from '../dom.js';
 import { greetingOf, heldOf } from '../sponsorLines.js';
-import { crestIcon, key, portraitIcon, skillIcon } from './kit.js';
+import { crestIcon, keyFor, portraitIcon, skillIcon } from './kit.js';
 
 /** A text with its numbers and what they count set apart: they are what one is chosen by. */
 const marked = (text) => numbersApart(text).map((part, i) => (i % 2 ? el('b', {}, part) : part));
+/** The slots with a key of their own, by the action it is for. */
+const PRESSED = Object.freeze({ Attack: 'attack', Dodge: 'dodge', Encore: 'encore' });
 const TAGS = Object.freeze({ new: 'New', raise: 'Rarer', swap: 'Swap' });
 
-export function offerPanel({ sim, game, me, send, close, input }) {
+export function offerPanel({ sim, game, me, send, close }) {
   const desk = () => sim.floor.interactables.deskInReach(me().body);
   /** The line stays as it is while the same one is behind the desk. */
   let greeted = null; // { from, line }
@@ -27,10 +29,6 @@ export function offerPanel({ sim, game, me, send, close, input }) {
     return greeted.line;
   }
 
-  const slotKey = (slot) => {
-    const names = input.keyNames();
-    return { Attack: names.attack ?? 'J', Encore: names.encore }[slot] ?? null;
-  };
   const pips = (rarity) => el('span', { className: 'pips', 'aria-hidden': 'true' }, ...RARITIES.map((_, i) => el('i', { className: i <= rarity ? 'on' : '' })));
   const card = ({ id, rerun }, className, parts) => el('button', {
     type: 'button', className: `offer-card ${className}`, data: { ui: `take-${id}`, key: id, offer: id }, onclick: () => send({ type: 'takeOffer', offerId: id }),
@@ -39,10 +37,9 @@ export function offerPanel({ sim, game, me, send, close, input }) {
   function addendumCard(offer, held, showWhose) {
     const { addendum } = offer;
     const { name, sponsors, slot, rarity, does, aside } = readAddendum(addendum);
-    const pressed = slotKey(slot);
     const change = changeWords(addendum, held);
     return card(offer, `is-${rarity}`, [
-      el('span', { className: 'slot' }, el('b', {}, slot), pressed ? key(pressed) : null,
+      el('span', { className: 'slot' }, el('b', {}, slot), PRESSED[slot] ? keyFor(PRESSED[slot]) : null,
         rarity === 'joint' || showWhose ? el('span', { className: 'whose' }, ...sponsors.map((id) => crestIcon(SPONSORS[id]))) : null),
       el('span', { className: 'words' },
         el('span', { className: 'title' }, el('strong', { data: { rarity } }, name), el('em', { data: { rarity } }, rarity === 'joint' ? sponsors.map((id) => SPONSORS[id].short).join(' and ') : rarity),
@@ -84,7 +81,7 @@ export function offerPanel({ sim, game, me, send, close, input }) {
     title: 'On the desk',
     first: '.offer-card',
     holds: true,
-    data: () => ({ offers: desk().map(({ id, from, addendum, skillId, redraw, rerun }) => ({ id, from, addendum, skillId, redraw, rerun })), held: me().sheet.addenda ?? {}, pad: input.keyNames().interact }),
+    data: () => ({ offers: desk().map(({ id, from, addendum, skillId, redraw, rerun }) => ({ id, from, addendum, skillId, redraw, rerun })), held: me().sheet.addenda ?? {} }),
     draw({ offers, held }) {
       if (offers.length === 0) return [];
       const whose = deskOf(offers);
@@ -103,8 +100,8 @@ export function offerPanel({ sim, game, me, send, close, input }) {
           el('footer', {},
             swap ? el('button', { type: 'button', data: { ui: 'redraw', key: 'redraw' }, onclick: () => send({ type: 'takeOffer', offerId: swap.id }) },
               crestIcon(SPONSORS[swap.redraw.sponsor]), el('span', {}, el('strong', {}, RETAINERS.second_reading.name), ` Send these back, for three from ${SPONSORS[swap.redraw.sponsor].short}. Once a run.`)) : null,
-            el('span', { className: 'hint' }, key(input.keyNames().interact === 'E' ? 'E' : 'A'), ' take it'),
-            el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, key(input.keyNames().interact === 'E' ? 'Esc' : 'B'), ' Think it over'))));
+            el('span', { className: 'hint' }, keyFor('choose'), ' take it'),
+            el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, keyFor('back'), ' Think it over'))));
       page.style.setProperty('--accent', accent);
       return [page];
     },

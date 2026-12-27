@@ -122,8 +122,28 @@ test('nothing in a panel is smaller than 14 pixels', async ({ page }) => {
   }
 });
 
+test('a list too long for its panel scrolls, and no card is squashed under its own words', async ({ page }) => {
+  const trinkets = 'two_tailed_coin,left_earbud,dragonscale_fob,borrowed_heart,ring_everything,static_keychain,grounding_crystal,prophecy_chip,wizard_bookmark,probation_familiar';
+  await openTestRoom(page, { query: `&race=mothfolk&class=electrician&level=30&gear=${trinkets}` });
+  await page.keyboard.press('Tab');
+  const prep = panel(page, 'prep');
+  /** The cards whose words run past their own edge, and whether the list has more than it can show. */
+  const list = () => prep.locator('.list').evaluate((node) => ({
+    squashed: [...node.querySelectorAll('.row')].filter((row) => row.scrollHeight > row.clientHeight + 1).map((row) => row.innerText),
+    scrolls: node.scrollHeight > node.clientHeight,
+  }));
+  await expect.poll(list, 'skills').toEqual({ squashed: [], scrolls: true });
+
+  await prep.locator('[data-tab="gear"]').click();
+  for (const slot of ['trinket1', 'trinket2']) {
+    await prep.locator(`[data-gear="${slot}"]`).click();
+    await expect(prep.locator(`[data-gear="${slot}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(list, slot).toEqual({ squashed: [], scrolls: true });
+  }
+});
+
 test('the Career Fair offers five contracts, asks once, and signs one with its first skills', async ({ page }) => {
-  const diag = await openFile(page, { query: '?seed=fair&floor=2', map: 'office' });
+  const diag = await openFile(page, { query: '?seed=fair', map: '3' });
   await page.evaluate(() => {
     const { act, telemetry } = window.__game;
     const { x, z } = telemetry().interactables.stations.find(({ station }) => station === 'careers');
@@ -142,9 +162,9 @@ test('the Career Fair offers five contracts, asks once, and signs one with its f
   await chosen.locator('[data-ui="sign"]').click();
 
   // Esc goes back to the table, not out of the fair.
-  await expect(page.locator('.binding')).toBeVisible();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.binding')).toBeHidden();
+  await expect(page.getByRole('alertdialog')).toBeHidden();
   expect((await me(page)).cls).toBe(null);
 
   await chosen.locator('[data-ui="sign"]').click();

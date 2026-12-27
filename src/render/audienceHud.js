@@ -7,7 +7,7 @@ import { CROWD_ACTS } from '../game/content/live/crowdActs.js';
 import { DARES } from '../game/content/live/dares.js';
 import { SPONSORS } from '../game/content/live/sponsors.js';
 import { dareGold } from '../game/dares.js';
-import { drawPixelText, pixelTextHeight, pixelTextWidth } from './pixelFont.js';
+import { drawPixelText, pixelTextWidth } from './pixelFont.js';
 
 const HIGHLIGHT_SECONDS = 1.8;
 const HIGHLIGHTS_SHOWN = 3;

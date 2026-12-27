@@ -1,12 +1,14 @@
 // Where the things that a cleared room offers lie: side by side, each on free floor.
 
-/** So far apart, no nearer than `least`, and each with so much floor to itself. */
-const OFFERS = Object.freeze({ apart: 2.2, least: 1.7, free: 0.5, step: 0.5, reach: 4 });
+/** How far apart they are to lie. */
+export const APART = 2.2;
+/** No nearer than `least`, and each with so much floor to itself. */
+const OFFERS = Object.freeze({ least: 1.7, free: 0.5, step: 0.5, reach: 4 });
 
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** The free spot of a room nearest a point, clear of those taken; or the point. */
-function spotNear({ rooms, collision }, want, roomId, taken) {
+export function spotNear({ rooms, collision }, want, roomId, taken) {
   const { step, reach, free, least } = OFFERS;
   const steps = Math.round(reach / step);
   let best = null;
@@ -25,7 +27,7 @@ function spotNear({ rooms, collision }, want, roomId, taken) {
 export function layOut(ctx, roomId, { x, z }, things) {
   const laid = [];
   things.forEach((thing, i) => {
-    laid.push({ ...thing, ...spotNear(ctx, { x: x + (i - (things.length - 1) / 2) * OFFERS.apart, z }, roomId, laid) });
+    laid.push({ ...thing, ...spotNear(ctx, { x: x + (i - (things.length - 1) / 2) * APART, z }, roomId, laid) });
   });
   return laid;
 }

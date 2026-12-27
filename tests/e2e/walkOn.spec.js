@@ -26,9 +26,10 @@ test('somebody plays with no account, nothing is sent, and one press goes on aga
   // Enter is enough: the button to play has the focus.
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'NEW CONTESTANT' })).toBeFocused();
-  await ui(page, 'create').click();
-  await expect(ui(page, 'message')).toHaveText('Pick a race.');
+  await ui(page, 'next').click();
+  await expect(ui(page, 'race-message')).toHaveText('Pick a race.');
   await page.locator('button[data-race=bog_goblin]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Pip');
   await ui(page, 'create').click();
   await floorStarted(page);
@@ -55,6 +56,7 @@ test('a walk-on goes back to the first screen, and need not give a name', async 
   await expect(page.locator('[data-screen="sign-in"]')).toBeVisible();
   await ui(page, 'play').click();
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await ui(page, 'create').click();
   await floorStarted(page);
   expect((await contestant(page)).name).toMatch(/^Contestant \d{4}$/);

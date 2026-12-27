@@ -2,6 +2,7 @@
 // pixel font, so the game needs no image file. A `.` shows the icon's back colour.
 
 import { CLASS_ICONS } from './classIcons.js';
+import { stamp } from './stamps.js';
 
 export const ICON_SIZE = 16;
 
@@ -692,30 +693,41 @@ export function wipeCovers(col, row, cooling) {
   return share >= 1 - cooling;
 }
 
-/**
- * Draw a skill's icon as a square of `ICON_SIZE * cell` pixels. Returns false, having
- * drawn nothing, when the skill has no icon.
- */
-export function drawSkillIcon(ctx, id, x, y, cell, { grey: greyed = false, cooling = 0 } = {}) {
-  const found = iconFor(id);
-  if (!found) return false;
-  const tint = greyed ? grey : (color) => color;
-  ctx.fillStyle = tint(found.back);
+function drawCells(ctx, { back, rows }, x, y, cell, tint) {
+  ctx.fillStyle = tint(back);
   ctx.fillRect(x, y, ICON_SIZE * cell, ICON_SIZE * cell);
-  found.rows.forEach((row, r) => {
+  rows.forEach((row, r) => {
     for (let c = 0; c < ICON_SIZE; c += 1) {
       if (row[c] === '.') continue;
       ctx.fillStyle = tint(ICON_PALETTE[row[c]]);
       ctx.fillRect(x + c * cell, y + r * cell, cell, cell);
     }
   });
-  if (cooling > 0) {
-    ctx.fillStyle = WIPE_COLOR;
-    for (let r = 0; r < ICON_SIZE; r += 1) {
-      for (let c = 0; c < ICON_SIZE; c += 1) {
-        if (wipeCovers(c, r, cooling)) ctx.fillRect(x + c * cell, y + r * cell, cell, cell);
-      }
+}
+
+/** `joined` draws cells side by side as one: only where no seam would show between them. */
+function drawWipe(ctx, x, y, cell, cooling, joined) {
+  ctx.fillStyle = WIPE_COLOR;
+  for (let r = 0; r < ICON_SIZE; r += 1) {
+    for (let c = 0; c < ICON_SIZE; c += 1) {
+      if (!wipeCovers(c, r, cooling)) continue;
+      const from = c;
+      while (joined && c + 1 < ICON_SIZE && wipeCovers(c + 1, r, cooling)) c += 1;
+      ctx.fillRect(x + from * cell, y + r * cell, (c + 1 - from) * cell, cell);
     }
   }
+}
+
+/**
+ * Draw a skill's icon as a square of `ICON_SIZE * cell` pixels. Returns false, having
+ * drawn nothing, when the skill has no icon. `once` is for a picture that is kept: it needs no stamp.
+ */
+export function drawSkillIcon(ctx, id, x, y, cell, { grey: greyed = false, cooling = 0, once = false } = {}) {
+  const found = iconFor(id);
+  if (!found) return false;
+  const tint = greyed ? grey : (color) => color;
+  const stamped = !once && stamp(ctx, `icon ${id} ${greyed}`, x, y, ICON_SIZE, ICON_SIZE, cell, (cells) => drawCells(cells, found, 0, 0, 1, tint));
+  if (!stamped) drawCells(ctx, found, x, y, cell, tint);
+  if (cooling > 0) drawWipe(ctx, x, y, cell, cooling, stamped);
   return true;
 }

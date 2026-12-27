@@ -1,7 +1,17 @@
-// Gear that makes a way of playing rather than bigger numbers, for Floors 2 and 3. Each
+// Gear that makes a way of playing rather than bigger numbers, for Floors 2 and 3; what
+// lateGear.js has for Floors 4 to 6, blocksGear.js for Floor 7, backstageGear.js for Floor 8, lastGear.js for Floor 9, undertowGear.js for Floor 10 and orbitGear.js for Floor 11 and holdingGear.js for Floor 12 is joined to it here. Each
 // piece has one perk; `ways` says which ways of playing it pays, and CLASS_WAYS which ways
 // a class plays in, besides its damage types and stats, which gearFit.js reads off its
 // skills. The perks are read through `derive` like any other.
+
+import { BACKSTAGE_PERKS, BACKSTAGE_PIECES } from './backstageGear.js';
+import { BLOCKS_PERKS, BLOCKS_PIECES } from './blocksGear.js';
+import { GLASSHOUSE_PERKS, GLASSHOUSE_PIECES } from './glasshouseGear.js';
+import { HOLDING_PERKS, HOLDING_PIECES } from './holdingGear.js';
+import { LAST_PERKS, LAST_PIECES } from './lastGear.js';
+import { LATE_PERKS, LATE_PIECES } from './lateGear.js';
+import { ORBIT_PERKS, ORBIT_PIECES } from './orbitGear.js';
+import { UNDERTOW_PERKS, UNDERTOW_PIECES } from './undertowGear.js';
 
 const PRICES = { 2: { uncommon: 90, rare: 180 }, 3: { uncommon: 160, rare: 320, epic: 700 } };
 
@@ -10,6 +20,14 @@ const piece = (id, name, floor, kind, rarity, perk, ways, stats, text, rest = {}
 });
 
 const PIECES = [
+  piece('occupied_boots', 'Boots, Still Occupied', 2, 'feet', 'rare', 'understudy', ['dodge', 'hurt', 'opener', 'heal'], { charm: 1, reflex: 1 },
+    'Whoever is in there already knows the steps, and is waiting for you to miss one.'),
+  piece('undertow_sandals', 'Sandals With a Tide', 2, 'feet', 'rare', 'low_tide', ['dodge', 'crowd', 'soaked', 'stun'], { reflex: 1, smarts: 1 },
+    'High water is at six and at half past. Please dry the floor behind you.'),
+  piece('used_orrery', 'Orrery, Slightly Used', 2, 'trinket', 'rare', 'in_orbit', ['kill', 'crowd', 'hurt', 'dot'], { reflex: 1, brawn: 1 },
+    'Three of the planets are missing. The other three have been sharpened.'),
+  piece('megaphone_helm', 'Helm With a Megaphone', 2, 'head', 'rare', 'carrying_voice', ['third', 'thorns', 'echo', 'crit'], { brawn: 1, charm: 1 },
+    'Tested in a library. It is no longer a library.'),
   piece('ember_jar', 'Jar of Angry Embers', 2, 'trinket', 'uncommon', 'short_temper', ['third', 'burning'], { smarts: 1 },
     'Kept angry for freshness. Do not apologize to them. They can tell.'),
   piece('pocket_raincloud', 'Raincloud, Housebroken', 2, 'trinket', 'uncommon', 'local_shower', ['soaked'], { reflex: 1 },
@@ -46,20 +64,43 @@ const PIECES = [
     'Swing gently. Breathe through your mouth. Do not breathe through your mouth.'),
   piece('storm_mantle', 'Mantle of Loose Storms', 3, 'body', 'rare', 'loose_storms', ['cast', 'soaked'], { smarts: 3 },
     'The storms are no longer attached. They have asked to stay on as consultants.'),
+  piece('ceremonial_cuffs', 'Handcuffs, Ceremonial', 3, 'trinket', 'epic', 'joined_parties', ['ailments', 'cast', 'crit', 'shield'], { charm: 2, smarts: 2 },
+    'They were cut from a longer ribbon at the opening of something regrettable.'),
   piece('pocket_star', 'Star, Not Fully Grown', 3, 'trinket', 'epic', 'growing_pains', ['kill', 'crowd'], { smarts: 2, brawn: 2 },
     'Keep away from children, curtains, and any planet you are fond of.'),
 ];
 
-export const BUILD_GEAR = Object.fromEntries(PIECES.map((gear) => [gear.id, gear]));
+export const BUILD_GEAR = Object.fromEntries([...PIECES, ...LATE_PIECES, ...BLOCKS_PIECES, ...BACKSTAGE_PIECES, ...LAST_PIECES, ...UNDERTOW_PIECES, ...ORBIT_PIECES, ...HOLDING_PIECES, ...GLASSHOUSE_PIECES].map((gear) => [gear.id, gear]));
 
 /**
  * `leaves` is what the third swing leaves on whoever it hits. A `trigger` goes off at a
- * moment, `on` a dodge, a kill, a cast or a heal, at most once in `every` seconds: a burst
+ * moment, `on` a dodge, a kill, a cast, a heal, a swap of bars, an item used or a hit
+ * taken, at most once in `every` seconds: a burst
  * of `power` within `radius`, or with `bolts` a bolt at each of so many enemies within it.
  * One `on` a heal deals `share` of what was healed. Without a `type` it is of the first
  * damage type its wearer's class deals. No trigger sets off a combo, a crit or a leech.
  */
 const PERKS = {
+  understudy: {
+    name: 'Understudy', understudy: { every: 4, seconds: 3, power: 1.1 },
+    text: 'A dodge leaves a likeness of you behind. Monsters go for it, and it bursts among them. It has learned all your lines.',
+  },
+  low_tide: {
+    name: 'Low Tide', dragBack: { every: 2.5 },
+    text: 'A dodge drags the enemies near you to where you left from. Swim between the flags.',
+  },
+  in_orbit: {
+    name: 'In Orbit', orbit: { power: 0.35, more: 2, most: 8 },
+    text: 'A kill sets three blades circling you for 5 seconds, and each kill keeps them circling longer. Keep your arms inside.',
+  },
+  carrying_voice: {
+    name: 'Carrying Voice', carry: { power: 0.9 },
+    text: 'Your third swing sends a wall of noise ahead of it, through everyone in the way. It carries.',
+  },
+  joined_parties: {
+    name: 'Joined Parties', joined: { seconds: 4, share: 0.2, most: 3 },
+    text: 'Enemies you hit are joined for 4 seconds, and a fifth of each hit on one is dealt to the others. None of them read it first.',
+  },
   short_temper: {
     name: 'Short Temper', leaves: [{ id: 'burning', seconds: 3 }],
     text: 'Your third swing sets them alight. The embers had been meaning to bring something up.',
@@ -137,7 +178,7 @@ const PERKS = {
     text: 'What you kill explodes over a wide area, and each kill gives you 5 MP. It is going through a phase.',
   },
 };
-export const BUILD_PERKS = Object.fromEntries(Object.entries(PERKS).map(([id, perk]) => [id, { id, ...perk }]));
+export const BUILD_PERKS = Object.fromEntries(Object.entries({ ...PERKS, ...LATE_PERKS, ...BLOCKS_PERKS, ...BACKSTAGE_PERKS, ...LAST_PERKS, ...UNDERTOW_PERKS, ...ORBIT_PERKS, ...HOLDING_PERKS, ...GLASSHOUSE_PERKS }).map(([id, perk]) => [id, { id, ...perk }]));
 
 /** What each class plays for. A piece of gear with one of these among its `ways` suits it. */
 export const CLASS_WAYS = {
@@ -167,5 +208,5 @@ export const CLASS_WAYS = {
   rodeo_clown: ['dodge', 'soaked', 'crowd'],
 };
 
-/** From Floor 2 on, how rare the pieces of a floor's mini-boss and boss are. */
-export const BOSS_GEAR = { 2: { key: 'rare', exit: 'rare' }, 3: { key: 'rare', exit: 'epic' } };
+/** From Floor 2 on, how rare the pieces of a floor's mini-boss and boss are, by the role of the room. On Floor 7 each gang's leader is one, and its lieutenant half of one. */
+export const BOSS_GEAR = { 2: { key: 'rare', exit: 'rare' }, 3: { key: 'rare', exit: 'epic' }, 4: { key: 'rare', exit: 'epic' }, 5: { key: 'rare', exit: 'epic' }, 6: { key: 'rare', exit: 'epic' }, 7: { home: 'rare', outpost: 'uncommon', exit: 'epic' }, 8: { key: 'rare', exit: 'epic' }, 9: { key: 'rare', exit: 'epic' }, 10: { key: 'rare', exit: 'epic' }, 11: { key: 'rare', exit: 'epic' }, 12: { key: 'rare', exit: 'epic' }, 13: { key: 'rare', exit: 'epic' } };

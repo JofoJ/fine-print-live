@@ -6,33 +6,75 @@
 // between attacks. A move is used from `from` to `to` metres off. `rest` is the pause
 // after any move, and `cooldown` the wait before the same one again.
 //
-// This file has the office's; shipMonsters.js and fairMonsters.js have Floors 2 and 3, and
+// This file has the office's; shipMonsters.js, fairMonsters.js and the like have a floor each, and
 // monsterTuning.js how much Health and damage each floor's have. What else a kind may have:
 //   hush       a hit of this type stops what it is doing and keeps it quiet for so long
 //   between    it stands between its foe and one of its own
+//   behind     it stands on the far side of one of its own from its foe
 //   folds      it lies folded until somebody comes near, hits it or waits long enough
 //   feeds      it gets back this much of the damage it deals, as a share
 //   chorus     when one uses a move, the others of its kind follow, so many seconds apart
 //   shy        its pace while a contestant looks at it, and while none does
 //   spills     the puddle it leaves when it dies, and `bursts` the zone of one of its moves
+//   rises      it goes down in place of dying, once, and gets up after so long with a share of
+//              its Health unless it is hit as it lies there
+//   slips      it is `far` off at once when a foe comes `near`, and `again` so many seconds later
+//   tolls      each of its hits takes a share of a contestant's gold, until it is beaten
 //   topples    a hit of this type, while it recovers from the move, knocks it over
+//   ebbs       it is only there at high water, and leaves some of the floor's own behind at low: tide.js
+//   grips      it is thrown no further in a light room than in one with its weight: gravity.js
+//   floats     it is thrown further still there, and has no guard while its room is light
+//   slamStun   how long being thrown into something solid stuns it, where a boss would not be
+//   counts     it counts down out loud, and at nothing makes its `light` move or its `heavy` one, as its room is
+//   softer     which way up its room is when a blow does it more, 'light' or 'heavy' (gravity.js), if that room has a switch; the bot goes by it
+//   softerBy   how many times as much, if not as much as others; slamShare, the Health it loses to a wall, as a share
+//   tags       whoever it hits is come for by all in its room, for so many seconds, or until they roll: removers.js
+//   carries    it goes off with what its moves that `takes` (a gadget off a belt) or `lifts` (a field off the
+//              floor) get it, `keep` metres from its foe, and drops it when it is beaten
+//   queues     as many of its kind come forward as there are contestants, and the rest wait, `softer` times as soft
+//   bows       it takes `softer` times as much while it recovers from this move
+//   turns      it can be turned to fight for the contestants for a while: turnOver in removers.js
+//   perExtra   what each contestant after the first adds to its Health, as a share of it, if not what party.js says
+//   possesses  it takes the room it is in, a lot at a time, and has each minded: possession.js
+//   plant      it is one: a heavy can waters it (`plants` of an `aid`), and it mends in the growth
+//   perennial  beaten, it comes up in another bed, as long as one is dark: perennial.js
 //   signature  the move a boss makes at half Health, and `opens` its first
 //   errand     it fights nobody: it makes so many stops, `pause` seconds at each, and leaves by the way out
 //   revives    whoever falls while it stands gets up again after so many seconds, with a `share` of their Health
 //   like       the copied monster whose numbers it has, under a `name` of its own
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
+// `still` keeps the facing of the move before it,
 // `borrows` takes the shape of its foe's last skill, `breakable` can be stopped by damage,
-// and `force` is how hard it pushes, or below 0 pulls. One with a `name` has no copied skill.
+// `echo` lands its circles again so many seconds later, `spent` is the last thing it does,
+// `prop` is the boss it was taken from, and it is only made if that is out (propKit.js), `cues`
+// starts the revolve of its room, `dims` puts out a lamp of its room and `digs` goes under the floor to where it lands (gardeners.js), `hint` says in a few words what to do about a boss's move, while
+// it winds up, `when` is 'light' or 'heavy' for one that is only made while its room is so, `throws`
+// puts the switch of its room to 'light', 'heavy', 'other' or 'start' (with `needs`, it is not made unless
+// that would change it), `recoils` is how hard a light room throws it back by it, and `force` is how hard it pushes, or below 0 pulls. One with a `name` has no copied skill.
 
 import { deepFreeze } from '../../../core/freeze.js';
 import { convertEffects } from '../convert.js';
-import { MONSTERS } from '../copied/monsters.js';
+import { MONSTERS as copiedMonsters } from '../copied/monsters.js';
 import { SKILLS } from '../copied/skills.js';
+import { ARCHIVE_KINDS, ARCHIVE_RECORDS } from './archiveMonsters.js';
+import { BACKSTAGE_KINDS, BACKSTAGE_RECORDS } from './backstageMonsters.js';
+import { BLOCKS_KINDS, BLOCKS_RECORDS } from './blocksMonsters.js';
+import { DEPARTURES_KINDS, DEPARTURES_RECORDS } from './departuresMonsters.js';
+import { ESTATE_KINDS, ESTATE_RECORDS } from './estateMonsters.js';
+import { EVICTION_KINDS, EVICTION_RECORDS } from './evictionMonsters.js';
 import { FAIR_KINDS } from './fairMonsters.js';
+import { GLASSHOUSE_KINDS, GLASSHOUSE_RECORDS } from './glasshouseMonsters.js';
+import { HOLDING_KINDS, HOLDING_RECORDS } from './holdingMonsters.js';
 import { tuningOf } from './monsterTuning.js';
 import { aid, arc, around, bolt, charge, circle, cone, line, wave } from './moveShapes.js';
+import { ORBIT_KINDS, ORBIT_RECORDS } from './orbitMonsters.js';
 import { SHIP_KINDS } from './shipMonsters.js';
+import { UNDERTOW_KINDS, UNDERTOW_RECORDS } from './undertowMonsters.js';
+
+/** The monsters that are in no copied table: their names, Health and the rest are Live's own. */
+export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS, ...BLOCKS_RECORDS, ...BACKSTAGE_RECORDS, ...EVICTION_RECORDS, ...UNDERTOW_RECORDS, ...ORBIT_RECORDS, ...HOLDING_RECORDS, ...GLASSHOUSE_RECORDS });
+const MONSTERS = { ...copiedMonsters, ...LIVE_RECORDS };
 
 const OFFICE_KINDS = {
   intern: {
@@ -180,12 +222,12 @@ function moveEffects(id, { hits, shape, effects = convertEffects(SKILLS[id]?.eff
 /** Whom a move may be for that is not for foes. */
 export const HELPING = Object.freeze(['allies', 'others', 'self']);
 
-/** A wet patch: it soaks and Slows whoever stands in it, on either side. */
-function puddle({ radius, duration }, delay = 0) {
+/** A wet patch: it Slows whoever stands in it, on either side, and unless it is ink it soaks them. */
+function puddle({ radius, duration, ink = false }, delay = 0) {
   return {
-    id: 'wet_floor', name: 'Wet Floor', hits: 'all', heavy: false, hitPause: 0, shake: 0,
+    ...(ink ? { id: 'spilled_ink', name: 'Spilled Ink' } : { id: 'wet_floor', name: 'Wet Floor' }), hits: 'all', heavy: false, hitPause: 0, shake: 0,
     shape: { kind: 'circle', range: 0, radius, duration, delay, tick: 0.5 },
-    effects: [{ kind: 'status', id: 'soaked', seconds: 3 }, { kind: 'slow', seconds: 0.6 }],
+    effects: [...(ink ? [] : [{ kind: 'status', id: 'soaked', seconds: 3 }]), { kind: 'slow', seconds: 0.6 }],
   };
 }
 
@@ -240,7 +282,7 @@ const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, like 
 };
 
 export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
-  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
+  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS, BLOCKS_KINDS, BACKSTAGE_KINDS, EVICTION_KINDS, UNDERTOW_KINDS, ORBIT_KINDS, HOLDING_KINDS, GLASSHOUSE_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
 )));
 
 export function moveOf(kind, moveId) {
@@ -253,7 +295,7 @@ export function monstersOfFloor(floor) {
 }
 
 const MOVES = new Map([
-  ['wet_floor', deepFreeze(puddle({ radius: 1, duration: 1 }))],
+  ...[false, true].map((ink) => puddle({ radius: 1, duration: 1, ink })).map((patch) => [patch.id, deepFreeze(patch)]),
   ...Object.values(LIVE_MONSTERS).flatMap(({ moves }) => moves.map((move) => [move.id, move])),
 ]);
 

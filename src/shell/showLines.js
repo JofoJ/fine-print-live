@@ -114,3 +114,9 @@ export const SHOW_EVENTS = Object.freeze(Object.keys(LINES));
 export function showLine(type, payload = {}) {
   return (Object.hasOwn(LINES, type) ? LINES[type](payload) : null) ?? null;
 }
+
+/** Whom a neighbour came for, as Clause names them to everybody: the cart takes up one contestant, the rest are for all. */
+export function cameFor({ id }, contestants) {
+  const taken = contestants.find((contestant) => contestant.id === id);
+  return taken ? { name: taken.name ?? 'the contestant' } : {};
+}

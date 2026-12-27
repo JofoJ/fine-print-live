@@ -7,7 +7,7 @@ const guide = (page) => page.evaluate(() => window.__game.telemetry().guide);
 const act = (page, name, args = {}) => page.evaluate(([n, a]) => window.__game.act(n, a), [name, args]);
 async function open(page) {
   const problems = await openFile(page, { query: '?seed=guide', map: '1' });
-  await expect(page.locator('#guide .objective')).toHaveText('Clear a room. Any door will do');
+  await expect(page.locator('#guide .objective')).toHaveText('Choose a weapon, or walk on with your fists');
   return problems;
 }
 

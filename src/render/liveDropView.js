@@ -107,6 +107,7 @@ export class LiveDropView {
     for (const id of [...this.shown.keys()]) if (!drops.some((drop) => drop.id === id)) this.#remove(id);
     for (const drop of drops) {
       const view = this.shown.get(drop.id) ?? this.#add(drop);
+      view.root.position.set(drop.x, 0, drop.z); // It may be on a revolve.
       const fallen = 1 - drop.left / view.seconds;
       if (drop.left > 0) {
         view.crate.position.y = FALL_FROM * (1 - fallen * fallen);

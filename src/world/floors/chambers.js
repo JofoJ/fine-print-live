@@ -9,11 +9,21 @@ import { FAIRGROUNDS } from './fairgrounds.js';
 import { LIDO_DECK } from './lidoDeck.js';
 import { ORIENTATION } from './orientation.js';
 
+/** What a floor has that a chamber does not: gates join rooms, and people go to and send for others. */
+const LEFT_OUT = Object.freeze(['gate', 'person']);
+const cutFrom = (theme, { objects, ...drawing }) => {
+  const isOut = ([, { kind }]) => LEFT_OUT.includes(kind);
+  return {
+    theme, ...drawing,
+    objects: Object.fromEntries(Object.entries(objects).filter((each) => !isOut(each))),
+    gone: Object.entries(objects).filter(isOut).map(([mark]) => mark).join(''),
+  };
+};
 /** What the rooms of each floor are cut out of. Floor 1 is drawn on one map, the others room by room. */
 const DRAWINGS = Object.freeze({
-  1: { theme: OFFICE_THEME, ...ORIENTATION },
-  2: { theme: LIDO_THEME, ...LIDO_DECK },
-  3: { theme: FAIR_THEME, ...FAIRGROUNDS },
+  1: cutFrom(OFFICE_THEME, ORIENTATION),
+  2: cutFrom(LIDO_THEME, LIDO_DECK),
+  3: cutFrom(FAIR_THEME, FAIRGROUNDS),
 });
 
 /** Where the room lies on its sheet: halls and walls fit on every side of it. */
@@ -92,10 +102,11 @@ export const arenaName = (id) => arenaById(id).name ?? roomOf(arenaById(id)).nam
 
 /** A room as rows of marks, cut out of its floor's map or drawn on its own, with what is `without` left out. */
 function rowsOf({ floor, room: index, without }) {
-  const { map = null, rooms } = DRAWINGS[floor];
+  const { map = null, rooms, gone } = DRAWINGS[floor];
   const { x, z, width, depth, rows } = rooms[index];
   const cut = map ? map.slice(z, z + depth).map((row) => row.slice(x, x + width)) : rows;
-  return cut.map((row) => [...row].map((mark) => (without.includes(mark) ? '.' : mark)).join(''));
+  const none = without + gone;
+  return cut.map((row) => [...row].map((mark) => (none.includes(mark) ? '.' : mark === ' ' ? '#' : mark)).join('')); // Open ground ends where a wall does here.
 }
 
 /** The same with nothing standing in its doorways: a wide piece that reaches into one goes whole. */
@@ -158,7 +169,7 @@ export function buildChamber({ arena: id, monsters, contracts = 0, later = [], g
   const { floor, kind, enter, leave } = arena;
   const exits = leave.slice(0, Math.max(1, contracts));
   const { theme, objects, furniture } = DRAWINGS[floor];
-  const { x, z, width: _, depth: __, rank, ...room } = roomOf(arena); // Nobody chooses to come in, so no door is rated.
+  const { name, style, dark = false, loot } = roomOf(arena); // Where it lies, who may come in and by which doors is the floor's business.
   const cut = rowsOf(arena);
   const size = { width: cut[0].length, depth: cut.length };
   const rng = new RNG(deriveSeed(seed, 'terms'));
@@ -175,7 +186,7 @@ export function buildChamber({ arena: id, monsters, contracts = 0, later = [], g
   const { rows } = scatter(rng, apart, '*', Math.max(0, monsters.length - all), sills); // In a small room somebody has to.
   const dungeon = drawnFloor({
     number: floor, theme, objects, furniture,
-    rooms: [{ ...room, role: kind === 'safe' ? 'safe' : 'combat', dark: Boolean(room.dark || terms.dark), monsters, x: AT, z: AT, rows }],
+    rooms: [{ name, style, loot, role: kind === 'safe' ? 'safe' : 'combat', dark: Boolean(dark || terms.dark), monsters, x: AT, z: AT, rows }],
     halls: [hallAt(enter, size), ...exits.map((exit) => hallAt(exit, size))],
   })({ seed });
 

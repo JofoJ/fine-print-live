@@ -281,14 +281,16 @@ test('a crate lands hard: what is near is pushed off and stopped, and nobody is 
   Object.assign(near, { x: me.body.x + 1.2, z: me.body.z });
   const { hp } = near;
   const landed = listen(sim, 'liveDropLanded');
+  const gap = () => Math.hypot(near.x - me.body.x, near.z - me.body.z);
   sim.game.step();
   sim.sponsors.drops[0].left = 1e-6;
   sim.game.step();
   assert.equal(landed.length, 1);
   assert.ok(near.slowed > 0);
   assert.equal(near.hp, hp);
+  const before = gap();
   stepFor(sim, 0.3);
-  assert.ok(Math.hypot(near.x - me.body.x, near.z - me.body.z) > 1.5);
+  assert.ok(gap() > before + 0.3, `from ${before} to ${gap()}`);
 });
 
 test('a new floor forgets its rooms and keeps the contracts, and all of it is in the hash', () => {

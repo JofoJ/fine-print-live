@@ -15,9 +15,11 @@ function interactAt(sim, x, z) {
   local(sim).intent.interactPressed = false;
 }
 
-test('Interact shows what someone says a line at a time, and then nothing', () => {
+test('Interact shows what a speaker with plain lines says a line at a time, and then nothing', () => {
   const sim = officeSim();
   const dot = sim.floor.interactables.speakers.find(({ id }) => id === 'dot');
+  sim.people.personOf = () => null; // As on a floor whose people have no more than their lines.
+  dot.lines = ['One.', 'Two.', 'Three.'];
   const heard = [];
   sim.game.events.on('lineSpoken', ({ id, line }) => heard.push([id, line]));
   const reading = () => sim.floor.interactables.readingOf('c1');

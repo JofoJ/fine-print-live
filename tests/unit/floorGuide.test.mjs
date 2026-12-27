@@ -1,3 +1,4 @@
+import { FLOORS as BUILT } from '../../src/world/floors/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../../src/game/sim.js';
@@ -6,9 +7,9 @@ import { NUDGE_SECONDS, Nudge, alongPath, arrowTo } from '../../src/render/hud/n
 
 const mapFrom = (sim) => mapOf({
   dungeon: sim.floor.dungeon, rooms: sim.rooms.rooms, doors: sim.floor.interactables.doors,
-  stairs: sim.floor.interactables.stairs, hasKey: sim.game.hasKey,
+  stairs: sim.floor.interactables.stairs, hasKey: sim.game.hasKey, turf: sim.game.turf,
 });
-const FLOORS = [{ floor: 1 }, { floor: 2 }, { floor: 3 }, { map: 'generated' }];
+const FLOORS = [...Object.keys(BUILT).map((floor) => ({ floor: Number(floor) })), { map: 'generated' }];
 
 test('the map is turned as the camera is: away from it is up', () => {
   const middle = toMap({ x: 0, z: 0 });
@@ -22,18 +23,36 @@ test('it shows the rooms that have been seen and no others, on every floor', () 
     const sim = createSim({ seed: 'map', ...where });
     const { dungeon } = sim.floor;
     const before = mapFrom(sim);
-    assert.deepEqual(before.rooms.map(({ id }) => id), [dungeon.startRoomId]);
+    // Out of doors, all the ground there is can be seen from the start; what is indoors is as anywhere.
+    // A street is in plain sight, and so are the signs of the gangs along it.
+    const { turf } = sim.game;
+    const known = dungeon.world
+      ? dungeon.rooms.filter(({ indoors }) => !indoors).map(({ id }) => id)
+      : dungeon.rooms.filter(({ id, role }) => id === dungeon.startRoomId || role === 'street' || turf?.blocks.some(({ roomId }) => roomId === id)).map(({ id }) => id);
+    assert.deepEqual(before.rooms.map(({ id }) => id).sort(), known.sort());
+    assert.ok(!before.doors.some(({ x, z }) => sim.floor.interactables.doors.some((door) => door.edge && door.x === x && door.z === z)));
     assert.ok(before.corridors.length > 0);
     assert.ok(!before.rooms.some(({ mark }) => mark === 'key' || mark === 'stairs'), 'neither is given away');
     const names = before.rooms.map(({ name }) => name);
     for (const room of dungeon.rooms) if (room.name && !names.includes(room.name)) assert.ok(!JSON.stringify(before).includes(room.name));
 
-    for (const id of [dungeon.keyRoomId, dungeon.exitRoomId]) sim.rooms.byId(id).seen = true;
+    for (const id of [dungeon.keyRoomId, dungeon.exitRoomId].filter((id) => id !== null)) Object.assign(sim.rooms.byId(id), { seen: true, sighted: true });
     const after = mapFrom(sim);
-    assert.equal(after.rooms.find(({ id }) => id === dungeon.keyRoomId).mark, 'key');
+    if (dungeon.keyRoomId !== null) assert.equal(after.rooms.find(({ id }) => id === dungeon.keyRoomId).mark, 'key');
     assert.equal(after.rooms.find(({ id }) => id === dungeon.exitRoomId).mark, 'stairs');
     assert.equal(after.doors.filter(({ locked }) => locked).length, 1);
   }
+});
+
+test('a block is in the colour of whoever holds it, and marked while it is disputed', () => {
+  const sim = createSim({ seed: 'map', floor: 7 });
+  const [block] = sim.game.turf.blocks;
+  const shown = () => mapFrom(sim).rooms.find(({ id }) => id === block.roomId);
+  assert.equal(shown().side, block.gang);
+  block.holder = 'contestants';
+  assert.equal(shown().side, 'contestants');
+  sim.game.turf.raid = { gang: 'choir', roomId: block.roomId, left: 10 };
+  assert.deepEqual([shown().side, shown().mark], ['choir', 'raid']);
 });
 
 test('what it says changes with a room or a door, and not with a step', () => {
@@ -56,6 +75,21 @@ test('everything shown is inside the box', () => {
       const at = toMap({ x: x + 0.5, z: z + 0.5 });
       const [px, py] = [at.x * fit.scale + fit.x, at.y * fit.scale + fit.y];
       assert.ok(px > 0 && px < box.width && py > 0 && py < box.height);
+    }
+  }
+});
+
+test('with the land under it, all there is of the floor is inside the box before any of it is known', () => {
+  const box = { width: 280, height: 168, most: 6, whole: true };
+  for (const { build } of Object.values(BUILT).filter((floor) => floor.build({ seed: 'fit' }).world)) {
+    const dungeon = build({ seed: 'fit' });
+    const fit = fitMap({ rooms: [], corridors: [] }, tilesOf(dungeon), box);
+    for (const { name, x, z, width, depth } of dungeon.rooms) {
+      for (const corner of [{ x, z }, { x: x + width, z }, { x, z: z + depth }, { x: x + width, z: z + depth }]) {
+        const at = toMap(corner);
+        const [px, py] = [at.x * fit.scale + fit.x, at.y * fit.scale + fit.y];
+        assert.ok(px > 0 && px < box.width && py > 0 && py < box.height, name);
+      }
     }
   }
 });

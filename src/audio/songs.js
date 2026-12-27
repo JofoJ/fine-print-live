@@ -1,6 +1,15 @@
-// The music, as notes. Each floor has two pieces of two layers each: the floor's own tune
-// with a faster layer for a live room, and the boss's with one more for its second half.
-// Both layers of a piece are the same length and start together, so either can come and go.
+// The music, as notes. Each floor has two pieces: the floor's own tune with a faster layer
+// for a live room and one more for a crowded one, and the boss's with one more for its
+// second half. A boss with a piece of its own has it under its kind. All layers of a piece are the same length and start together, so any can come and go.
+
+import { backstageSongs } from './backstageSongs.js';
+import { blocksSongs } from './blocksSongs.js';
+import { HOME_CHORDS, HOME_TUNE, evictionSongs } from './evictionSongs.js';
+import { glasshouseSongs } from './glasshouseSongs.js';
+import { holdingSongs } from './holdingSongs.js';
+import { lateSongs } from './lateSongs.js';
+import { orbitSongs } from './orbitSongs.js';
+import { undertowSongs } from './undertowSongs.js';
 
 const LETTERS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const BENDS = { '#': 1, b: -1 };
@@ -153,6 +162,14 @@ const office = () => ({
         .drum('snare', 0.24, '....x.......x..o')
         .drum('hat', 0.14, 'x.xox.xox.xox.xo'),
     },
+    heat: {
+      level: 0.06,
+      by: (layer) => layer
+        .comp('strings', 0.06, 57, [[0, 3.8]])
+        .comp('brass', 0.07, 58, [[1.5, 0.3], [3.5, 0.3]], [[0, 0.3], [1.5, 0.3], [2.5, 0.3]])
+        .drum('snare', 0.2, 'o..oo..oo..oo.oo')
+        .drum('tick', 0.14, 'x.xxx.xxx.xxx.xx'),
+    },
   }),
   boss: piece({ bpm: 138, chords: 'Dm Dm Bb A7 Dm C Bb A7 Gm Dm Bb F Gm Dm A7 A7' }, {
     boss: {
@@ -208,6 +225,14 @@ const ship = () => ({
         .drum('tumba', 0.26, '...x......x.x...')
         .drum('bell', 0.1, 'x...x.x...x.x...')
         .drum('shaker', 0.16, 'xoxoxoxoxoxoxoxo'),
+    },
+    heat: {
+      level: 0.06,
+      by: (layer) => layer
+        .comp('brass', 0.07, 57, [[0, 0.3], [1.5, 0.3], [3, 0.3]], [[0.5, 0.3], [2, 0.7]])
+        .run('pan', 0.16, 69, 0.25, [0, 1, 2, 1, 3, 2, 4, 2])
+        .drum('snare', 0.18, '....x..o....x.oo')
+        .drum('kick', 0.3, '..x...x...x...x.'),
     },
   }),
   boss: piece({ bpm: 144, chords: 'Am Am F E7 Am G F E7 Dm Am E7 Am Dm Am E7 E7' }, {
@@ -270,6 +295,14 @@ const fair = () => ({
         .drum('snare', 0.24, '....x.o.x.oo')
         .drum('hat', 0.14, 'x.xx.xx.xx.x'),
     },
+    heat: {
+      level: 0.06,
+      by: (layer) => layer
+        .comp('choir', 0.07, 57, [[0, 2.8]])
+        .comp('brass', 0.08, 57, [[0, 0.35]], [[1, 0.35], [2, 0.35]])
+        .drum('snare', 0.18, 'o.oooo', 'x.o.oo')
+        .drum('kick', 0.3, '...x..'),
+    },
   }),
   boss: piece({ bpm: 204, beats: 3, chords: FAIR_CHORDS }, {
     boss: {
@@ -294,18 +327,23 @@ const fair = () => ({
   }),
 });
 
-const FLOORS = { 1: office, 2: ship, 3: fair };
+const late = lateSongs(piece);
+const FLOORS = { 1: office, 2: ship, 3: fair, 4: late[4], 5: late[5], 6: late[6], 7: blocksSongs(piece), 8: backstageSongs(piece), 9: evictionSongs(piece), 10: undertowSongs(piece), 11: orbitSongs(piece), 12: holdingSongs(piece, { HOME_CHORDS, HOME_TUNE }), 13: glasshouseSongs(piece) };
 export const SONG_FLOORS = Object.freeze(Object.keys(FLOORS).map(Number));
 
 /** What sounds in each part of a floor: a piece, and which of its layers. */
 export const PARTS = Object.freeze({
   calm: { piece: 'floor', layers: ['calm'] },
   live: { piece: 'floor', layers: ['calm', 'live'] },
+  heat: { piece: 'floor', layers: ['calm', 'live', 'heat'] },
   boss: { piece: 'boss', layers: ['boss'] },
   last: { piece: 'boss', layers: ['boss', 'last'] },
 });
 
 const written = new Map();
+
+/** Whether a boss of this kind has a piece of its own on a floor. */
+export const hasOwnSong = (floor, kind) => Object.hasOwn(songsOf(floor), kind);
 
 /** The music of a floor. One without its own has the office's: it is on hold everywhere. */
 export function songsOf(floor) {

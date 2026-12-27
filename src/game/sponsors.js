@@ -119,6 +119,7 @@ export class SponsorSystem {
     events.on('contestantDied', ({ id }) => this.#giveBackBelt(this.#byId(id)));
     events.on('roomWon', (won) => this.#onWon(won));
     events.on('subscribersGained', ({ id }) => this.#court(this.#byId(id)));
+    events.on('contestantLeft', ({ id }) => this.#forgetContestant(id));
   }
 
   #forgetFloor() {
@@ -127,6 +128,12 @@ export class SponsorSystem {
     this.dropRooms = []; // "contestant room" for each room one has fallen in
     this.drops = []; // { id, contestantId, sponsorId, entry, x, z, left }: `left` is the fall, and below 0 how long it has lain
     this.lent = {}; // contestant id -> { slot, was, itemId }: a belt a drop has taken over
+  }
+
+  /** What was thrown to one who has left goes with them: nobody else can pick it up. */
+  #forgetContestant(id) {
+    this.drops = this.drops.filter(({ contestantId }) => contestantId !== id);
+    delete this.lent[id];
   }
 
   #byId(id) {

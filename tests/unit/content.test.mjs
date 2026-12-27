@@ -111,6 +111,37 @@ const WEAPONS = {
   mostly_fire_wand: ['ranged', 'fire', 'smarts', 1.35],
   swung_shield: ['heavy', 'blunt', 'brawn', 2.1],
   sceptre_of_applause: ['ranged', 'emotional', 'charm', 1.6],
+  distant_pike: ['spear', 'sharp', 'brawn', 1.36],
+  bell_flail: ['flail', 'blunt', 'brawn', 1.6],
+  paired_fangs: ['twin', 'sharp', 'reflex', 0.9],
+  loyal_disc: ['thrown', 'shock', 'reflex', 0.8],
+  astral_leash: ['lash', 'emotional', 'charm', 1.55],
+  seismic_maul: ['quake', 'blunt', 'brawn', 1.6],
+  star_blunderbuss: ['scatter', 'fire', 'smarts', 1.38],
+  fate_shears: ['twin', 'sharp', 'reflex', 0.94],
+  chained_orrery: ['flail', 'shock', 'smarts', 1.7],
+  temple_bell: ['quake', 'emotional', 'brawn', 1.68],
+  loaded_geode: ['scatter', 'sharp', 'smarts', 1.44],
+  leashed_flare: ['lash', 'fire', 'charm', 1.8],
+  lent_halo: ['thrown', 'shock', 'reflex', 0.9],
+  well_read_blade: ['blade', 'sharp', 'reflex', 1.6],
+  inkwell_wand: ['ranged', 'toxic', 'smarts', 1.5],
+  comet_mallet: ['heavy', 'fire', 'brawn', 2.4],
+  polite_raygun: ['ranged', 'shock', 'smarts', 1.7],
+  formal_lance: ['spear', 'blunt', 'brawn', 1.85],
+  thirsty_heirloom: ['blade', 'sharp', 'reflex', 1.9],
+  chained_moon: ['heavy', 'blunt', 'brawn', 2.8],
+  quiet_thunder: ['ranged', 'shock', 'smarts', 1.95],
+  last_word: ['blade', 'sharp', 'reflex', 2.3],
+  folding_sunrise: ['ranged', 'fire', 'smarts', 2.2],
+  moon_hammer: ['heavy', 'blunt', 'brawn', 3.2],
+  staff_awake: ['ranged', 'emotional', 'charm', 2.45],
+  overdue_comeuppance: ['heavy', 'sharp', 'brawn', 3.45],
+  lightning_on_its_word: ['blade', 'shock', 'reflex', 2.7],
+  eleven_pound_grudge: ['flail', 'blunt', 'brawn', 3.5],
+  full_weight_rumor: ['ranged', 'emotional', 'smarts', 2.85],
+  beaming_crook: ['lash', 'shock', 'charm', 3.3],
+  late_scythe: ['heavy', 'sharp', 'reflex', 2.05],
 };
 
 test('every weapon has a kind, a stat and a power', () => {
@@ -156,18 +187,18 @@ test('the attack is called Fisticuffs, and is no skill to slot', () => {
 });
 
 test('perks, races, classes and gear are live when all they use is', () => {
-  const known = ['id', 'name', 'text', ...LIVE_PERK_KINDS];
+  const known = ['id', 'name', 'text', 'drawback', ...LIVE_PERK_KINDS];
   for (const perk of Object.values(PERKS)) {
     const usable = Object.keys(perk).every((key) => key === 'live' || known.includes(key));
     assert.equal(perk.live, usable, perk.id);
   }
-  assert.equal(liveIds(PERKS).length, 104);
+  assert.equal(liveIds(PERKS).length, 208);
   const starters = Object.values(RACES).filter((race) => race.starter);
-  assert.equal(starters.length, 5);
+  assert.equal(starters.length, 12);
   for (const race of starters) assert.equal(race.live, true, race.id);
   for (const race of Object.values(RACES)) assert.equal(race.live, PERKS[race.perk].live, race.id);
   assert.deepEqual(Object.keys(CLASSES).filter((id) => !CLASSES[id].live), ['dog_walker'], 'it needs companions');
-  const trinkets = Object.values(GEAR).filter((gear) => gear.floor === 1 && gear.kind === 'trinket');
+  const trinkets = Object.values(GEAR).filter((gear) => gear.floor === 1 && gear.kind === 'trinket' && !gear.keepsake);
   assert.equal(trinkets.length, 15);
   for (const trinket of trinkets) assert.equal(trinket.live, true, trinket.id);
   assert.equal(GEAR.map_scrap.live, false);
@@ -233,7 +264,7 @@ test('the live words replace the copied ones', () => {
   assert.ok(Object.values(ITEMS).every((item) => !item.name.startsWith('Training Video')));
   assert.equal(ACHIEVEMENTS.first_chest.name, 'Finders, Keepers, Audited');
   assert.equal(content.COMPANIONS.gary.name, 'Gary, a sentient printer');
-  assert.equal(PERKS.drawn_to_light.text, 'Your dodge carries you 35% further and costs 2 less Stamina. Fire hurts more.');
+  assert.equal(PERKS.drawn_to_light.text, 'Your dodge carries you 35% further and costs 2 less Stamina. Each hit you dodge takes a second off your cooldowns.');
   assert.ok(Object.values(PERKS).every(({ live, text }) => !live || !/\bViews\b/.test(text)), 'viewers, in Live');
   assert.equal(PERKS.lucky.text, 'Dodging costs a little less Stamina. Past luck does not guarantee future limbs.');
   assert.equal(PERKS.barrel_man.text, 'Dodging costs less Stamina. It hit the one of you that was not.');

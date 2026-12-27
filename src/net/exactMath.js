@@ -156,7 +156,17 @@ export function hypot(...values) {
   return Math.sqrt(sum);
 }
 
+const EXACT = Object.freeze({ sin, cos, tan, atan, atan2, asin, acos, exp, log, pow, hypot });
+
 /** Put these in the place of the browser's own, for the whole page. */
 export function installExactMath(target = Math) {
-  Object.assign(target, { sin, cos, tan, atan, atan2, asin, acos, exp, log, pow, hypot });
+  Object.assign(target, EXACT);
+}
+
+/** Whether every one of them is in place. */
+export const hasExactMath = (target = Math) => Object.keys(EXACT).every((name) => target[name] === EXACT[name]);
+
+/** With the browser's own, two different browsers come apart within a tenth of a second. */
+export function needExactMath(target = Math) {
+  if (!hasExactMath(target)) throw new Error('A game for two needs the exact Math: see net/firstOfAll.js');
 }

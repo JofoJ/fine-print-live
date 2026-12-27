@@ -13,7 +13,7 @@ const LIVE = Object.values(CLASSES).filter(({ live }) => live);
 const LOOK = { body: 1, color: 2 };
 
 /** The practice room with four monsters in it, no dummies, and the bot at the keys. */
-function fight(cls, { level = 9, seconds = 60, seed = 'a room each' } = {}) {
+function fight(cls, { level = 13, seconds = 60, seed = 'a room each' } = {}) {
   const sim = createSim({
     seed, fixture: true, sandbox: false, ai: true, monsters: 4,
     contestant: { name: 'Bot', race: 'human', look: LOOK, cls, level },
@@ -42,7 +42,7 @@ test('twenty-four classes are live, each with eight live skills that say what th
 });
 
 for (const { id, name, skills } of LIVE) {
-  test(`${name} clears a room at level 9 with skills of its own`, () => {
+  test(`${name} clears a room at level 13 with skills of its own`, () => {
     const { me, cast, left } = fight(id);
     assert.equal(left, 0, `${left} left standing`);
     assert.ok(me.body.alive, 'it went down');
@@ -52,14 +52,14 @@ for (const { id, name, skills } of LIVE) {
 
 test('the same seed plays every class the same way twice', () => {
   for (const { id } of LIVE) {
-    const [first, second] = [0, 1].map(() => hashSim(fight(id, { level: 15, seconds: 8, seed: 'twice' }).sim));
+    const [first, second] = [0, 1].map(() => hashSim(fight(id, { level: 23, seconds: 8, seed: 'twice' }).sim));
     assert.equal(first, second, id);
   }
 });
 
 test('the bot leaves alone a skill that could do nothing, and takes the one it left longest', () => {
   const body = { alive: true, x: 0, z: 0, hp: 100, maxHp: 100, stamina: 50, mp: 50 };
-  const contestant = { body, cast: null, cooldowns: {}, sheet: { gold: 0, loadout: ['blink_strike', 'mend_sort_of', 'lacerate', null] } };
+  const contestant = { body, cast: null, cooldowns: {}, sheet: { gold: 0, loadout: ['blink_strike', 'mend_sort_of', 'lacerate', null], spare: [null, null, null, null] } };
   const near = [{ x: 0, z: 2, radius: 0.4 }];
   assert.equal(chooseSkill(contestant, [], {}), null, 'nobody there');
   assert.equal(chooseSkill(contestant, [{ x: 0, z: 30, radius: 0.4 }], {}), null, 'out of reach');

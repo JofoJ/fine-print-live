@@ -4,10 +4,11 @@
 // `from` is a sponsor's id, 'mini_boss', 'boss', 'rated' or 'contract', for a door of a season.
 
 import { RNG, deriveSeed } from '../core/rng.js';
+import { thirdOfAKind } from './arms.js';
 import { changeSheet } from './contestants.js';
 import { GEAR, ITEMS, PARCELS, hasId, liveRecord } from './content/index.js';
 import { PARCEL_GEAR } from './content/live/parcelGear.js';
-import { suitsClass } from './gearFit.js';
+import { suitsSheet } from './gearFit.js';
 import { shelfOf } from './sponsorShelf.js';
 import { addItem } from './pack.js';
 import { addGear, wearNew } from './sheet.js';
@@ -47,20 +48,21 @@ const LEAN = 2 / 3;
 
 /**
  * Gear of the rolled rarity, or of the nearest there is, from this floor or one above it.
- * What the contestant has none of comes first. Floor 1 sends trinkets only.
+ * What the contestant has none of comes first, and no weapon is the third of its kind running.
+ * Floor 1 sends trinkets only.
  */
-function rollGear(rng, tier, floor, owned, cls) {
+function rollGear(rng, tier, floor, owned, { cls, second }) {
   const odds = PARCEL_GEAR[tier];
   if (!rng.chance(odds.chance)) return null;
   const rolled = RARITIES.indexOf(pickWeighted(rng, Object.entries(odds.rarity)));
   const pool = Object.values(GEAR)
-    .filter((gear) => gear.live && gear.floor <= floor && (floor > 1 || gear.kind === 'trinket'));
+    .filter((gear) => gear.live && !gear.keepsake && gear.floor <= floor && (floor > 1 || gear.kind === 'trinket') && !thirdOfAKind(owned, gear.id));
   const nearest = [...RARITIES.keys()].sort((a, b) => Math.abs(a - rolled) - Math.abs(b - rolled) || b - a);
   for (const fresh of [true, false]) {
     for (const rarity of nearest) {
       const choices = pool.filter((gear) => gear.rarity === RARITIES[rarity] && (!fresh || !owned[gear.id]));
       if (!choices.length) continue;
-      const suited = cls && rng.chance(LEAN) ? choices.filter(({ id }) => suitsClass(id, cls)) : [];
+      const suited = cls && rng.chance(LEAN) ? choices.filter(({ id }) => suitsSheet(id, { cls, second })) : [];
       return rng.pick(suited.length ? suited : choices).id;
     }
   }
@@ -71,7 +73,7 @@ function rollGear(rng, tier, floor, owned, cls) {
  * What a Parcel holds, in the order to show it, best last: gold, then the items from the
  * commonest to the rarest, then what its sponsor put in, then gear. Pure.
  */
-export function rollParcel({ id, tier, from }, { runSeed, contestantId, floor, extraItems = 0, owned = {}, cls = null, run = 1 }) {
+export function rollParcel({ id, tier, from }, { runSeed, contestantId, floor, extraItems = 0, owned = {}, cls = null, second = null, run = 1 }) {
   const rng = new RNG(deriveSeed(runSeed, 'parcel', contestantId, id, ...(run > 1 ? [run] : [])));
   const { gold, rolls, table } = PARCELS[tier];
   const contents = [{ kind: 'gold', amount: rng.int(gold[0], gold[1]) }];
@@ -86,7 +88,7 @@ export function rollParcel({ id, tier, from }, { runSeed, contestantId, floor, e
   items.sort((a, b) => weightOf[b] - weightOf[a]);
   contents.push(...items.map((itemId) => ({ kind: 'item', itemId })));
   contents.push(...shelfOf(rng, from));
-  const gearId = rollGear(rng, tier, floor, owned, cls);
+  const gearId = rollGear(rng, tier, floor, owned, { cls, second });
   if (gearId) contents.push({ kind: 'gear', gearId });
   return contents.sort((a, b) => (a.kind === 'gear') - (b.kind === 'gear'));
 }
@@ -126,6 +128,7 @@ export function openParcel(ctx, contestant, parcelId) {
     extraItems: derived.parcelItems,
     owned: sheet.gear,
     cls: sheet.cls,
+    second: sheet.second,
     run: ctx.game.season?.run,
   });
   const rest = { ...sheet, parcels: sheet.parcels.filter(({ id }) => id !== parcelId) };
@@ -134,7 +137,7 @@ export function openParcel(ctx, contestant, parcelId) {
 
 /** What a cleared room's own Parcel is, or null: the mini-boss's, the boss's, or a rated room's. */
 export function prizeOf(room) {
-  if (room?.role === 'key') return { tier: 'priority', from: 'mini_boss' };
+  if (room?.role === 'key' || room?.role === 'home') return { tier: 'priority', from: 'mini_boss' };
   if (room?.role === 'exit') return { tier: 'express', from: 'boss' };
   if (!room?.rank) return null;
   return { tier: ['priority', 'certified'][room.rank - 1] ?? 'notarized', from: 'rated' };
@@ -144,7 +147,7 @@ export function prizeOf(room) {
 export function installParcelPrizes(ctx) {
   ctx.events.on('roomCleared', ({ roomId }) => {
     const prize = prizeOf(ctx.rooms.dungeon.rooms[roomId]);
-    if (!prize) return;
+    if (!prize || ctx.rooms.byId(roomId).clears > 1) return;
     for (const contestant of ctx.game.contestants) {
       if (contestant.body.alive) grantParcel(ctx, contestant, prize.tier, prize.from);
     }

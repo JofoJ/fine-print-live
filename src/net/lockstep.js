@@ -14,8 +14,11 @@ export const LOCKSTEP = Object.freeze({
   minDelay: 2, // ticks between a press and its tick
   maxDelay: 20,
   firstDelay: 4,
+  guessDelay: 15, // the most to start with on the lobby's word
   peakTicks: 180, // how long a late moment is remembered
   easeTicks: 120, // the delay comes down by one this often at most
+  guessTicks: 60, // how long the start is taken on the lobby's word
+  guessEaseTicks: 6, // and how often it comes down after that, until it fits
   hashTicks: 60,
   keptFrames: 1800, // for the relay, after a dropped connection
   bank: 8, // the most ticks one call may owe
@@ -26,13 +29,23 @@ const HELD = ['moveX', 'moveZ', 'aimX', 'aimZ', 'hasAim'];
 const NO_EDGES = Object.fromEntries(Object.entries(createIntent()).filter(([field]) => !HELD.includes(field)));
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+/**
+ * The ticks to start with, from the milliseconds to the relay and back: the way to the other
+ * browser is about as long. Learnt in play instead, each tick more costs a pause.
+ */
+function delayFor(roundTrip) {
+  if (!(roundTrip > 0)) return LOCKSTEP.firstDelay;
+  return clamp(Math.ceil(roundTrip / 1000 / FIXED_STEP) + 2, LOCKSTEP.firstDelay, LOCKSTEP.guessDelay);
+}
+
 export class Lockstep {
   /**
    * `seat` is this browser's place in `game.contestants` as the game starts. `readLocal(dt)`
    * writes what the player is doing to the local contestant's Intent. `send(text)` goes to the
    * other browser. `onDesync(report)` hears once that the two games have come apart.
+   * `roundTrip` is the milliseconds to the relay and back, if anybody has measured them.
    */
-  constructor({ sim, seat, send, readLocal, onDesync = () => {} }) {
+  constructor({ sim, seat, send, readLocal, onDesync = () => {}, roundTrip = null }) {
     this.sim = sim;
     this.send = send;
     this.readLocal = readLocal;
@@ -51,8 +64,9 @@ export class Lockstep {
     this.pressed = null; // edges the page has put on the Intent itself, until they are sent
     this.held = Object.fromEntries(HELD.map((field) => [field, this.local.intent[field]]));
 
-    this.delay = LOCKSTEP.firstDelay;
-    this.easedAt = 0;
+    this.delay = delayFor(roundTrip);
+    this.guessed = this.delay > LOCKSTEP.firstDelay; // until play has shown what it should be
+    this.easedAt = this.guessed ? LOCKSTEP.guessTicks - LOCKSTEP.guessEaseTicks : 0;
     this.owed = 0; // ticks of time not yet run
     this.waited = 0; // seconds since a tick could last be run, for want of the other's Intent
     this.theirAt = 0; // the tick the other had got to when it last sent
@@ -159,10 +173,11 @@ export class Lockstep {
     if (this.theirPeak === null) return;
     // The other needs our Intent for its next tick when it is `theirPeak` past what it last heard of us.
     const wanted = clamp(this.theirPeak + 1, LOCKSTEP.minDelay, LOCKSTEP.maxDelay);
+    if (wanted >= this.delay) this.guessed = false;
     if (wanted > this.delay) {
       this.delay = Math.min(wanted, this.delay + 1);
       this.easedAt = this.tick;
-    } else if (wanted < this.delay && this.tick - this.easedAt >= LOCKSTEP.easeTicks) {
+    } else if (wanted < this.delay && this.tick - this.easedAt >= (this.guessed ? LOCKSTEP.guessEaseTicks : LOCKSTEP.easeTicks)) {
       this.delay -= 1;
       this.easedAt = this.tick;
     }

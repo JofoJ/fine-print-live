@@ -18,6 +18,8 @@ const FIELDS = {
   /** Stat points spent, by stat. */
   points: (sheet, points) => allocateStats(sheet, points)?.sheet ?? refuse('those stat points'),
   loadout: (sheet, slots) => setLoadout(sheet, slots) ?? refuse('those skills on its keys'),
+  /** The other bar. */
+  spare: (sheet, slots) => setLoadout(sheet, sheet.loadout, slots) ?? refuse('those skills on its other bar'),
   /** The level every skill it knows has been used up to. */
   trained: (sheet, level) => {
     if (!Number.isInteger(level) || level < 1) refuse(`skills of level ${level}`);
@@ -47,6 +49,15 @@ export function readySheet(sheet, fields) {
     .reduce((so, name) => FIELDS[name](so, fields[name]), sheet);
 }
 
+/**
+ * A sheet with some of its fields replaced, for a test. `stats` may give only some of the five,
+ * and none there is not: a sheet without one of them has bars that are not numbers.
+ */
+export function laidOver(sheet, { stats = {}, ...fields }) {
+  for (const [name, value] of Object.entries(stats)) if (!Object.hasOwn(sheet.stats, name) || !isCount(value)) refuse(`${value} for a stat ${name}`);
+  return { ...sheet, ...fields, stats: { ...sheet.stats, ...stats } };
+}
+
 /** The rooms to walk through from one to another, both ends included, by the fewest doors. */
 function wayBetween({ rooms }, fromId, toId) {
   const cameFrom = new Map([[fromId, null]]);
@@ -58,29 +69,37 @@ function wayBetween({ rooms }, fromId, toId) {
   return way;
 }
 
+/** Make a room as good as cleared: seen, open and empty, with nothing paid and no event. A safe one or a street stays as it is. */
+export function openCleared(room, { interactables, enemies }) {
+  room.seen = true;
+  if (room.kind === 'sealed') {
+    Object.assign(room, { state: 'cleared', clears: Math.max(1, room.clears) });
+    enemies.removeRoom(room.id);
+  }
+  interactables.openRoom(room.id);
+}
+
 /**
  * Open the way from the entrance to a boss's door, and return the { x, z, facing } just
  * outside it. The floor has to be filled first. Rooms on the way are as good as cleared,
- * with nothing paid; the boss's own door is shut, and opens to whoever has the key.
+ * with nothing paid; the boss's own door is shut, and opens to whoever has the key. Nothing
+ * is left round the ground of the one who has it.
  */
-export function openWayTo(startAt, { game, rooms, floor }) {
+export function openWayTo(startAt, { game, rooms, floor, shortcuts, turf, holding }) {
   const { dungeon, interactables, enemies } = floor;
-  const targetId = startAt === 'boss' ? dungeon.exitRoomId : dungeon.keyRoomId;
+  // Where nobody has a key, the first leader of a gang is who stands in for its keeper.
+  const targetId = startAt === 'boss' ? dungeon.exitRoomId : dungeon.keyRoomId ?? dungeon.rooms.find(({ role }) => role === 'home').id;
   const way = wayBetween(dungeon, dungeon.startRoomId, targetId);
-  for (const id of way.slice(0, -1)) {
-    const room = rooms.byId(id);
-    room.seen = true;
-    if (room.kind !== 'safe') {
-      room.state = 'cleared';
-      enemies.removeRoom(id);
-    }
-    interactables.openRoom(id);
-  }
-  game.hasKey = startAt === 'boss';
+  for (const id of way.slice(0, -1)) openCleared(rooms.byId(id), floor);
+  shortcuts.openRound(dungeon.keyRoomId);
+  game.hasKey = startAt === 'boss' && dungeon.keyRoomId !== null;
+  if (startAt === 'boss' && game.turf) turf.winForStart();
+  if (startAt === 'boss' && game.holding) holding.winForStart();
   game.boss = enemies.getBossInfo();
 
-  const corridor = dungeon.corridors.find(({ rooms: ends }) => ends.includes(targetId) && ends.includes(way.at(-2)));
-  const door = interactables.doors.find(({ corridorId, roomId }) => corridorId === corridor.id && roomId === targetId);
+  // A hall is made of several corridors, not all of which have a door, so it is the door that is looked for.
+  const door = interactables.doors.find(({ corridorId, roomId }) => roomId === targetId
+    && dungeon.corridors.find(({ id }) => id === corridorId).rooms.includes(way.at(-2)));
   const { cx, cz } = dungeon.rooms[targetId];
   const inward = door.orientation === 'vertical' ? { x: Math.sign(cx - door.x), z: 0 } : { x: 0, z: Math.sign(cz - door.z) };
   return { x: door.x - inward.x * OUTSIDE, z: door.z - inward.z * OUTSIDE, facing: Math.atan2(inward.x, inward.z) };

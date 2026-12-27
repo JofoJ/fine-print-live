@@ -29,6 +29,12 @@ const SHAPES = Object.freeze({
   heavy: ['................', '.....AAAAAAAA...', '....ACCAAAAAAB..', '....ACAAAAAAAB..', '....AAAAAAAAAB..', '....BAAAAAAABB..', '.....BBttBBBB...', '.......tt.......', '......tt........', '......tt........', '.....tt.........', '.....tt.........', '....tt..........', '....ee..........', '................', '................'],
   spear: ['................', '............AA..', '..........AACA..', '..........ACAB..', '.........AAAB...', '.........eAB....', '........tee.....', '.......t........', '......t.........', '.....t..........', '....t...........', '...t............', '..t.............', '.t..............', '................', '................'],
   wand: ['................', '..........y.....', '.......y.AAA.y..', '........ACCAA...', '.......yACAAB...', '........AAABB.y.', '.......e.BBB....', '......te..y.....', '.....tt.........', '....tt..........', '...tt...........', '..tt............', '.tt.............', '.e..............', '................', '................'],
+  flail: ['................', '.........A.A....', '........AACAA...', '.......AACCAAB..', '........ACAAB...', '.......AAAAABB..', '.........ABB....', '........e.B.....', '........e.......', '.......e........', '......tt........', '.....tt.........', '....tt..........', '...tt...........', '...e............', '................'],
+  twin: ['................', '..ww.......ww...', '..wsw.....wsw...', '...wsw...wsw....', '...wsw...wsw....', '....wsw.wsw.....', '....wsw.wsw.....', '.....wswsw......', '......eAe.......', '.....AAAAA......', '....AA...AA.....', '...AC.....AB....', '...A.......B....', '...AB.....BB....', '....BB...BB.....', '................'],
+  disc: ['................', '.....CCCCCC.....', '...CCAAAAAACC...', '..CAAwwwwwwAAB..', '..CAwwssssswAB..', '.CAwwssssssswAB.', '.CAwsssAAssswAB.', '.CAwssACCAsswAB.', '.CAwssAAAAsswAB.', '.CAwsssAAssswAB.', '.CAwwssssssswAB.', '..CAwwsssswwAB..', '..BAAwwwwwwABB..', '...BBAAAAABBB...', '.....BBBBBB.....', '................'],
+  lash: ['................', '.......CCCCC....', '.....CAA...AAB..', '....CA.......AB.', '....A.........A.', '....A...AAA...A.', '....BA.A...A.AB.', '.....BA....AAB..', '...........AB...', '..........AB....', '........tAB.....', '.......tt.......', '......tt........', '.....tt.........', '....ee..........', '................'],
+  maul: ['................', '..AAAAAAAAAAAA..', '..ACCAAyAAAAAB..', '..ACAAAyyAAAAB..', '..AAAAAAyAAAAB..', '..AAAAAAyyAABB..', '..BBBBBBBBBBBB..', '.......tt.......', '.......tt.......', '.......tt.......', '.......tt.......', '.......tt.......', '.......tt.......', '...y...ee...y...', '.yy.yy....yy.yy.', '................'],
+  scatter: ['................', '..........y..y..', '.......AA....y..', '......ACAA.y....', '......AACAA...y.', '.......AACAA.y..', '......eeAAAB....', '.....eeeeAB.....', '....eeeeB.......', '...tteee........', '..ttt.e.........', '..tt..e.........', '.tt.............', '.t..............', '................', '................'],
   heart: ['................', '................', '...AAA...AAA....', '..ACCAA.AAAAA...', '.ACCAAAAAAAAAB..', '.ACAAAAAAAAAAB..', '.AAAAAAAAAAAAB..', '.BAAAAAAAAAABB..', '..BAAAAAAAABB...', '...BAAAAAABB....', '....BAAAABB.....', '.....BAABB......', '......BBB.......', '................', '................', '................'],
 });
 
@@ -53,7 +59,10 @@ const ITEM_LOOKS = Object.freeze({
   fruit_basket: ['food', '#8ac44a'], war_banner: ['flag', '#c8402e'],
 });
 const GEAR_SHAPES = Object.freeze({ head: 'helm', body: 'armor', feet: 'boots' });
-const WEAPON_SHAPES = Object.freeze({ fists: 'fists', blade: 'blade', heavy: 'heavy', spear: 'spear', ranged: 'wand' });
+const WEAPON_SHAPES = Object.freeze({
+  fists: 'fists', blade: 'blade', heavy: 'heavy', spear: 'spear', ranged: 'wand', flail: 'flail', twin: 'twin',
+  thrown: 'disc', lash: 'lash', quake: 'maul', scatter: 'scatter',
+});
 export const RARITY_COLORS = Object.freeze({ common: '#b9b2a4', uncommon: '#7fce5a', rare: '#5aa6ff', epic: '#c77dff' });
 
 /** The colour with `by` added to red, green and blue, held to what a colour can be. */

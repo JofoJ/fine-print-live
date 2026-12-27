@@ -14,10 +14,12 @@ export function createIntent() {
     attackPressed: false,
     dodgePressed: false,
     skillPressed: Array(SKILL_SLOTS).fill(false),
+    swapPressed: false,
     restorativePressed: false,
     gadgetPressed: false,
     interactPressed: false,
     encorePressed: false,
+    leavePressed: false, // They leave: a saved world for two is saved first.
     // One plain object, { type, ... }, for prep and safe-room choices.
     command: null,
   };
@@ -28,10 +30,12 @@ export function clearEdges(intent) {
   intent.attackPressed = false;
   intent.dodgePressed = false;
   intent.skillPressed.fill(false);
+  intent.swapPressed = false;
   intent.restorativePressed = false;
   intent.gadgetPressed = false;
   intent.interactPressed = false;
   intent.encorePressed = false;
+  intent.leavePressed = false;
   intent.command = null;
   return intent;
 }
@@ -54,10 +58,12 @@ export function copyIntent(target, source) {
   target.attackPressed = source.attackPressed;
   target.dodgePressed = source.dodgePressed;
   target.skillPressed = [...source.skillPressed];
+  target.swapPressed = source.swapPressed;
   target.restorativePressed = source.restorativePressed;
   target.gadgetPressed = source.gadgetPressed;
   target.interactPressed = source.interactPressed;
   target.encorePressed = source.encorePressed;
+  target.leavePressed = source.leavePressed;
   target.command = structuredClone(source.command);
   return target;
 }

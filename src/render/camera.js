@@ -4,6 +4,8 @@ import * as THREE from 'three';
 // above the horizon. Orthographic projection keeps it a true isometric view.
 export const ISO_DIRECTION = Object.freeze({ x: 12, y: 16, z: 12 });
 export const DEFAULT_VIEW_HEIGHT = 11.2;
+/** Out of doors there is more to see, and further to walk to it. */
+export const OUTDOORS_VIEW_HEIGHT = 12.8;
 
 export class IsoCamera {
   constructor({ viewHeight = DEFAULT_VIEW_HEIGHT } = {}) {

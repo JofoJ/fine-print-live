@@ -22,5 +22,9 @@ export const sweep = (length, width, turn, seconds, more) => ({ kind: 'sweep', l
 export const lattice = (cells, step, radius, more) => ({ kind: 'lattice', range: 20, cells, step, radius, ...more });
 /** Sends in the next of its `acts`, a list of kinds each, while fewer than `most` of those it sent still stand. */
 export const summon = (acts, times, most) => ({ kind: 'summon', acts, times, most });
+/** Takes possession of a lot of the room: see possession.js. */
+export const claim = () => ({ kind: 'claim' });
+/** Puts out a lamp within `range`, or with `all` every one of its room: see gardeners.js. */
+export const dim = (range, more) => ({ kind: 'dim', range, ...more });
 /** Sets something moving that hurts to touch: see hazards.js. */
 export const hazard = (path, more) => ({ kind: 'hazard', path, ...more });

@@ -149,6 +149,15 @@ export function circleVsCircle(x, z, radius, circle) {
   };
 }
 
+/**
+ * Whether a circle is too far from a collider to overlap it, told from the collider's reach alone. Most of a floor is.
+ * With no reach to go by it is not a number, and nothing is ruled out.
+ */
+function isFar(x, z, radius, collider) {
+  const near = (collider.reach ?? collider.radius) + radius + 1e-6;
+  return Math.abs(x - collider.x) > near || Math.abs(z - collider.z) > near;
+}
+
 function overlapOf(x, z, radius, collider) {
   return collider.type === 'circle' ? circleVsCircle(x, z, radius, collider) : circleVsBox(x, z, radius, collider);
 }
@@ -213,6 +222,7 @@ export class CollisionWorld {
   constructor({ bounds = null } = {}) {
     this.colliders = [];
     this.bounds = null;
+    this.ground = null;
     this.setBounds(bounds);
   }
 
@@ -229,6 +239,16 @@ export class CollisionWorld {
       minZ: Math.min(minZ, maxZ),
       maxZ: Math.max(minZ, maxZ),
     };
+  }
+
+  /** Say where there is floor: whatever `has` the keys of its tiles, 'x,z'. Until it is said, there is floor everywhere. */
+  setGround(tiles) {
+    this.ground = tiles;
+  }
+
+  /** Whether there is floor at a point. A river has none, though what stands at its edge is low. */
+  hasFloor(x, z) {
+    return !this.ground || this.ground.has(`${Math.floor(x)},${Math.floor(z)}`);
   }
 
   add(collider) {
@@ -254,6 +274,25 @@ export class CollisionWorld {
 
   clear() {
     this.colliders.length = 0;
+    this.ground = null;
+  }
+
+  /** The same world with only what is within `reach` of a point in it, to ask many things of one place. */
+  around(x, z, reach) {
+    const near = new CollisionWorld();
+    near.bounds = this.bounds;
+    near.ground = this.ground;
+    near.colliders.push(...this.colliders.filter((collider) => !isFar(x, z, reach, collider) && overlapOf(x, z, reach, collider)));
+    return near;
+  }
+
+  /** The same world with only what a circle of this radius can touch from the line at `z`, to ask of a whole row of places. */
+  alongRow(z, radius) {
+    const near = new CollisionWorld();
+    near.bounds = this.bounds;
+    near.ground = this.ground;
+    near.colliders.push(...this.colliders.filter((collider) => Math.abs(z - collider.z) <= (collider.reach ?? collider.radius) + radius + 1e-6));
+    return near;
   }
 
   /**
@@ -267,6 +306,7 @@ export class CollisionWorld {
   resolveCircle(x, z, radius, { maxIterations = 5, as = null, also = null, from = null } = {}) {
     const stoodIn = new Map(); // collider -> what it overlapped at `from`
     for (const collider of also && from ? this.colliders : []) {
+      if (isFar(from.x, from.z, radius, collider)) continue;
       if (isSolidTo(collider, as) || !isSolidTo(collider, also)) continue;
       const before = overlapOf(from.x, from.z, radius, collider);
       if (before?.depth > TOUCHING) stoodIn.set(collider, before);
@@ -304,6 +344,8 @@ export class CollisionWorld {
       }
 
       for (const collider of this.colliders) {
+        // One that was stood in is asked wherever the circle is now.
+        if (isFar(px, pz, radius, collider) && !stoodIn.has(collider)) continue;
         if (!isSolidTo(collider, as) && !(also && isSolidTo(collider, also))) continue;
         const before = stoodIn.get(collider);
         const hit = before
@@ -323,10 +365,23 @@ export class CollisionWorld {
     return { x: px, z: pz, contacts };
   }
 
+  /**
+   * As resolveCircle, for a body's own step. Wedged in among things, it can be pushed into a wall or out on
+   * its far side: then it stays where it was, and with no contacts keeps its speed, to climb out by. Its
+   * middle never meets a wall otherwise, so no other step changes.
+   */
+  stepCircle(from, to, radius, options = {}) {
+    const resolved = this.resolveCircle(to.x, to.z, radius, options);
+    // Asked as nobody, it counts only what stops everybody.
+    if (!resolved.contacts.length || this.firstHit(from, resolved, { leaving: true }) === null) return resolved;
+    return { x: from.x, z: from.z, contacts: [] };
+  }
+
   /** How deep a circle at (x, z) is in whatever it is deepest in, or 0. */
   #deepest(x, z, radius, as) {
     let deepest = 0;
     for (const collider of this.colliders) {
+      if (isFar(x, z, radius, collider)) continue;
       if (isSolidTo(collider, as)) deepest = Math.max(deepest, overlapOf(x, z, radius, collider)?.depth ?? 0);
     }
     return deepest;
@@ -354,7 +409,13 @@ export class CollisionWorld {
     const dx = to.x - from.x;
     const dz = to.z - from.z;
     let first = this.bounds ? leaveBounds(from, dx, dz, this.bounds) : null;
+    // Most of a floor cannot reach the upright box round the line, and is passed over. It has a hair to spare for rounding.
+    const [midX, midZ] = [from.x + dx / 2, from.z + dz / 2];
+    const hair = 0.01 + (Math.abs(dx) + Math.abs(dz)) * 1e-6;
+    const [halfX, halfZ] = [Math.abs(dx / 2) + hair, Math.abs(dz / 2) + hair];
     for (const collider of this.colliders) {
+      const reach = collider.reach ?? collider.radius;
+      if (Math.abs(midX - collider.x) > halfX + reach || Math.abs(midZ - collider.z) > halfZ + reach) continue;
       if (!isSolidTo(collider, as)) continue;
       const hit = collider.type === 'circle'
         ? segmentVsCircle(from, dx, dz, collider)
@@ -379,14 +440,14 @@ export class CollisionWorld {
       if (x - radius < this.bounds.minX || x + radius > this.bounds.maxX) return false;
       if (z - radius < this.bounds.minZ || z + radius > this.bounds.maxZ) return false;
     }
-    const overlap = (collider, at) => overlapOf(at.x, at.z, radius, collider);
     for (const collider of this.colliders) {
+      if (isFar(x, z, radius, collider)) continue;
       if (!isSolidTo(collider, as)) continue;
-      const hit = overlap(collider, { x, z });
+      const hit = overlapOf(x, z, radius, collider);
       // Exact surface contact (zero depth) counts as free.
       if (!hit || hit.depth <= 1e-7) continue;
       // Every collider is convex: a way that starts out of one never turns back in.
-      const before = from && overlap(collider, from);
+      const before = from && overlapOf(from.x, from.z, radius, collider);
       if (!before || (x - from.x) * before.nx + (z - from.z) * before.nz < -1e-9) return false;
     }
     return true;

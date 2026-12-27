@@ -94,6 +94,7 @@ export class AudienceSystem {
     events.on('evaded', ({ id }) => this.#excite(this.#byId(id), EXCITES.dodge));
     events.on('contestantDied', ({ id }) => this.#onDeath(this.#byId(id)));
     events.on('roomCleared', ({ roomId }) => this.#onCleared(roomId));
+    events.on('segmentOver', ({ roomId }) => this.#onCleared(roomId)); // An encore is watched like any fight.
     // Rooms are numbered afresh on each floor, and in each chamber of a season.
     for (const type of ['floorChanged', 'chamberChanged']) {
       events.on(type, () => {

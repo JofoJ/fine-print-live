@@ -24,9 +24,14 @@ import { BUILD_GEAR, BUILD_PERKS } from './live/buildGear.js';
 import { CLASS_LIVE } from './live/classes.js';
 import { CLASS_SKILLS, CLASS_WEIGHT } from './live/classSkills.js';
 import { LIVE_GEAR, WEAPON_ATTACKS } from './live/gear.js';
+import { LIVE_RECORDS } from './live/monsters.js';
+import { LIVE_SHOPS } from './live/shops.js';
 import { LIVE_ITEMS } from './live/items.js';
 import { LIVE_SKILLS as GENERAL_SKILLS } from './live/skills.js';
 import { LIVE_PERKS } from './live/perks.js';
+import { RACE_LIVE } from './live/races.js';
+import { FORMATS, ODD_KEYS } from './live/formats.js';
+import { KEEPSAKES } from './live/people/keepsakes.js';
 import { SUBSCRIBER_PERKS } from './live/subscriberPerks.js';
 import { TEXT } from './live/text.js';
 
@@ -40,7 +45,12 @@ export const LIVE_PERK_KINDS = deepFreeze([
   'startGauge', 'killCooldown', 'killHeal', 'pickpocket', 'steady', 'rollMult', 'standUp', 'parcelItems', 'previewRooms',
   'startEncore', 'redraws',
   'triggers', 'leaves',
+  'triggers', 'leaves', ...ODD_KEYS,
+  'firstHit', 'healTaken', 'staminaMult', 'doubleTap', 'startStatus', 'killStatus', 'roomStand', 'thornSlow', 'regen',
+  'walkMult', 'wearsHide', 'bareTaken', 'dodgeHaunt', 'pushMult',
 ]);
+/** What on a perk is only for reading. */
+const PERK_WORDS = Object.freeze(['id', 'name', 'text', 'drawback']);
 
 const LIVE_SKILLS = { ...GENERAL_SKILLS, ...CLASS_SKILLS };
 
@@ -179,12 +189,15 @@ export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) 
 
 export const SKILLS = table(copiedSkills, TEXT.skills, joinSkill);
 
-export const PERKS = table({ ...copiedPerks, ...SUBSCRIBER_PERKS, ...BUILD_PERKS }, { ...TEXT.perks, ...LIVE_PERKS }, (perk) => ({
-  ...perk,
-  live: Object.keys(perk).every((key) => ['id', 'name', 'text'].includes(key) || LIVE_PERK_KINDS.includes(key)),
-}));
+export const PERKS = table({ ...copiedPerks, ...SUBSCRIBER_PERKS, ...FORMATS, ...BUILD_PERKS }, { ...TEXT.perks, ...LIVE_PERKS }, (perk) => {
+  // Live's half drops what it does not want of the copied perk by giving it as undefined.
+  const kept = Object.fromEntries(Object.entries(perk).filter(([, value]) => value !== undefined));
+  return { ...kept, live: Object.keys(kept).every((key) => PERK_WORDS.includes(key) || LIVE_PERK_KINDS.includes(key)) };
+});
 
-export const RACES = table(copiedRaces, TEXT.races, (race) => ({ ...race, live: PERKS[race.perk].live }));
+export const RACES = table(copiedRaces, TEXT.races, (race) => ({
+  ...race, tones: null, order: null, ...RACE_LIVE[race.id], live: PERKS[race.perk].live,
+}));
 
 export const CLASSES = table(copiedClasses, TEXT.classes, (cls) => ({
   ...cls,
@@ -204,7 +217,7 @@ function joinGear(record) {
 }
 
 // A trinket's skillLevels may name a skill that is not live: they only raise one.
-export const GEAR = table({ ...copiedGear, ...LIVE_GEAR, ...BUILD_GEAR }, TEXT.gear, joinGear);
+export const GEAR = table({ ...copiedGear, ...LIVE_GEAR, ...BUILD_GEAR, ...KEEPSAKES }, TEXT.gear, joinGear);
 
 export const DEPTS = table(copiedDepts, TEXT.depts);
 export const KNACKS = table(copiedKnacks, TEXT.knacks);
@@ -227,11 +240,11 @@ function joinItem(record) {
 }
 
 export const ITEMS = table(copiedItems, TEXT.items, joinItem);
-export const MONSTERS = table(copiedMonsters, TEXT.monsters);
+export const MONSTERS = table({ ...copiedMonsters, ...LIVE_RECORDS }, TEXT.monsters);
 export const ENCOUNTERS = table(copiedEncounters, TEXT.encounters);
 export const PARCELS = table(copiedParcels, TEXT.parcels);
 export const ACHIEVEMENTS = table(copiedAchievements, TEXT.achievements);
-export const SHOPS = table(copiedShops, TEXT.shops);
+export const SHOPS = table({ ...copiedShops, ...LIVE_SHOPS }, TEXT.shops);
 export const COMPANIONS = table(copiedCompanions, TEXT.companions);
 export const VIEWS = deepFreeze(structuredClone(copiedViews));
 

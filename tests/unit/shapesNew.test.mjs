@@ -191,9 +191,10 @@ test('a beam that pierces hits both, and reaches its range', () => {
   near(seen.beam[0].points[1].z, 9);
 });
 
-test('a beam that hits nothing is still seen, and does not seek', () => {
+test('a beam with nobody near the way it goes is still seen, straight ahead', () => {
   const { sim, seen, cast, dummy } = setup();
-  const aside = dummy(2, 4);
+  const aside = dummy(4, 1);
+  sim.game.local().intent.moveZ = 1; // Asked for this way: it seeks nobody to the side.
   cast(2);
   stepFor(sim, 0.5);
   assert.equal(aside.hp, 600);

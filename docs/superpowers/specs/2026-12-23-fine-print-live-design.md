@@ -176,8 +176,9 @@ monster into one is fair play.
 **Unseen rooms are hidden.** The cut-away walls must not show a room's
 contents before its door has been opened.
 
-**Death.** You wake on the cot of the floor's starting safe room (Jake,
-2026-12-23; it was the last safe room you entered). Gold and unopened Parcels
+**Death.** You wake on the last cot you used on this floor, or the
+starting safe room's if you have used none (Jake, 2026-12-24; it was always the
+starting one). Entering a safe room is not enough: you have to use its cot. Gold and unopened Parcels
 you were carrying are gone; banked gold is safe. The room you died in resets to
 unseen with all its monsters back and your placed items gone. Cleared rooms
 stay cleared. Items you used stay used. Levels, XP, stat points and the

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { EventBus } from '../../src/core/events.js';
 import { PAUSE_LIMIT, impactOf } from '../../src/game/impact.js';
 import { createSim } from '../../src/game/sim.js';
+import { comfort } from '../../src/render/comfort.js';
 import { CameraShake } from '../../src/render/shake.js';
 import { CombatNumbers, dotsOf } from '../../src/render/hud/combatNumbers.js';
 
@@ -99,7 +100,8 @@ test('the ticks of what stands on the floor do not stop the clock', () => {
   assert.equal(sim.game.hitPause, 0);
 });
 
-test('the camera shakes at what the one it follows gives and takes, and settles', () => {
+test('the camera shakes at what the one it follows gives and takes, and settles', (t) => {
+  t.after(() => { comfort.shake = 1; });
   const events = new EventBus();
   const shake = new CameraShake({ events, isLocal: (id) => id === 'c1' });
   const width = () => { let most = 0; for (let i = 0; i < 60; i += 1) { const { x, y } = shake.offset(i / 61); most = Math.max(most, Math.hypot(x, y)); } return most; };
@@ -116,9 +118,13 @@ test('the camera shakes at what the one it follows gives and takes, and settles'
   assert.ok(big * 64 > 5 && big * 64 < 18, `${big * 64} lines`);
   shake.update(1);
   assert.equal(width(), 0);
-  const still = new CameraShake({ events, isLocal: () => true, calm: true });
-  events.emit('hit', { sourceId: 'c1', shake: 1 });
-  assert.deepEqual(still.offset(0.3), { x: 0, y: 0 }, 'some people ask for no motion');
+  // How much of it there is, is the player's to say, and at once.
+  events.emit('hit', { sourceId: 'c1', shake: 0.9 });
+  const full = width();
+  comfort.shake = 0.5;
+  assert.ok(Math.abs(width() - full / 2) < 1e-9);
+  comfort.shake = 0;
+  assert.deepEqual(shake.offset(0.3), { x: 0, y: 0 }, 'some people ask for no motion');
 });
 
 test('each hit throws up its number: bigger for a big one, and gone in a moment', () => {

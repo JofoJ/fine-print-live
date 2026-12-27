@@ -3,6 +3,8 @@
 // and each is one rule here.
 
 import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { levy } from './levy.js';
+import { hearManners } from './removers.js';
 
 /** Listen for what the traits answer to. Returns what stops it. */
 export function installTraits({ events, enemies, interrupt, lastSkills, ctx }) {
@@ -33,23 +35,25 @@ export function installTraits({ events, enemies, interrupt, lastSkills, ctx }) {
         ctx.combat.applyStatus(enemy, 'stunned', topples.seconds);
       }
     },
-    contestantHit({ sourceId, damage }) {
+    contestantHit({ id, sourceId, damage, dot }) {
       const { enemy, live } = liveOf(sourceId) ?? {};
+      if (enemy?.alive && live.tolls && !dot) levy(ctx, enemy, { id }, live.tolls);
       if (enemy?.alive && live.feeds) ctx.combat.heal(enemy, damage * live.feeds);
     },
     kill({ targetId }) {
       const { enemy, live } = liveOf(targetId) ?? {};
       if (enemy) fellNear(enemy, live);
       if (enemy && live.revives) ctx.events.emit('reviverBroken', { x: enemy.x, z: enemy.z });
-      if (enemy && live.leftBehind) ctx.fields.spawnZone({ source: enemy, record: live.leftBehind, x: enemy.x, z: enemy.z });
+      if (enemy && live.leftBehind && !enemy.spent) ctx.fields.spawnZone({ source: enemy, record: live.leftBehind, x: enemy.x, z: enemy.z });
     },
     skillCast({ id, skillId }) {
       lastSkills[id] = skillId;
     },
   };
-  for (const [name, hear] of Object.entries(heard)) events.on(name, hear);
+  const listening = [heard, hearManners({ ctx, enemies })].flatMap(Object.entries);
+  for (const [name, hear] of listening) events.on(name, hear);
   return () => {
-    for (const [name, hear] of Object.entries(heard)) events.off(name, hear);
+    for (const [name, hear] of listening) events.off(name, hear);
   };
 }
 

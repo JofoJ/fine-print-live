@@ -112,7 +112,7 @@ export function installSeasonRewards(ctx) {
       return;
     }
     const [desk] = at ? [at] : layOut(ctx, roomId, spotFor(roomId), [{}]);
-    rooms.interactables.offer(roomId, things.map((thing) => ({ ...thing, ...desk, desk: true, from })));
+    rooms.interactables.offer(roomId, things.map((thing) => ({ ...thing, ...desk, desk: true, from })), game.contestants.map(({ id }) => id));
     rooms.interactables.barWaysOut(true);
     events.emit('rewardOffered', { roomId, things: structuredClone(things) });
   }
@@ -174,7 +174,7 @@ export function installSeasonRewards(ctx) {
   function tidy() {
     const { interactables } = rooms;
     if (!interactables?.offers.length) return;
-    interactables.dropOffers((takenBy) => game.contestants.every(({ id }) => takenBy.includes(id)));
+    interactables.dropOffers();
     if (interactables.offers.length === 0) interactables.barWaysOut(false);
   }
   events.on('offerTaken', ({ id, roomId, addendum, skillId }) => {

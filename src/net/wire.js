@@ -17,6 +17,7 @@ export const MAX_MESSAGE_CHARS = 4000;
 const FLAGS = Object.freeze([
   'hasAim', 'attackPressed', 'dodgePressed', 'restorativePressed', 'gadgetPressed', 'interactPressed',
   'encorePressed',
+  'swapPressed', 'leavePressed',
 ]);
 const FRAME = /^(-?\d{1,3}),(-?\d{1,3}),(-?\d{1,6}),(-?\d{1,6}),(\d{1,5})(?:,(\{.*\}))?$/;
 const COMMAND_TYPE = /^[A-Za-z]{1,40}$/;

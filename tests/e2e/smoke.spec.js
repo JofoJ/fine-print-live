@@ -220,7 +220,7 @@ test('the practice room casts from the keys', async ({ page }) => {
     return { drawn, fields, fieldView };
   });
   expect(restarted).toEqual({
-    drawn: 1, fields: { zones: [], projectiles: [] }, fieldView: { zones: 0, projectiles: 0, chains: 0 },
+    drawn: 1, fields: { zones: [], projectiles: [] }, fieldView: { zones: 0, projectiles: 0 },
   });
   assertClean(diag);
 });

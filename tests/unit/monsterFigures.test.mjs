@@ -1,4 +1,4 @@
-// Every monster of the three floors has a model of its own, on the floor and of a sensible size.
+// Every monster of every floor has a model of its own, on the floor and of a sensible size.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

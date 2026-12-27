@@ -280,7 +280,7 @@ const TORCH_ARM = { elbow: [-0.2, 0.17, 0.04], hand: [-0.15, 0.35, 0.13] };
 const SWORD_ARM = { elbow: [0.12, -0.22, 0.08], hand: [0.15, -0.42, 0.18] };
 const ARMS = [['torchArm', TORCH_ARM], ['swordArm', SWORD_ARM]];
 /** Races whose own ears take the place of a head's. */
-const OWN_EARS = ['mallrat', 'bog_goblin'];
+const OWN_EARS = ['mallrat', 'bog_goblin', 'animatronic', 'closet_skeleton', 'potted_dryad', 'off_brand_mascot'];
 /** Hair that hangs over the ears: long and big. */
 const OVER_EARS = [2, 5];
 
@@ -679,6 +679,147 @@ const RACE_PIECES = {
       add('race', 'head', dark, [place(plate(sided(inner), 0.02), 0.024)]);
     }
   },
+  /** Brass bolts for ears, a jaw on a hinge, a singer's collar, and the key it is wound up with. */
+  animatronic(add, { main, shade: dark }) {
+    for (const side of [-1, 1]) {
+      add('race', 'head', main, [
+        limb([side * 0.17, 0.18, 0], [side * 0.235, 0.18, 0], 0.062, 0.062, 10),
+        limb([side * 0.235, 0.18, 0], [side * 0.268, 0.18, 0], 0.03, 0.03, 8),
+        new THREE.TorusGeometry(0.044, 0.012, 6, 14).translate(side * 0.07, 0.205, 0.168),
+      ]);
+      // The jaw's two slots.
+      add('race', 'head', dark, [onHead(0.12, 0.02, side * 0.34 - 0.03, side * 0.34 + 0.03, 0.012, { columns: 4 })]);
+    }
+    const pleats = Array.from({ length: 12 }, (_, place) => {
+      const angle = (place / 12) * TAU;
+      return ball([Math.sin(angle) * 0.17, 1.13, Math.cos(angle) * 0.15], 0.056, [1, 0.55, 1], 6);
+    });
+    add('race', 'body', main, pleats);
+    // The key stands out from between the shoulders, clear of a cape.
+    add('race', 'body', main, [
+      limb([0, 0.98, -0.14], [0, 0.98, -0.42], 0.028, 0.028, 8),
+      ...[-1, 1].map((side) => new THREE.TorusGeometry(0.09, 0.028, 6, 14).translate(side * 0.1, 0.98, -0.43)),
+    ]);
+    add('race', 'body', dark, [ball([0, 0.98, -0.43], 0.045, [1, 1, 0.7], 8)]);
+  },
+  /** Eleven billion of them, the largest few in view: a loose spiral of cubes that is mostly a person. */
+  trenchcoat_bees(add, { main, shade: dark }) {
+    const cubes = (count, { from, to, reach, size, turn }) => Array.from({ length: count }, (_, place) => {
+      const angle = turn + place * 2.39996;
+      const y = mix(from, to, place / (count - 1));
+      const out = reach + ((place * 7) % 5) * 0.022;
+      const edge = size * (0.6 + ((place * 3) % 4) * 0.22);
+      return new THREE.BoxGeometry(edge, edge, edge).rotateY(angle).rotateX(place)
+        .translate(Math.sin(angle) * out * 1.12, y, Math.cos(angle) * out);
+    });
+    add('race', 'body', main, cubes(30, { from: 0.42, to: 1.1, reach: 0.34, size: 0.055, turn: 0 }));
+    add('race', 'body', dark, cubes(22, { from: 0.3, to: 1.06, reach: 0.37, size: 0.05, turn: 1.1 }));
+    const beside = cubes(16, { from: -0.08, to: 0.18, reach: 0.3, size: 0.05, turn: 0.4 });
+    // A mesh on either side, so that a hat, and what trails from one, is clear between them.
+    for (const side of [-1, 1]) {
+      add('race', 'head', main, beside.filter((cube) => {
+        cube.computeBoundingBox();
+        return Math.min(cube.boundingBox.min.x * side, cube.boundingBox.max.x * side) > 0.12;
+      }));
+    }
+    add('race', 'head', dark, [onHead(0.243, 0.166, -0.72, 0.72, 0.022)]); // one eye, for all of them
+  },
+  /** A projection: rings of light round it that nothing holds up, and the disc it stands on. */
+  stock_model(add, { main, shade: dark }) {
+    const ring = (y, radius, thickness) => new THREE.TorusGeometry(radius, thickness, 5, 30).rotateX(Math.PI / 2).translate(0, y, 0);
+    add('race', 'body', main, [ring(0.05, 0.36, 0.018), ring(0.5, 0.33, 0.009), ring(0.88, 0.35, 0.009)]);
+    add('race', 'body', dark, [
+      rings([[0.035, 0, 0], [0.035, 0.3, 0.3], [0.012, 0.33, 0.33], [0.012, 0, 0]], 24), ring(0.3, 0.3, 0.007), ring(0.69, 0.35, 0.007),
+    ]);
+    for (const side of [-1, 1]) {
+      // A bracket each side of the face: the frame it was cropped to.
+      const corner = (y, up) => [
+        block([0.075, 0.016, 0.016], [side * (HAT_REACH + 0.045), y, 0.05]),
+        block([0.016, 0.075, 0.016], [side * (HAT_REACH + 0.075), y - up * 0.03, 0.05]),
+      ];
+      add('race', 'head', main, [...corner(0.4, 1), ...corner(-0.01, -1)]);
+    }
+  },
+  /** What everybody has in there: sockets, teeth, and ribs that no top will cover. */
+  closet_skeleton(add, { main, shade: dark }) {
+    add('race', 'head', dark, [
+      ...[-1, 1].map((side) => ball([side * 0.07, 0.2, 0.145], 0.05, [1, 1.1, 0.75], 9)),
+      plate([[0, 0.028], [-0.022, -0.016], [0.022, -0.016]], 0.03).translate(0, 0.135, 0.185),
+      onHead(0.078, 0.066, -0.42, 0.42, 0.01, { columns: 9 }),
+      ...[-0.3, -0.15, 0, 0.15, 0.3].map((angle) => onHead(0.1, 0.044, angle - 0.018, angle + 0.018, 0.009, { columns: 3 })),
+    ]);
+    // A pinprick of light in each socket.
+    add('race', 'head', main, [-1, 1].map((side) => ball([side * 0.07, 0.2, 0.183], 0.014, [1, 1, 0.6], 6)));
+    const ribs = [[1.045, 1.005], [0.965, 0.928], [0.888, 0.853], [0.815, 0.783]];
+    add('race', 'body', main, [
+      ...ribs.map(([top, bottom]) => wrapTorso(top, bottom, { out: 0.036, gapAt: () => 0.16 })),
+      onChest([[1.085, -0.026, 0.026], [0.79, -0.018, 0.018]], 0.042),
+    ]);
+  },
+  /** The pot goes everywhere it does. */
+  potted_dryad(add, { main, shade: dark }) {
+    add('race', 'body', dark, [rings([
+      [0.79, 0.24, 0.21], [0.79, 0.31, 0.275], [0.72, 0.31, 0.275], [0.715, 0.28, 0.245], [0.42, 0.215, 0.19], [0.415, 0, 0],
+    ], 18)], { castShadow: true });
+    const leaf = (length, width) => plate([
+      [0, 0], [width, length * 0.35], [width * 0.8, length * 0.7], [0, length], [-width * 0.8, length * 0.7], [-width, length * 0.35],
+    ], 0.018);
+    for (const side of [-1, 1]) {
+      const sprig = [[0.26, 0.4, 1.35], [0.2, 0.3, 0.85], [0.17, 0.24, 1.85]];
+      add('race', 'head', main, sprig.map(([length, , lean], i) => (
+        leaf(length, 0.062).rotateZ(-side * lean).rotateY(side * (i - 0.6) * 0.35).translate(side * (HAT_REACH + 0.01), 0.17 + i * 0.02, -0.03)
+      )));
+      add('race', 'head', main, [limb([side * 0.17, 0.17, -0.02], [side * 0.26, 0.19, -0.03], 0.02, 0.016, 6)]);
+    }
+    const rim = Array.from({ length: 9 }, (_, place) => {
+      const angle = (place / 9) * TAU + 0.2;
+      return leaf(0.17, 0.045).rotateX(0.95).rotateY(angle).translate(Math.sin(angle) * 0.24, 0.775, Math.cos(angle) * 0.21);
+    });
+    add('race', 'body', main, rim);
+  },
+  /** Copying at least two people: a long ear from one, a pointed one from another, and somebody's tail. */
+  off_brand_mascot(add, { main, shade: dark }) {
+    // The root is below a hat, and the rest of the ear is outside one.
+    add('race', 'head', main, [limb([0.18, 0.165, -0.03], [0.3, 0.205, -0.03], 0.034, 0.034, 8)]);
+    const long = [[0.3, 0.205, -0.03], [0.335, 0.36, -0.03], [0.36, 0.54, -0.04], [0.38, 0.7, -0.02], [0.45, 0.78, 0.03]];
+    add('race', 'head', main, [tube(long, (along) => 0.03 + Math.sin(Math.min(1, along * 1.15) * Math.PI) * 0.045, { segments: 8 })]);
+    const point = (reach) => [[0, 0], [0.09 * reach, -0.015], [0.24 * reach, 0.24 * reach], [0.03, 0.13 * reach]].map(([x, y]) => [-x, y]);
+    add('race', 'head', main, [plate(point(1), 0.05).translate(-HAT_REACH - 0.005, 0.17, -0.03)]);
+    add('race', 'head', dark, [
+      plate(point(0.62), 0.02).translate(-HAT_REACH - 0.035, 0.195, 0.0),
+    ]);
+    add('race', 'head', dark, [
+      // The seam down the middle of the face, and its stitches.
+      ...[0.24, 0.085, 0.05].map((y) => onHead(y + 0.012, y - 0.012, -0.13, 0.13, 0.009, { columns: 5 })),
+    ]);
+    const tail = [[0, 0.63, -0.12], [0, 0.5, -0.19], [0.03, 0.36, -0.3], [0.09, 0.3, -0.46], [0.16, 0.38, -0.6], [0.17, 0.54, -0.64]];
+    add('race', 'body', main, [tube(tail, (along) => mix(0.035, 0.1, smooth(0.2, 0.75, along)) * (along > 0.86 ? 0.75 : 1), { steps: 18, segments: 8 })]);
+    add('race', 'body', dark, [ball([0.17, 0.57, -0.64], 0.082, [1, 1, 1], 8)]);
+  },
+  /** Nothing below the hem but cold air, and the book, which it still has. */
+  overdue_ghost(add, { main, shade: dark }) {
+    const columns = 28;
+    add('race', 'body', main, [surface(columns, 6, (column, row) => {
+      const angle = (column / columns) * TAU;
+      const down = row / 5;
+      const wave = Math.cos(angle * 7) * 0.045 * down;
+      const reach = mix(0.235, 0.35, down) + wave;
+      const y = mix(0.7, 0.1, down) + (row === 5 ? Math.cos(angle * 7) * 0.06 : 0);
+      return [Math.sin(angle) * reach, y, Math.cos(angle) * (reach - 0.03) - down * 0.05];
+    }, true)], { castShadow: true });
+    for (const side of [-1, 1]) {
+      const wisp = (points, size) => tube(points.map(([x, y, z]) => [side * x, y, z]), (along) => mix(size, 0.012, along), { segments: 7 });
+      add('race', 'head', main, [
+        limb([side * 0.18, 0.09, -0.05], [side * 0.3, 0.16, -0.07], 0.05, 0.05, 7),
+        wisp([[0.19, 0.02, -0.09], [0.3, 0.02, -0.12], [0.39, 0.11, -0.14], [0.4, 0.25, -0.16]], 0.04),
+      ]);
+      // Outside a hat, all the way up.
+      add('race', 'head', main, [wisp([[0.3, 0.16, -0.07], [0.34, 0.3, -0.08], [0.31, 0.44, -0.1], [0.36, 0.56, -0.12]], 0.05)]);
+    }
+    // At the hip, spine out, with its slip.
+    add('race', 'body', dark, [block([0.055, 0.23, 0.18], [0.325, 0.64, 0.04])]);
+    add('race', 'body', main, [block([0.045, 0.2, 0.02], [0.325, 0.64, 0.128]), block([0.008, 0.07, 0.09], [0.357, 0.67, 0.04])]);
+  },
 };
 
 // ---- All of it -------------------------------------------------------------
@@ -691,7 +832,9 @@ const RACE_PIECES = {
  * and a goblin's ears.
  */
 export function buildParts(look, race, add) {
+  const tones = raceById(race)?.tones;
   const worn = Object.fromEntries(Object.entries(COLORS).map(([key, colors]) => [key, colors[look[key]]]));
+  if (tones?.skin) worn.skin = tones.skin; // Bone is bone.
   addBody(add, { skin: worn.skin, race, hair: look.hair });
   addLegs(add, worn);
   addTop(add, look, worn);
@@ -699,6 +842,5 @@ export function buildParts(look, race, add) {
   if (hair.length) add('hair', 'head', worn.hairColor, hair);
   HATS[look.hat](add, worn);
   EXTRAS[look.extra](add, worn, race);
-  const tones = raceById(race)?.tones;
   if (tones) RACE_PIECES[race](add, tones);
 }

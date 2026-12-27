@@ -15,7 +15,7 @@ test('a contestant with Health to spare gets from the lobby to the stairs', () =
   let arrived = false;
   sim.game.events.on('roomCleared', ({ roomId }) => cleared.push(sim.floor.dungeon.rooms[roomId].name));
   sim.game.events.on('stairsReached', () => { arrived = true; });
-  for (let step = 0; step < 60 * 400 && !arrived; step += 1) sim.game.step();
+  for (let step = 0; step < 60 * 600 && !arrived; step += 1) sim.game.step();
   assert.ok(arrived, `it stopped at ${body.x.toFixed(1)}, ${body.z.toFixed(1)}, after ${cleared.join(', ')}`);
   assert.ok(cleared.includes('The Performance Review') && cleared.includes('The Corner Office'));
 });

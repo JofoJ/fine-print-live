@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
+import { comfort } from './comfort.js';
 import { requireIsHidden } from './hidden.js';
 
 const TAU = Math.PI * 2;
@@ -466,7 +467,7 @@ export class EnemyView {
     eyes.scale.setScalar(1 + 0.45 * telegraph);
 
     flash.visible = target.hitFlash > 0.01;
-    flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.65;
+    flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.65 * comfort.flash;
     flash.scale.setScalar(0.86 + target.hitFlash * 0.24);
   }
 
@@ -583,7 +584,7 @@ export class EnemyView {
     eyes.scale.setScalar(1 + 0.5 * telegraph);
 
     flash.visible = target.hitFlash > 0.01;
-    flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.7;
+    flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.7 * comfort.flash;
     flash.scale.setScalar(0.86 + target.hitFlash * 0.26);
   }
 
@@ -712,7 +713,7 @@ export class EnemyView {
     eyes.scale.setScalar(1 + 0.45 * telegraph);
 
     flash.visible = target.hitFlash > 0.01;
-    flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.65;
+    flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.65 * comfort.flash;
     flash.scale.setScalar(0.86 + target.hitFlash * 0.24);
   }
 
@@ -866,7 +867,7 @@ export class EnemyView {
     }
 
     flash.visible = target.hitFlash > 0.01;
-    flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.6;
+    flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.6 * comfort.flash;
     flash.scale.setScalar(0.88 + target.hitFlash * 0.18);
   }
 

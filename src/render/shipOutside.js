@@ -45,7 +45,7 @@ const THINGS = [
   },
 ];
 
-/** `{ size, solid, glow, halos }`: how far the lower deck goes, what is painted on it, and where light is spilt. */
+/** `{ size, solid, glow, halos, taken }`: how far the lower deck goes, what is painted on it, where light is spilt, and the tiles that are stood on. */
 export function shipOutside({ floorMap, wallSet }, { minX, maxX, minZ, maxZ }) {
   const size = { minX: minX - MARGIN, maxX: maxX + MARGIN, minZ: minZ - MARGIN, maxZ: maxZ + MARGIN };
   const rng = new RNG('ship-outside');
@@ -90,5 +90,5 @@ export function shipOutside({ floorMap, wallSet }, { minX, maxX, minZ, maxZ }) {
     side(size.minZ, size.maxZ, (z) => [x, z]);
     for (const y of [0.45, 0.9]) solid.push(box(y > 0.5 ? 0xa8743c : WHITE, [0.06, 0.06, depth], [x, LOWER_DECK + y, (size.minZ + size.maxZ) / 2]));
   }
-  return { size, solid, glow, halos };
+  return { size, solid, glow, halos, taken };
 }

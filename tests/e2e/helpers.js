@@ -7,6 +7,7 @@ import { expect } from 'playwright/test';
 import { createApp } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
 import { attachPlay } from '../../server/play.js';
+import { worldsForPlay } from '../../server/worlds.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const BUILT_FILE = path.join(ROOT, 'dist', 'fine-print-live.html');
@@ -94,6 +95,9 @@ function withAiQuery(url, ai) {
   return ai ? withParam(url, 'ai=1') : url;
 }
 
+/** The floor is not open as the page loads: its shaders come first, behind a line of words. */
+const floorOpened = (page) => page.waitForFunction(() => Boolean(window.__game) && document.getElementById('screens').hidden);
+
 /**
  * Straight onto the floor as a guest: a file has no server to sign in to. `map` is
  * 'generated', which has the plain rooms and monsters most tests are about, or 'office'.
@@ -101,6 +105,7 @@ function withAiQuery(url, ai) {
 export async function openFile(page, { query = '', ai = false, map = 'generated' } = {}) {
   const diag = attachDiagnostics(page);
   await page.goto(withAiQuery(withParam(withParam(`${fileUrl()}${query}`, 'guest=1'), `floor=${map}`), ai), { waitUntil: 'load' });
+  await floorOpened(page);
   return diag;
 }
 
@@ -112,6 +117,7 @@ export async function openTestRoom(page, { seed = 'fixture', ai = false, loadout
   const diag = attachDiagnostics(page);
   const url = loadout === null ? fixtureUrl(seed) : `${fixtureUrl(seed)}&loadout=${loadout}`;
   await page.goto(withAiQuery(`${url}${query}`, ai), { waitUntil: 'load' });
+  await floorOpened(page);
   return diag;
 }
 
@@ -120,6 +126,7 @@ export async function openHttp(page) {
   const diag = attachDiagnostics(page);
   diag.allowedOrigins.push(server.origin);
   await page.goto(withParam(server.url, 'guest=1'), { waitUntil: 'load' });
+  await floorOpened(page);
   return { diag, server };
 }
 
@@ -156,13 +163,17 @@ export async function startStaticServer() {
   return { origin, url: `${origin}/${path.basename(BUILT_FILE)}`, close };
 }
 
-/** The real server on a free port, with a database that lives as long as it does. `db` is that database. */
-export async function startGameServer() {
+/**
+ * The real server on a free port, with a database that lives as long as it does. `db` is that database, and `play` the relay.
+ * `edge` sees each request first, as the host does, and gives true for one that it has dealt with itself.
+ */
+export async function startGameServer({ pagePath = BUILT_FILE, edge = () => false } = {}) {
   const db = openDb();
-  const server = createServer(createApp({ db, pagePath: BUILT_FILE }));
-  const play = attachPlay(server);
+  const app = createApp({ db, pagePath, hasTable: (code) => play.rooms.hasTable(code) });
+  const server = createServer((request, response) => edge(request, response) || app(request, response));
+  const play = attachPlay(server, { worlds: worldsForPlay({ db }) });
   const listening = await listen(server);
-  return { db, ...listening, close: () => { play.close(); return listening.close(); } };
+  return { db, play, http: server, ...listening, close: () => { play.close(); return listening.close(); } };
 }
 
 async function listen(server) {
@@ -188,6 +199,46 @@ export async function captureScreenshot(page, name) {
 export async function saveScreenshot(page, name) {
   const { file } = await captureScreenshot(page, name);
   return file;
+}
+
+/** Make a change on a page some ticks from now, as `testAtTick` has it. */
+export const soon = (page, change) => page.evaluate((given) => {
+  const { act, state } = window.__game;
+  const done = act('testAtTick', { tick: state().tick + 5, ...given });
+  if (!done.ok) throw new Error(done.error);
+}, change);
+
+/**
+ * Make changes on every page of one game, each 40 ticks after the last, and wait until all are made. A page
+ * that is asked too late refuses, and a change that only some pages make takes their games apart. So how far
+ * the ticks go on while the pages are asked something says how far ahead to ask, and only what all of them
+ * refused is asked again.
+ */
+export async function soonTogether(pages, ...changes) {
+  const latest = async () => Math.max(...await Promise.all(pages.map((page) => page.evaluate(() => window.__game.state().tick))));
+  let refused = [];
+  for (let tries = 0; tries < 3; tries += 1) {
+    const before = await latest();
+    const now = await latest();
+    const from = now + 90 + 3 * (now - before);
+    const timed = changes.map((change, i) => ({ tick: from + i * 40, ...change }));
+    // A page takes them all or none: where it is not too late for the first it is not for the rest.
+    const answers = await Promise.all(pages.map((page) => page.evaluate((all) => {
+      for (const change of all) {
+        const done = window.__game.act('testAtTick', change);
+        if (!done.ok) return done.error;
+      }
+      return null;
+    }, timed)));
+    refused = answers.filter((error) => error !== null);
+    if (refused.length === 0) {
+      const last = timed.at(-1).tick;
+      await Promise.all(pages.map((page) => page.waitForFunction((tick) => window.__game.state().tick > tick, last, { timeout: 90_000 })));
+      return;
+    }
+    if (refused.length < pages.length) break;
+  }
+  throw new Error(`A change was refused by ${refused.length} of ${pages.length} pages: ${refused.join('; ')}`);
 }
 
 /** What the HUD says, one string per line of text. */
@@ -224,4 +275,60 @@ export async function canvasInfo(page) {
       hasWebGL2: Boolean(context),
     };
   });
+}
+
+/** A pad that is not there: `tap(n)` presses a button of it, and `tilt` moves its sticks. */
+export async function fakePad(page, id = 'Xbox Wireless Controller (STANDARD GAMEPAD)') {
+  await page.addInitScript((name) => {
+    const pad = { id: name, mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    window.__pad = pad;
+    navigator.getGamepads = () => [pad];
+  }, id);
+  const frames = (count = 4) => page.evaluate((left) => new Promise((done) => {
+    const next = () => { if (left > 0) { left -= 1; requestAnimationFrame(next); } else done(); };
+    next();
+  }), count);
+  const hold = (button, pressed) => page.evaluate(([i, on]) => { window.__pad.buttons[i].pressed = on; }, [button, pressed]);
+  const tilt = async (...axes) => { await page.evaluate((to) => { window.__pad.axes = to; }, axes); await frames(); };
+  const tap = async (button) => { await hold(button, true); await frames(); await hold(button, false); await frames(); };
+  return { tap, tilt, hold, frames };
+}
+
+/**
+ * Runs in the page before the game, as an init script: notes in `__built` each shader program the game
+ * has built in the middle of a frame, which stops it, with `__now`, which says what is on. Those that
+ * src/render/shaderShelf.js has built ahead are between frames.
+ */
+export function watchShaders() {
+  window.__built = [];
+  window.__now = 'the floor';
+  let inFrame = false;
+  const ask = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (draw) => ask((now) => {
+    inFrame = true;
+    try { draw(now); } finally { inFrame = false; }
+  });
+  const gl = WebGL2RenderingContext.prototype;
+  const { attachShader, linkProgram, shaderSource } = gl;
+  const sources = new WeakMap(); // of a shader, and of a program both of its own
+  gl.shaderSource = function (shader, text) { sources.set(shader, text); return shaderSource.call(this, shader, text); };
+  gl.attachShader = function (program, shader) {
+    sources.set(program, `${sources.get(program) ?? ''}\n${sources.get(shader)}`);
+    return attachShader.call(this, program, shader);
+  };
+  gl.linkProgram = function (program) {
+    const text = sources.get(program);
+    const word = (name) => new RegExp(`#define ${name} (\\w+)`).exec(text)?.[1] ?? '';
+    const flags = ['USE_MAP', 'USE_BUMPMAP', 'USE_EMISSIVEMAP', 'USE_COLOR_ALPHA', 'USE_COLOR', 'USE_INSTANCING', 'USE_INSTANCING_COLOR', 'FLAT_SHADED', 'DOUBLE_SIDED', 'FLIP_SIDED', 'USE_ALPHATEST', 'OPAQUE', 'HAS_NORMAL']
+      .filter((flag) => new RegExp(`#define ${flag}\\b`).test(text));
+    if (/#if 4 > 0\s+(varying|in) vec3 vClipPosition/.test(text)) flags.push('CLIPPED');
+    if (inFrame && this.canvas.id === 'game') window.__built.push(`${window.__now}: ${word('SHADER_TYPE')} ${word('SHADER_NAME')} ${flags.join(' ')}`);
+    return linkProgram.call(this, program);
+  };
+}
+
+/** Wait until all the shaders that are built ahead have been, and note only what comes after them. */
+export async function shadersReady(page) {
+  await page.waitForFunction(() => window.__game?.telemetry().render.shadersAhead === 0, null, { timeout: 60_000 });
+  await page.evaluate(() => { window.__built = []; });
 }

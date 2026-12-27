@@ -69,7 +69,7 @@ export class InteractableView {
       stoneDark: materials.get('stoneDark'),
     };
 
-    for (const door of system.doors) this.doorViews.push(this.#buildDoor(door, mat));
+    for (const door of system.doors.filter(({ edge }) => !edge)) this.doorViews.push(this.#buildDoor(door, mat));
     for (const chest of system.chests) this.chestViews.push(this.#buildChest(chest, mat));
     if (system.stairs) this.#buildStairs(system.stairs, mat);
     this.sync();

@@ -26,7 +26,9 @@ export const ball = (color, radius, at, scale = [1, 1, 1]) => (
 
 /** One geometry out of many, which are spent. */
 export function merged(parts) {
-  const geometry = mergeGeometries(parts, false);
+  // Three's many-sided solids come without an index, and it is all or none.
+  const mixed = parts.some(({ index }) => !index);
+  const geometry = mergeGeometries(mixed ? parts.map((part) => (part.index ? part.toNonIndexed() : part)) : parts, false);
   for (const part of parts) part.dispose();
   return geometry;
 }

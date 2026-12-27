@@ -10,7 +10,8 @@ import { SOUND_KEY, createSoundSettings } from '../../src/audio/settings.js';
 import { PARTS, SONG_FLOORS, chordOf, midiOf, songsOf } from '../../src/audio/songs.js';
 import { DRUMS, RATE, VOICES, createLoop, frequencyOf, measure } from '../../src/audio/synth.js';
 import { createSim } from '../../src/game/sim.js';
-import { enterRoom, local, monstersIn, stepFor } from './helpers.mjs';
+import { FLOORS } from '../../src/world/floors/index.js';
+import { enterRoom, local, monstersIn, openPermits, stepFor } from './helpers.mjs';
 
 const pieces = SONG_FLOORS.flatMap((floor) => Object.entries(songsOf(floor)).map(([name, piece]) => ({ label: `${floor} ${name}`, ...piece })));
 const drawn = new Map();
@@ -45,7 +46,7 @@ test('notes and chords are read as written', () => {
 });
 
 test('every floor has a tune, a faster layer, a boss and more boss, of notes that can be played', () => {
-  assert.deepEqual(SONG_FLOORS, [1, 2, 3]);
+  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
   for (const floor of SONG_FLOORS) {
     const songs = songsOf(floor);
     for (const { piece, layers } of Object.values(PARTS)) for (const layer of layers) assert.ok(songs[piece].layers[layer], `${floor} ${piece} ${layer}`);
@@ -60,7 +61,7 @@ test('every floor has a tune, a faster layer, a boss and more boss, of notes tha
       }
     }
   }
-  assert.equal(songsOf(4), songsOf(1), 'a floor with no music of its own is on hold');
+  assert.equal(songsOf(99), songsOf(1), 'a floor with no music of its own is on hold');
 });
 
 test('the faster layer has far more going on than the tune', () => {
@@ -101,8 +102,8 @@ test('what is drawn sounds at the pitch that is written', () => {
 
 test('no loop clips, clicks where it starts again, or drowns the others', () => {
   for (const piece of pieces) {
-    const [first, second] = Object.keys(piece.layers);
-    for (const layer of [first, second]) {
+    const names = Object.keys(piece.layers);
+    for (const layer of names) {
       const data = dataOf(piece, layer);
       const { rms, peak } = measure(data);
       assert.ok(Math.abs(rms - piece.layers[layer].level) < 0.005, `${piece.label} ${layer}: ${rms}`);
@@ -115,9 +116,9 @@ test('no loop clips, clicks where it starts again, or drowns the others', () => 
       assert.ok(jump(data.length - 1) < most * 0.5, `${piece.label} ${layer} clicks: ${jump(data.length - 1)} of ${most}`);
       assert.ok(Math.abs(data.reduce((sum, value) => sum + value, 0) / data.length) < 0.002, `${piece.label} ${layer} has a lean`);
     }
-    const [a, b] = [dataOf(piece, first), dataOf(piece, second)];
-    assert.equal(a.length, b.length, 'layers of a length');
-    assert.ok(measure(a.map((value, i) => value + b[i])).peak < 0.95, `${piece.label} clips with both layers in`);
+    const all = names.map((layer) => dataOf(piece, layer));
+    for (const data of all) assert.equal(data.length, all[0].length, 'layers of a length');
+    assert.ok(measure(all[0].map((_, i) => all.reduce((sum, data) => sum + data[i], 0))).peak < 0.95, `${piece.label} clips with every layer in`);
   }
   const level = (name, layer) => pieces.filter(({ layers }) => layers[layer]).map(({ layers }) => layers[layer].level)[0];
   assert.ok(level('boss', 'boss') > level('floor', 'calm') * 1.4);
@@ -157,7 +158,7 @@ test('a live room turns up a layer that runs in step with the tune', () => {
   music.follow({ floor: 1, part: 'calm', hush: false });
   assert.equal(sources.length, 0, 'nothing is drawn yet, and nobody waits for it');
   run();
-  assert.deepEqual(music.getInfo().ready, ['floor:calm', 'floor:live', 'boss:boss', 'boss:last']);
+  assert.deepEqual(music.getInfo().ready, ['floor:calm', 'floor:live', 'floor:heat', 'boss:boss', 'boss:last']);
   assert.deepEqual([sources.length, heard()], [1, 1]);
   ctx.currentTime = 50;
   music.follow({ floor: 1, part: 'live', hush: false });
@@ -188,6 +189,55 @@ test('a boss has music of its own, and more of it in its second half', () => {
   assert.deepEqual([music.getInfo().floor, music.getInfo().layers], [3, ['calm']]);
 });
 
+test('a boss with a piece of its own is met with it, and the next with the floor\u2019s', () => {
+  const songs = songsOf(10);
+  assert.deepEqual(Object.keys(songs), ['floor', 'boss', 'diving_oracle']);
+  for (const layer of PARTS.last.layers) assert.ok(songs.diving_oracle.layers[layer], layer);
+  assert.ok(songs.diving_oracle.bpm > songs.floor.bpm * 1.2);
+  const { music, run, heard } = deck();
+  music.follow({ floor: 10, part: 'boss', hush: false, boss: 'diving_oracle' });
+  run();
+  assert.deepEqual([music.getInfo().piece, heard()], ['diving_oracle', 1]);
+  music.follow({ floor: 10, part: 'last', hush: false, boss: 'diving_oracle' });
+  assert.deepEqual([music.getInfo().piece, heard()], ['diving_oracle', 2]);
+  music.follow({ floor: 10, part: 'boss', hush: false });
+  assert.deepEqual([music.getInfo().piece, heard()], ['boss', 1]);
+  music.follow({ floor: 10, part: 'calm', hush: false });
+  assert.equal(music.getInfo().piece, 'floor');
+
+  const enemies = new Map([['b', { kind: 'diving_oracle', boss: true, alive: true, roomId: 1, phase: 1 }]]);
+  const sim = { game: { floorNumber: 10, gameState: 'playing', local: () => ({ body: { alive: true } }) }, rooms: { rooms: [{ id: 1, state: 'live' }] }, floor: { enemies: { enemies } } };
+  assert.deepEqual(musicScene(sim), { floor: 10, part: 'boss', hush: false, boss: 'diving_oracle' });
+  enemies.get('b').kind = 'the_high_tide';
+  assert.deepEqual(musicScene(sim), { floor: 10, part: 'boss', hush: false });
+});
+
+test('Low Orbit has a piece for what it breathes by, and one for whoever is counting', () => {
+  const songs = songsOf(11);
+  assert.deepEqual(Object.keys(songs), ['floor', 'boss', 'life_support']);
+  for (const layer of PARTS.last.layers) assert.ok(songs.life_support.layers[layer], layer);
+  assert.ok(songs.life_support.bpm > songs.floor.bpm * 1.2);
+  const pulse = songs.floor.layers.calm.notes.filter(({ voice }) => voice === 'glock').map(({ start }) => start);
+  const apart = pulse[1] - pulse[0];
+  assert.ok(apart > 1 && apart < 1.05, `nearly a second, and not one: ${apart}`);
+});
+
+test('the Glasshouse has a tune that ends and comes up again higher, and a dance for its gardener', () => {
+  const songs = songsOf(13);
+  assert.deepEqual(Object.keys(songs), ['floor', 'boss', 'head_gardener']);
+  for (const layer of PARTS.last.layers) assert.ok(songs.head_gardener.layers[layer], layer);
+  assert.ok(songs.head_gardener.bpm > songs.floor.bpm * 1.2);
+  const { bpm, beats, layers: { boss: { notes } } } = songs.boss;
+  const bar = (beats * 60) / bpm;
+  const bedOf = ({ start }) => Math.floor(start / (bar * 8) + 1e-6);
+  const beds = [0, 1, 2].map((bed) => notes.filter((note) => note.voice === 'brass' && bedOf(note) === bed).map(({ midi }) => midi));
+  assert.ok(beds[0].length > 20);
+  assert.deepEqual(beds.slice(1), [3, 6].map((up) => beds[0].map((midi) => midi + up)));
+  // Once the last bar of each has begun, only the roots go on, and what stirs in the next bed.
+  const after = notes.filter(({ start }) => (start / bar + 1e-6) % 8 > 7.01);
+  assert.deepEqual([...new Set(after.map(({ voice, drum }) => voice ?? drum))].sort(), ['bass', 'glock']);
+});
+
 test('the music is told by the rooms, the bosses and who is down', () => {
   const body = { alive: true };
   const enemies = new Map([['b', { boss: true, alive: true, roomId: 2, phase: 1 }]]);
@@ -198,6 +248,10 @@ test('the music is told by the rooms, the bosses and who is down', () => {
   assert.deepEqual(now(), ['calm', false]);
   rooms[0].state = 'live';
   assert.deepEqual(now(), ['live', false]);
+  for (let i = 0; i < 5; i += 1) enemies.set(`m${i}`, { alive: true, roomId: 1 });
+  assert.deepEqual(now(), ['heat', false], 'a crowd');
+  enemies.get('m0').alive = false;
+  assert.deepEqual(now(), ['live', false], 'thinned out');
   Object.assign(rooms[0], { state: 'cleared' });
   rooms[1].state = 'live';
   assert.deepEqual(now(), ['boss', false]);
@@ -230,21 +284,33 @@ test('how loud it is lasts between visits, and a blocked or broken storage does 
 });
 
 test('every boss of every floor has the floor\u2019s boss music, and calm comes back when it falls', () => {
-  for (const floor of SONG_FLOORS) {
+  // One may have its music before its map.
+  for (const floor of SONG_FLOORS.filter((number) => FLOORS[number])) {
     const sim = createSim({ seed: 'scene', floor });
+    openPermits(sim);
     const bosses = sim.rooms.rooms.flatMap(({ id }) => monstersIn(sim, id).filter((monster) => monster.boss));
     assert.ok(bosses.length >= 2, `Floor ${floor} has ${bosses.length}`);
     for (const boss of bosses) {
       const id = boss.roomId;
+      // No key opens the last door of a turf war; what does has tests of its own.
+      if (sim.game.turf) for (const door of sim.floor.interactables.doors) door.locked = false;
       enterRoom(sim, id);
       const me = local(sim).body;
       me.hurtInvuln = 1e6;
       sim.game.step();
-      assert.deepEqual(musicScene(sim), { floor, part: 'boss', hush: false }, boss.kind);
-      for (const monster of monstersIn(sim, id)) {
-        sim.combat.hurt(monster, { amount: 1e6, type: 'blunt', source: me, x: 0, z: 0, bypassGuard: true, flat: true });
+      const own = Object.hasOwn(songsOf(floor), boss.kind) ? { boss: boss.kind } : {};
+      assert.deepEqual(musicScene(sim), { floor, part: 'boss', hush: false, ...own }, boss.kind);
+      const beat = () => {
+        for (const monster of monstersIn(sim, id)) sim.combat.hurt(monster, { amount: 1e6, type: 'blunt', source: me, x: 0, z: 0, bypassGuard: true, flat: true });
+        stepFor(sim, 1);
+      };
+      // One who is out with the tide is beaten once she is back, and one that comes up in another bed as often as it does. Each has its music all the while.
+      const isToCome = () => boss.ebbed || (boss.alive && boss.ups !== undefined);
+      for (let i = 0; i < 60 && isToCome(); i += 1) {
+        assert.ok(['boss', 'last'].includes(musicScene(sim).part), `${boss.kind}: ${musicScene(sim).part}`);
+        beat();
       }
-      stepFor(sim, 1);
+      if (boss.alive) beat();
       assert.equal(musicScene(sim).part, 'calm', `after ${boss.kind}`);
     }
   }

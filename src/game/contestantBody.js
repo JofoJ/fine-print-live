@@ -1,4 +1,5 @@
 import { normalizeMove } from '../core/intent.js';
+import { aimAgain, aimShot } from './aiming.js';
 import { bentFacing, resolveAttack } from './attacks.js';
 import { derive } from './derive.js';
 import { newSheet } from './sheet.js';
@@ -6,7 +7,7 @@ import { CARRIED } from './shapes.js';
 import { STAMINA, dodgeCooldown, dodgeCost } from './stats.js';
 import { hasStatus } from './statuses.js';
 import { houseMult, paceOf, strikePaceOf } from './pace.js';
-import { swingsFor } from './swings.js';
+import { TAP_SECONDS, swingsFor } from './swings.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
   radius: 0.26,
@@ -105,6 +106,9 @@ export class ContestantBody {
     this.cheated = false; // the once-a-fight perk that keeps it up is spent
     this.vow = null; // { share, time }: what someone has promised to stand it up at
     this.rush = 0;
+    this.hide = null; // the damage type it resists for the hide it wears
+    this.bare = 1; // what it takes of each hit until its first kill of a room
+    this.sprout = 0; // the part of a point of Health it has yet to grow back
     this.attack = null; // its `record` is the swing under way, which may no longer be one of `swings`
     this.dodge = null;
     this.turnTo = null; // { facing, asked, time }: the way the move keys last asked for, until it faces that way
@@ -238,6 +242,8 @@ export class ContestantBody {
     this.dodgeDiscount = derived.dodgeDiscount;
     this.steady = derived.steady;
     this.rollMult = derived.rollMult;
+    this.staminaMult = derived.staminaMult;
+    this.haunts = derived.dodgeHaunt > 0;
     this.mods = structuredClone(derived.mods);
     this.swings = swingsFor(derived.attack);
   }
@@ -268,7 +274,7 @@ export class ContestantBody {
   #refilledStamina(step) {
     const staminaIdle = Math.min(STAMINA.regenDelay, this.staminaIdle + step);
     if (staminaIdle < STAMINA.regenDelay) return { staminaIdle, stamina: this.stamina };
-    return { staminaIdle, stamina: Math.min(this.maxStamina, this.stamina + STAMINA.regenPerSecond * step) };
+    return { staminaIdle, stamina: Math.min(this.maxStamina, this.stamina + STAMINA.regenPerSecond * this.staminaMult * step) };
   }
 
   /** The Stamina a roll takes. */
@@ -370,6 +376,27 @@ export class ContestantBody {
     this.turnTo = null;
   }
 
+  /**
+   * Turn as `faceMove` does, and then, for a shot, to the foe it is meant for: see aiming.js.
+   * Returns that foe's id, or null.
+   */
+  faceShot(intent, record) {
+    this.faceMove(intent);
+    if (!this.ctx) return null;
+    const { facing, targetId } = aimShot(this.ctx, {
+      source: this, record, facing: this.facing, free: !this.asksWay(intent),
+    });
+    // A dash or a line in a season is bent a little: nobody aims by hand there.
+    this.facing = targetId === null ? bentFacing(this.ctx, { source: this, record, origin: this, facing }) : facing;
+    return targetId;
+  }
+
+  /** Whether the keys ask for a way to go. */
+  asksWay(intent) {
+    const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
+    return Math.hypot(move.x, move.z) > this.tuning.minMoveInput;
+  }
+
   /** The way `faceMove` would turn the body. */
   moveFacing(intent) {
     const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
@@ -391,17 +418,18 @@ export class ContestantBody {
     this.turnTo = { facing: settles ? asked : turnTo.facing, asked, time };
   }
 
-  #startAttack(stepIndex) {
-    this.turnTo = null;
+  #startAttack(stepIndex, intent) {
     const record = this.swings[stepIndex];
-    this.facing = bentFacing(this.ctx, { source: this, record, origin: this, facing: this.facing });
+    const targetId = this.faceShot(intent, record);
     this.attack = {
       record,
       step: stepIndex,
       time: 0,
       hitDone: false,
+      landed: 0, // times it has struck, for a swing that lands twice
       queued: false,
       facing: this.facing,
+      targetId, // the foe a shot is meant for
       lungeRemaining: record.lunge,
     };
     this.comboStep = stepIndex;
@@ -446,9 +474,9 @@ export class ContestantBody {
       const distance = Math.min(attack.lungeRemaining, lungeSpeed * step);
       const fx = Math.sin(attack.facing);
       const fz = Math.cos(attack.facing);
-      const resolved = this.collision.resolveCircle(
-        this.x + fx * distance,
-        this.z + fz * distance,
+      const resolved = this.collision.stepCircle(
+        this,
+        { x: this.x + fx * distance, z: this.z + fz * distance },
         this.radius,
         { as: 'contestant' },
       );
@@ -458,19 +486,22 @@ export class ContestantBody {
       attack.lungeRemaining = Math.max(0, attack.lungeRemaining - distance);
     }
 
-    if (!attack.hitDone && attack.time >= activeStart) {
+    if (attack.landed < definition.taps && attack.time >= activeStart + attack.landed * (definition.tapGap ?? TAP_SECONDS)) {
       attack.hitDone = true;
+      attack.landed += 1;
       if (this.ctx) {
+        attack.facing = aimAgain(this.ctx, { source: this, ...attack });
         resolveAttack(this.ctx, {
           source: this,
           record: definition,
           origin: { x: this.x, z: this.z },
           facing: attack.facing,
           comboStep: attack.step,
+          targetId: attack.targetId,
         });
       }
       // The torch sweeps with every swing, repelling rats and slimes.
-      this.#triggerTorchSweep('sword', attack.step);
+      if (attack.landed === 1) this.#triggerTorchSweep('sword', attack.step);
     }
 
     this.facing = attack.facing;
@@ -490,8 +521,7 @@ export class ContestantBody {
       if (attack.queued) {
         const nextStep = (attack.step + 1) % this.swings.length;
         this.attack = null;
-        this.faceMove(intent);
-        this.#startAttack(nextStep);
+        this.#startAttack(nextStep, intent);
       } else {
         this.attack = null;
         this.comboResetTimer = COMBO_KEPT;
@@ -522,7 +552,7 @@ export class ContestantBody {
     dx /= length;
     dz /= length;
     this.facing = Math.atan2(dx, dz);
-    this.dodge = { time: 0, duration: DODGE.duration, dirX: dx, dirZ: dz, far: this.freeRoll || 1 };
+    this.dodge = { time: 0, duration: DODGE.duration, dirX: dx, dirZ: dz, passed: [], far: this.freeRoll || 1 };
     this.freeRoll = 0;
     this.dodgeCooldown = dodgeCooldown(this.stats);
     this.attack = null;
@@ -548,9 +578,9 @@ export class ContestantBody {
     this.vx = dodge.dirX * speed;
     this.vz = dodge.dirZ * speed;
 
-    const resolved = this.collision.resolveCircle(
-      this.x + this.vx * step,
-      this.z + this.vz * step,
+    const resolved = this.collision.stepCircle(
+      this,
+      { x: this.x + this.vx * step, z: this.z + this.vz * step },
       this.radius,
       { as: 'contestant' },
     );
@@ -587,9 +617,9 @@ export class ContestantBody {
   #updateFlinch(step) {
     this.flinchTime = Math.max(0, this.flinchTime - step);
     // It moves by the push alone, which takes nobody into a Curtain: that stops what a skill or a hit carries.
-    const resolved = this.collision.resolveCircle(
-      this.x + this.vx * step,
-      this.z + this.vz * step,
+    const resolved = this.collision.stepCircle(
+      this,
+      { x: this.x + this.vx * step, z: this.z + this.vz * step },
       this.radius,
       { as: 'contestant', also: CARRIED, from: this },
     );
@@ -649,7 +679,7 @@ export class ContestantBody {
   update(dt, time, intent = {}) {
     const step = Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
     this.lastDt = step;
-    if (step <= 0) return this.getInfo();
+    if (step <= 0) return;
 
     this.dodgeCooldown = Math.max(0, this.dodgeCooldown - step);
     this.hurtInvuln = Math.max(0, this.hurtInvuln - step);
@@ -662,33 +692,33 @@ export class ContestantBody {
       this.vz = 0;
       this.lastSpeed = 0;
       this.action = 'dead';
-      return this.getInfo();
+      return;
     }
     Object.assign(this, this.#refilledStamina(step));
 
     if (hasStatus(this, 'stunned')) {
       this.#updateStunned(step);
-      return this.getInfo();
+      return;
     }
 
     if (this.flinchTime > 0) {
       this.#updateFlinch(step);
-      return this.getInfo();
+      return;
     }
 
     if (this.dodge) {
       this.#updateDodge(step);
-      return this.getInfo();
+      return;
     }
 
     if (this.attack) {
       this.#updateAttack(step, intent);
-      return this.getInfo();
+      return;
     }
 
     if (this.hold === 'rooted') {
       this.#updateRooted();
-      return this.getInfo();
+      return;
     }
 
     const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
@@ -698,19 +728,18 @@ export class ContestantBody {
     // Combat actions take priority over movement. A cast leaves only the roll.
     if (intent?.dodgePressed && this.#payForDodge()) {
       this.#startDodge(move, moving);
-      return this.getInfo();
+      return;
     }
     if (!casting && intent?.attackPressed) {
-      this.faceMove(intent);
       const stepIndex = this.comboResetTimer > 0
         ? (this.comboStep + 1) % this.swings.length
         : 0;
-      this.#startAttack(stepIndex);
-      return this.getInfo();
+      this.#startAttack(stepIndex, intent);
+      return;
     }
 
     // Accelerate toward the desired velocity, or brake to a stop.
-    const topSpeed = this.maxSpeed * paceOf(this);
+    const topSpeed = this.maxSpeed * paceOf(this, this.ctx?.growth?.paceAt(this));
     const targetVx = move.x * topSpeed;
     const targetVz = move.z * topSpeed;
     const deltaVx = targetVx - this.vx;
@@ -730,9 +759,9 @@ export class ContestantBody {
     const previousX = this.x;
     const previousZ = this.z;
 
-    const resolved = this.collision.resolveCircle(
-      this.x + this.vx * step,
-      this.z + this.vz * step,
+    const resolved = this.collision.stepCircle(
+      this,
+      { x: this.x + this.vx * step, z: this.z + this.vz * step },
       this.radius,
       { as: 'contestant' },
     );
@@ -790,7 +819,7 @@ export class ContestantBody {
     this.lastMove.z = move.z;
     if (casting) {
       this.#setCastPose();
-      return this.getInfo();
+      return;
     }
     this.action = speedFraction > 0.04 ? 'walk' : 'idle';
 
@@ -800,8 +829,6 @@ export class ContestantBody {
       facing: this.facing,
       walkPhase: this.walkPhase,
     });
-
-    return this.getInfo();
   }
 
   /** The body as plain data. The pose and its count only say how to draw it. */

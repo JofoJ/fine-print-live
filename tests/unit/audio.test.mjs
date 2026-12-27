@@ -5,9 +5,12 @@ import assert from 'node:assert/strict';
 
 import { AudioSystem } from '../../src/audio/audio.js';
 import { cheerFor, crowdLevel } from '../../src/audio/crowd.js';
-import { UI_SOUNDS, comboSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
+import { wakeAudio } from '../../src/audio/wake.js';
+import { SOUNDS, UI_SOUNDS, blastSound, comboSound, countersignSound, flightSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
+import { noteOf } from '../../src/audio/skillSounds.js';
 import { EventBus } from '../../src/core/events.js';
 import { COMBOS } from '../../src/game/combos.js';
+import { CLASSES } from '../../src/game/content/index.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { DAMAGE_TYPES } from '../../src/game/statuses.js';
 
@@ -15,7 +18,7 @@ const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTi
 const node = (extra) => ({ connect() {}, disconnect() {}, start() {}, stop() {}, ...extra });
 
 /** An audio system that is on, and the panners it has made, with two contestants in the room. */
-function listen() {
+function listen(more = {}) {
   const panners = [];
   let context;
   class FakeContext {
@@ -40,7 +43,7 @@ function listen() {
   }
   const contestants = [{ id: 'c1', body: { x: 0, z: 0 } }, { id: 'c2', body: { x: 8, z: -8 } }];
   const game = { events: new EventBus(), localId: 'c1', contestants, local: () => contestants[0] };
-  const audio = new AudioSystem({ game, windowTarget: { AudioContext: FakeContext } });
+  const audio = new AudioSystem({ game, windowTarget: { AudioContext: FakeContext }, ...more });
   audio.enable();
   /** A cast has landed; returns the sounds that made, as { key, gain, pan }. */
   const land = (id, skillId) => {
@@ -101,6 +104,40 @@ test('the crowd is louder the more are watching, and quiet at rest', () => {
   assert.ok(audio.getInfo().loops.includes('crowd'));
 });
 
+test('the air of a place comes up when it is entered, and only where somebody says what it is', () => {
+  let level = 1;
+  const { audio, game } = listen({ place: () => ({ pitch: 200, level }) });
+  const settle = () => {
+    for (let i = 0; i < 600; i += 1) game.events.emit('tick', {});
+    return audio.getInfo().air;
+  };
+  const near = settle();
+  level = 0;
+  assert.ok(near > 0.02 && settle() < 0.005);
+  assert.deepEqual(audio.getInfo().loops, ['crowd', 'air']);
+  assert.deepEqual(listen().audio.getInfo().loops, ['crowd']);
+});
+
+test('a count is said once for each number, and a blow rings on only where there is no weight', () => {
+  let now = { pitch: 200, level: 1, light: false, said: { number: 9, loud: true } };
+  const { audio, game, wait } = listen({ place: () => now });
+  const heard = (name) => audio.getInfo().soundCounts[name] ?? 0;
+  const hit = () => { wait(1); game.events.emit('hit', { sourceId: 'c1', targetId: 'm', type: 'blunt', amount: 5, x: 0, z: 0 }); };
+  const ticks = () => { for (let i = 0; i < 30; i += 1) game.events.emit('tick', {}); };
+  ticks();
+  assert.equal(heard('countSaid'), 0, 'it was up already');
+  now = { ...now, light: true, said: { number: 8, loud: true } };
+  wait(1);
+  ticks();
+  assert.equal(heard('countSaid'), 1);
+  hit();
+  assert.equal(heard('ringsOn'), 1);
+  now = { pitch: 200, level: 1 };
+  ticks();
+  hit();
+  assert.deepEqual([heard('countSaid'), heard('ringsOn'), audio.getInfo().errors], [1, 1, 0]);
+});
+
 test('a highlight is cheered by those it is about, if enough are there to see it', () => {
   assert.equal(cheerFor('kill', 2000), 0);
   assert.ok(cheerFor('combo', 2000) > cheerFor('overkill', 2000));
@@ -134,9 +171,13 @@ test('a Parcel, a sponsor and a live drop are heard', () => {
 test('each weapon, damage type and combo has a sound of its own', () => {
   const unlike = (sounds, what) => assert.equal(new Set(sounds.map((sound) => JSON.stringify(sound))).size, sounds.length, what);
   for (const heavy of [false, true]) {
-    unlike(['fists', 'blade', 'heavy', 'spear', undefined].map((kind) => swingSound(kind, heavy)), 'swings');
+    unlike(['fists', 'blade', 'heavy', 'spear', 'flail', 'twin', 'lash', 'quake', undefined].map((kind) => swingSound(kind, heavy)), 'swings');
     unlike(DAMAGE_TYPES.map((type) => hitSound({ type, heavy })), 'hits');
+    unlike(['ranged', 'thrown', 'scatter'].map((weapon) => SOUNDS.swingShot({ heavy, weapon })), 'shots by weapon');
+    unlike(['fists', 'blade', 'heavy', 'spear', 'flail', 'twin', 'lash', 'quake', null].map((weapon) => hitSound({ type: 'blunt', heavy, weapon })), 'what they land with');
   }
+  unlike(DAMAGE_TYPES.map(flightSound), 'shots');
+  unlike(DAMAGE_TYPES.map(blastSound), 'blasts');
   unlike(COMBOS.map(({ id }) => comboSound(id)), 'combos');
   for (const { id } of COMBOS) assert.ok(comboSound(id).length > 3, `${id} is more than its three notes`);
 });
@@ -201,4 +242,95 @@ test('a pad the browser gives no leave to make a sound leaves the sound off, unt
   allow();
   await new Promise((done) => { setTimeout(done); });
   assert.equal(game.audioEnabled, true);
+});
+
+test('the same blow twice is not the same sound twice, but it weighs the same', () => {
+  const { audio, game, wait } = listen();
+  const blow = { type: 'sharp', sourceId: 'c1', targetId: 'm1', kind: 'intern', x: 0, z: 0, damage: 5 };
+  const takes = Array.from({ length: 6 }, () => {
+    wait(1);
+    game.events.emit('hit', blow);
+    return audio.getInfo().recent.slice(-hitSound(blow).length).map(({ gain }) => gain);
+  });
+  assert.equal(new Set(takes.map(String)).size, 6);
+  assert.equal(new Set(takes.map(([thump]) => thump)).size, 1);
+});
+
+test('a skill\u2019s shot is heard as it goes, one that bursts wide as it ends, and a weapon\u2019s shot once', () => {
+  const { audio, game, wait } = listen();
+  const count = (key) => audio.getInfo().soundCounts[key] ?? 0;
+  game.events.emit('projectileSpawned', { id: 'p1', skillId: 'attack', x: 0, z: 0 });
+  assert.equal(count('shot'), 0);
+  game.events.emit('swingShot', { sourceId: 'c1', x: 0, z: 0 });
+  assert.equal(count('swingShot'), 1);
+  const bolt = Object.values(SKILLS).find(({ shape }) => shape.kind === 'projectile' && shape.burst >= 0.8);
+  game.events.emit('projectileSpawned', { id: 'p2', skillId: bolt.id, x: 0, z: 0 });
+  assert.equal(count('shot'), 1);
+  wait(1);
+  game.events.emit('projectileBurst', { id: 'p1', x: 0, z: 0, radius: 0 });
+  assert.equal(count('blast'), 0);
+  game.events.emit('projectileBurst', { id: 'p2', x: 0, z: 0, radius: bolt.shape.burst });
+  assert.equal(count('blast'), 1);
+  assert.equal(audio.getInfo().errors, 0);
+});
+
+test('a Countersigned skill is heard, each way round of each pair in its own notes', () => {
+  const { audio, game } = listen();
+  const before = audio.getInfo().totalVoices;
+  game.events.emit('countersigned', { id: 'c1', cls: 'lifeguard', by: 'electrician', skillId: 'forked_lightning', x: 1, z: 0 });
+  assert.equal(audio.getInfo().totalVoices - before, countersignSound(1, 1).length);
+  const live = Object.values(CLASSES).filter((entry) => entry.live).map(({ id }) => id);
+  assert.equal(live.length, 24);
+  const heard = new Set(live.flatMap((cls) => live.filter((by) => by !== cls).map((by) => `${noteOf(cls)},${noteOf(by)}`)));
+  assert.ok(heard.size >= 60, `${heard.size} kinds`);
+});
+
+/** A Chromium page that has drawn nothing yet. `Audio` is what it makes an audio element with. */
+function freshPage(Audio) {
+  const waiting = { requestAnimationFrame: [], requestIdleCallback: [] };
+  return {
+    navigator: { userAgentData: {} },
+    Audio,
+    requestAnimationFrame: (fn) => waiting.requestAnimationFrame.push(fn),
+    requestIdleCallback: (fn) => waiting.requestIdleCallback.push(fn),
+    draw() { for (const fn of waiting.requestAnimationFrame.splice(0)) fn(); },
+    idle() { for (const fn of waiting.requestIdleCallback.splice(0)) fn(); },
+  };
+}
+
+test('the audio service is woken once, when the page has drawn something and is idle', () => {
+  const made = [];
+  const not = (what) => () => assert.fail(what);
+  const page = freshPage(class {
+    constructor(...given) { made.push(given); }
+
+    play = not('played');
+    setSinkId = not('setSinkId holds the page');
+  });
+  wakeAudio(page);
+  page.idle();
+  page.draw();
+  assert.deepEqual(made, [], 'not while the page opens');
+  page.idle();
+  page.draw();
+  page.idle();
+  assert.equal(made.length, 1);
+  const [[url, ...more]] = made;
+  assert.deepEqual(more, []);
+  const [type, data] = url.split(',');
+  assert.equal(type, 'data:audio/wav;base64');
+  const file = Buffer.from(data, 'base64');
+  assert.equal(file.readUInt32LE(4), file.length - 8, 'a whole file');
+  assert.equal(file.readUInt16LE(34), 8);
+  assert.deepEqual([...file.subarray(44)], [128, 128], 'of silence, which is the middle of 8 bits');
+});
+
+test('a browser that will not wake its audio service, or is not known to gain by it, goes on without', () => {
+  for (const Audio of [class { constructor() { throw new Error('no'); } }, undefined]) {
+    const page = freshPage(Audio);
+    wakeAudio(page);
+    page.draw();
+    page.idle();
+  }
+  wakeAudio({ navigator: {}, requestAnimationFrame() { assert.fail('asked'); } });
 });

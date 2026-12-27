@@ -43,8 +43,8 @@ test('a door out of a season says what it pays, and at hand, what signing it tak
   assert.deepEqual(words(), ['40 GOLD', 'FIRST AID']);
   assert.deepEqual(words({ atHand: doors[1] }), ['40 GOLD']);
   assert.deepEqual(contractSigns({ doors: [doorOf(0, 0, { barred: true }), doorOf(1, null)], contracts }), []);
-  assert.equal(pressHint(doors[1], 'Y', contracts), 'Y  SIGN: FIRST AID');
-  assert.equal(pressHint(doorOf(0, null)), 'E  FINISH THE RUN');
+  assert.equal(pressHint(doors[1], { contracts }), 'E  SIGN: FIRST AID');
+  assert.equal(pressHint(doorOf(0, null), { contracts }), 'E  FINISH THE RUN');
 });
 
 test('a label that is kept in view stays where it is on the screen, and comes to the edge, with an arrow, off it', () => {
@@ -72,4 +72,10 @@ test('a sponsor is on a door with what they are about, and over their desk until
   assert.deepEqual(says(offers, offers[2]), []);
   assert.deepEqual([says(desk(null, { skillId: 'bulwark' }))[0][1], says(desk(null, { addendum: { id: 'recoil', rarity: 1 } }))[0][1]], ['COACHING', 'UPGRADE']);
   assert.deepEqual(says([{ id: 'c', kind: 'offer', gearId: 'dull_dagger', x: 4, z: 0 }]), []);
+});
+
+test('a stall that is shut has no name over it', () => {
+  const stall = { station: 'shop', roomId: 0, x: 0, z: 0, closed: true };
+  assert.deepEqual(stationSigns({ stations: [stall], roomId: 0, sheet: sheet() }), []);
+  assert.deepEqual(words(stationSigns({ stations: [{ ...stall, closed: false }], roomId: 0, sheet: sheet() })), [['SHOP']]);
 });

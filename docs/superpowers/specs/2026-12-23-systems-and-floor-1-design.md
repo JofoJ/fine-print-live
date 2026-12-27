@@ -520,13 +520,7 @@ fit, and new within the voice rules where they do not.
   cards goes, and the cards show the knack.
 - `CLAUDE.md`'s 26-character rule and five co-op rules are unchanged.
 
-**Saving.** The sheet and the floor's progress (seed, rooms cleared, crates
-opened, furniture moved, who has joined, the last safe room) are plain data and
-save as one JSON object, in the place the accounts design left for it. The page
-saves when a room is cleared and when you leave a safe room's panel. Coming
-back puts you at the last safe room's cot. The server checks the shape and size
-of what it is sent, not whether it was earned: the game runs in the player's
-browser, and only co-op's server could know. A guest saves nothing.
+**Saving.** Replaced by `2026-12-24-saved-worlds-design.md`.
 
 ## Constraints
 

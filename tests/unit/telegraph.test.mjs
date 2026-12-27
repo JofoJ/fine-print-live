@@ -4,9 +4,10 @@ import { HELPING, LIVE_MONSTERS } from '../../src/game/content/live/monsters.js'
 import { covers, telegraphOf } from '../../src/game/telegraph.js';
 import { local, openRoom, practiceSim, stepFor } from './helpers.mjs';
 
-/** A monster winding up a move, aimed at (0, 4) from the origin. */
+const LOTS = Array.from({ length: 6 }, (_, i) => ({ x: i * 4, z: 0, width: 4, depth: 4, held: false }));
+/** A monster winding up a move, aimed at (0, 4) from the origin. One that takes a lot is about to take the fifth. */
 const winding = (kind, move, more = {}) => ({
-  kind, move, state: 'windup', telegraph: 0.5, x: 0, z: 0, facing: 0, aimX: 0, aimZ: 4, radius: 0.4, charge: null, fit: 4, ...more,
+  kind, move, state: 'windup', telegraph: 0.5, x: 0, z: 0, facing: 0, aimX: 0, aimZ: 4, radius: 0.4, charge: null, fit: 4, lots: LOTS, ...more,
 });
 
 test('only a monster of the live content that is winding up warns of anything', () => {

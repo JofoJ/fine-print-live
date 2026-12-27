@@ -3,8 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { comfort } from '../../src/render/comfort.js';
 import { Hud } from '../../src/render/hud.js';
 import { drawSeason } from '../../src/game/season.js';
+import { drawTideDial } from '../../src/render/hud/tideDial.js';
 import { createSim } from '../../src/game/sim.js';
 import { local, practiceSim } from './helpers.mjs';
 
@@ -95,6 +97,49 @@ for (const [width, height] of [[1280, 720], [640, 360], [375, 812]]) {
     assert.deepEqual(hud.getInfo().audience.dare.map(({ text }) => text), ['DARE MET', '+50% ENCORE']);
     frame('what was voted for, and a dare met');
   });
+}
+
+// The same, the widths either side of where it says less, and one wide enough for the largest scale.
+for (const [width, height] of [[1280, 720], [640, 360], [375, 812], [500, 700], [530, 700], [629, 700], [630, 700], [790, 500], [1600, 700]]) {
+  for (const large of [false, true]) {
+    test(`at ${width} x ${height} the tide's dial is clear of everything else, ${large ? 'in large text' : 'in plain text'}`, (t) => {
+      t.after(() => { comfort.large = false; });
+      comfort.large = large;
+      const sim = createSim({ seed: 'hud', map: 'office' });
+      const { game } = sim;
+      const me = local(sim);
+      const { ctx, filled } = recorder();
+      const hud = new Hud({ canvas: { clientWidth: width, clientHeight: height, getContext: () => ctx }, game, isHidden: () => false });
+      const draw = () => { filled.length = 0; hud.render(); return [...filled]; };
+      Object.assign(me.audience, { viewers: 54321, subscribers: 74999, pending: 1234 });
+      Object.assign(game, { tick: 600, time: 10 });
+      game.gold = 99999;
+      me.sheet.banked = 99999;
+      for (const kind of ['first', 'death', 'overkill']) {
+        game.tick += 1;
+        game.events.emit('highlight', { id: me.id, kind, gained: 1234 });
+      }
+      for (const id of ['demoralized', 'burning', 'soaked']) sim.combat.applyStatus(me.body, id, 12);
+      game.boss = { name: 'The High Tide', hp: 300, maxHp: 360, x: 0, z: 0 };
+      game.events.emit('combo', { name: 'Kicked While Down' });
+      assert.equal(hud.getInfo().tide, null);
+      draw();
+      assert.equal(hud.dialBottom, 0);
+      for (const [phase, clock] of [['low', 23.2], ['rising', 4], ['high', 21.6], ['falling', 2]]) {
+        game.tide = { phase, clock };
+        const drawn = draw();
+        const { tide, visibleText } = hud.getInfo();
+        assert.ok(tide.endsWith(` ${Math.ceil(clock)}`) && visibleText.includes(tide), tide);
+        const panel = drawn.find(([left, , , bottom]) => left === 8 && bottom === hud.dialBottom);
+        assert.ok(panel && panel[2] < width, 'the dial is drawn, and on the screen');
+        // What meets its panel is what the dial draws by itself, and nothing more.
+        const alone = recorder();
+        drawTideDial(alone.ctx, game.tide, { left: 8, top: panel[1], width, scale: hud.lastLayout.dialScale, pad: 8, time: game.time });
+        const here = drawn.filter((one) => meet(one, panel) && (one[0] > 0 || one[2] < width));
+        assert.deepEqual(here, alone.filled, `${tide}: something runs into it`);
+      }
+    });
+  }
 }
 
 test('the practice room shows no audience, sandbox or not', () => {

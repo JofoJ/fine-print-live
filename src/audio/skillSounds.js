@@ -82,3 +82,12 @@ export function refusedSound(reason) {
     { type: 'square', freq: second, duration: 0.07, gain: 0.05, delay: 0.07 },
   ];
 }
+
+/** The other four skills are at hand: a catch turning over, up for the second bar and down for the first. */
+export function swapSound(bar) {
+  const [from, to] = bar === 1 ? [520, 780] : [780, 520];
+  return [
+    { type: 'triangle', freq: from, duration: 0.05, gain: 0.09 },
+    { type: 'triangle', freq: to, duration: 0.09, gain: 0.1, delay: 0.045 },
+  ];
+}

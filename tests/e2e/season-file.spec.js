@@ -1,7 +1,7 @@
 // What a run of The Season leaves for the next, in the browser: the card, the doors and Backstage.
 
 import { test, expect as baseExpect } from 'playwright/test';
-import { assertClean, attachDiagnostics, fileUrl } from './helpers.js';
+import { assertClean, attachDiagnostics, fileUrl, startStaticServer } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.describe.configure({ timeout: 90_000 });
@@ -82,7 +82,10 @@ test('one press on the card picks what comes back and starts the next run, by ke
 test('Royalties are spent Backstage with the keyboard, and what they bought is there after a reload', async ({ page }) => {
   const diag = attachDiagnostics(page);
   await holding(page, FILE);
-  await page.goto(`${fileUrl()}?season=1&seed=spend`);
+  // From a server: a page of a file that is reloaded at once may lose what it has just kept.
+  const server = await startStaticServer();
+  diag.allowedOrigins.push(server.origin);
+  await page.goto(`${server.url}?season=1&seed=spend`);
   await expect(ui(page, 'rerun')).toContainText('Second Opinion');
   await ui(page, 'rerun').focus();
   await page.keyboard.press('KeyE');
@@ -119,6 +122,7 @@ test('Royalties are spent Backstage with the keyboard, and what they bought is t
   expect(items.healing_potion).toBe(3);
   expect(JSON.stringify(gear)).toContain('tide_staff');
   assertClean(diag);
+  await server.close();
 });
 
 test('a skill that Coaching taught is one to start with, and a Rematch is on one door and over the monster', async ({ page }) => {

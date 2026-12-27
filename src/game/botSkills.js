@@ -3,6 +3,7 @@
 // class or which skill it is.
 
 import { canPay } from './costs.js';
+import { countersignFor } from './countersign.js';
 import { skillById } from './skills.js';
 
 const IN_A_FIGHT = 5; // metres to the nearest enemy
@@ -31,12 +32,25 @@ function worthIt(record, body, gap) {
   return !mendsOnly || share < HURT_ENOUGH;
 }
 
+/** The slot of the skill to press among these four, and its record, or null. With `signed`, only of those that would be Countersigned. */
+function bestOf(slots, contestant, gap, lastUse, signed = false) {
+  let best = null;
+  slots.forEach((id, slot) => {
+    const record = id && skillById(id);
+    if (!record?.live || contestant.cooldowns[id] > 0 || !canPay(record, contestant) || !worthIt(record, contestant.body, gap)) return;
+    if (signed && !countersignFor(contestant, record)) return;
+    if (!best || (lastUse[slot] ?? -1) < (lastUse[best.slot] ?? -1)) best = { slot, record };
+  });
+  return best;
+}
+
 /**
- * The slot to press and the spot to aim at, or null. `lastUse` is slot -> when it was
+ * The slot to press and the spot to aim at, `{ swap: true }` when only the other bar has
+ * something to press, or null. `lastUse` is slot -> when it was
  * last pressed: of the skills worth pressing the one left longest goes next.
  */
 export function chooseSkill(contestant, enemies, lastUse) {
-  const { body, cooldowns, sheet } = contestant;
+  const { body, sheet } = contestant;
   if (contestant.cast || !body.alive) return null;
   let nearest = null;
   let gap = Infinity;
@@ -45,13 +59,11 @@ export function chooseSkill(contestant, enemies, lastUse) {
     if (away < gap) [nearest, gap] = [enemy, away];
   }
   if (!nearest) return null;
-  let best = null;
-  sheet.loadout.forEach((id, slot) => {
-    const record = id && skillById(id);
-    if (!record?.live || cooldowns[id] > 0 || !canPay(record, contestant) || !worthIt(record, body, gap)) return;
-    if (!best || (lastUse[slot] ?? -1) < (lastUse[best.slot] ?? -1)) best = { slot, record };
-  });
-  if (!best) return null;
+  // With a glow on its hands it answers with the other contract, if it has to swap for it too.
+  const answer = contestant.countersign ? bestOf(sheet.loadout, contestant, gap, lastUse, true) : null;
+  if (!answer && contestant.countersign && bestOf(sheet.spare, contestant, gap, {}, true)) return { swap: true };
+  const best = answer ?? bestOf(sheet.loadout, contestant, gap, lastUse);
+  if (!best) return bestOf(sheet.spare, contestant, gap, {}) ? { swap: true } : null;
   const spot = best.record.hits === 'allies' ? body : nearest;
   return { slot: best.slot, x: spot.x, z: spot.z };
 }

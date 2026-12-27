@@ -6,8 +6,11 @@
 //   every    one in how many upper parts are `upper`, the others being `wall`
 //   cap      along the top of both
 //   floor    underfoot
-//   edge     'wall', or 'rail', 'fence' for a room open to the night, which has no walls to speak of
+//   edge     'wall', or 'rail', 'fence' or 'glassRail' for a room open to the night, which has no walls to speak of
 //   rug      over the floor, but for a border `by` metres wide
+//
+// Of a look itself: `around` is what lies round the whole floor, `across` metres of it to a picture, and
+// `glow` the paint of the light under its lamps.
 
 const OFFICE = { wall: 'officeWall', cap: 'officeTrim', floor: 'carpet', corridor: 'linoleum' };
 const DUNGEON = { wall: 'stoneWall', cap: 'stoneLight', floor: 'flagstone', corridor: 'flagstone' };
@@ -73,11 +76,255 @@ const LOOKS = Object.freeze({
       funhouse: { wall: 'goldStripes', upper: 'mirrors', every: 1, floor: 'spiral' },
       food: { wall: 'goldStripes' },
       open: { edge: 'fence' },
+      town: { edge: 'fence' },
+    },
+  },
+  archive: {
+    wall: 'libraryWall',
+    cap: 'brassTrim',
+    floor: 'darkBoards',
+    corridor: 'greenRug',
+    rubble: ['bookWall', 'brassTrim', 'bookWall'],
+    /** Shelves, on every side, that go down further than anybody has been sent. */
+    around: { material: 'deepDark', y: -13, towers: { wall: 'shelfTower', roof: 'shelfTop' } },
+    skirt: 'shelfTower',
+    drop: 10,
+    light: { key: 0xffd9a0, power: 0.66 },
+    styles: {
+      lobby: { upper: 'libraryWindow', every: 2, floor: 'libraryTile' },
+      stacks: { wall: 'bookWall' },
+      catalog: { wall: 'drawerWall', floor: 'herringbone' },
+      scriptorium: { wall: 'vellumWall', floor: 'herringbone' },
+      nook: { wall: 'bookWall', floor: 'herringbone', rug: { material: 'greenRug', by: 1.5 } },
+      periodicals: { upper: 'libraryWindow', every: 2, floor: 'libraryTile' },
+      restricted: { wall: 'chainedWall', floor: 'darkBoards' },
+      maps: { wall: 'chartWall', floor: 'herringbone' },
+      collections: { upper: 'libraryWindow', every: 3, floor: 'herringbone', rug: { material: 'greenRug', by: 2 } },
+      rotunda: { wall: 'bookWall', floor: 'libraryTile' },
+    },
+  },
+  departures: {
+    wall: 'portWall',
+    cap: 'portTrim',
+    floor: 'portTile',
+    corridor: 'blackGlass',
+    rubble: ['portWall', 'portTrim', 'portWall'],
+    /** Nothing at all, a long way down, and the lights in it. */
+    around: { material: 'starfield', y: -18, drifts: true },
+    skirt: 'stationHull',
+    drop: 7,
+    light: { key: 0xcfe4ff, power: 0.7 },
+    styles: {
+      checkIn: { upper: 'starWindow', every: 2, floor: 'portTile' },
+      security: { wall: 'steelWall', floor: 'platedFloor' },
+      dutyFree: { wall: 'shopWall', floor: 'dutyTile' },
+      concourse: { upper: 'starWindow', every: 1, floor: 'blackGlass' },
+      openDeck: { edge: 'glassRail', floor: 'blackGlass' },
+      baggage: { wall: 'steelWall', floor: 'platedFloor' },
+      lounge: { wall: 'shopWall', upper: 'starWindow', every: 2, floor: 'gateCarpet' },
+      gate: { upper: 'boardWall', every: 2, floor: 'gateCarpet' },
+      customs: { wall: 'steelWall', upper: 'boardWall', every: 3, floor: 'portTile' },
+      pad: { edge: 'glassRail', floor: 'padPlate' },
+    },
+  },
+  estate: {
+    wall: 'castleWall',
+    cap: 'castleTrim',
+    floor: 'flagstones',
+    corridor: 'gravelPath',
+    corridorEdge: 'hedgeRow',
+    rubble: ['castleWall', 'castleTrim', 'castleWall'],
+    /** Lawn, as far as the bylaws go. */
+    around: { material: 'stripedLawn', y: -0.04 },
+    light: { key: 0xffc890, power: 0.78 },
+    styles: {
+      gatehouse: { upper: 'arrowWindow', every: 2 },
+      garden: { edge: 'hedgeRow', floor: 'stripedLawn' },
+      cottage: { wall: 'timberWall', upper: 'timberWindow', every: 2, floor: 'cobbles' },
+      terrace: { edge: 'battlement', floor: 'flagstones' },
+      castle: { wall: 'bannerWall', floor: 'marbleHall' },
+      crypt: { wall: 'cryptWall', cap: 'stoneDark', floor: 'cryptFloor' },
+      clubhouse: { wall: 'clubWall', upper: 'arrowWindow', every: 3, floor: 'clubRug' },
+      hall: { wall: 'bannerWall', upper: 'arrowWindow', every: 2, floor: 'marbleHall' },
+      // The country round the estate, which has no floors of its own.
+      open: { edge: 'hedgeRow' },
+      town: { edge: 'fence' },
+    },
+  },
+  blocks: {
+    wall: 'brickWall',
+    cap: 'blocksTrim',
+    floor: 'wetStreet',
+    corridor: 'wetStreet',
+    rubble: ['brickWall', 'blocksTrim', 'brickWall'],
+    /** Roofs, and whoever is still up under them. */
+    around: { material: 'farRoofs', y: -0.04 },
+    light: { key: 0x9ab4ff, power: 0.62 },
+    /** It rains on the corridors and on each style that is `open`. See weatherView.js. */
+    rain: true,
+    styles: {
+      noodle: { wall: 'noodleWall', upper: 'noodleSign', every: 2, floor: 'noodleTile' },
+      street: { upper: 'shopFront', every: 1, floor: 'wetStreet', open: true },
+      garage: { wall: 'shutterWall', floor: 'oilFloor' },
+      underpass: { wall: 'underpassWall', floor: 'underpassRoad' },
+      rooftop: { edge: 'parapet', floor: 'roofTar', open: true },
+      laundry: { wall: 'launderWall', floor: 'launderTile' },
+      arcade: { wall: 'arcadeWall', upper: 'arcadeSign', every: 2, floor: 'arcadeCarpet' },
+      lounge: { wall: 'loungeWall', upper: 'loungeSign', every: 2, floor: 'loungeFloor' },
+      capsules: { wall: 'capsuleWall', floor: 'capsuleFloor' },
+      penthouse: { wall: 'towerWall', cap: 'goldTrim', upper: 'towerWindow', every: 1, floor: 'towerFloor' },
+    },
+  },
+  backstage: {
+    wall: 'flatsWall',
+    cap: 'timberTrim',
+    floor: 'stageBoards',
+    corridor: 'stageBoards',
+    rubble: ['flatsWall', 'timberTrim', 'flatsWall'],
+    /** The machinery under it all, with the lights off. */
+    around: { material: 'underStage', y: -0.04 },
+    light: { key: 0xffd2a0, power: 0.7 },
+    styles: {
+      door: { wall: 'blackBrick', upper: 'ropeWall', every: 3, cap: 'blackTrim', floor: 'stageBoards' },
+      store: { upper: 'flatsNumbered', every: 2, floor: 'paintFloor' },
+      dock: { upper: 'clothWall', every: 2, floor: 'stageBoards' },
+      wardrobe: { wall: 'wardrobeWall', floor: 'wardrobeRug' },
+      tower: { wall: 'blackBrick', cap: 'blackTrim', upper: 'ropeWall', every: 1, floor: 'stageBoards' },
+      trap: { wall: 'dimFlats', upper: 'dimCloth', every: 4, floor: 'trapBoards' },
+      works: { wall: 'ironWall', cap: 'blackTrim', floor: 'treadPlate' },
+      green: { wall: 'greenWall', floor: 'greenCarpet' },
+      rehearsal: { wall: 'houseDrape', cap: 'blackTrim', floor: 'rehearsalBoards' },
+      wrongSide: { upper: 'clothWall', every: 1, floor: 'stageBoards' },
+    },
+  },
+  // The same country with the association gone out of it, in the grey before the morning the lease is up.
+  eviction: {
+    wall: 'castleWall',
+    cap: 'castleTrim',
+    floor: 'flagstones',
+    corridor: 'gravelPath',
+    corridorEdge: 'hedgeRow',
+    rubble: ['castleWall', 'castleTrim', 'castleWall'],
+    around: { material: 'stripedLawn', y: -0.04 },
+    light: { key: 0xcfdde4, power: 1.1 },
+    styles: {
+      castle: { wall: 'bannerWall', floor: 'marbleHall' },
+      hall: { wall: 'bannerWall', upper: 'arrowWindow', every: 2, floor: 'marbleHall', cap: 'stoneDark' },
+      open: { edge: 'hedgeRow' },
+      town: { edge: 'fence' },
+    },
+  },
+  // The same country put back up out of what the show left behind. It is a long afternoon, and the light goes as the towns are held.
+  holding: {
+    wall: 'timberWall',
+    cap: 'timberTrim',
+    floor: 'cobbles',
+    corridor: 'gravelPath',
+    corridorEdge: 'fence',
+    rubble: ['castleWall', 'timberTrim', 'castleWall'],
+    around: { material: 'grass', y: -0.04 },
+    light: { key: 0xffe4b4, power: 1.9 },
+    late: { key: 0xff9e68, power: 0.85 },
+    styles: {
+      flats: { wall: 'flatsWall', upper: 'flatsNumbered', every: 2, floor: 'stageBoards' },
+      castle: { wall: 'bannerWall', cap: 'castleTrim', floor: 'marbleHall' },
+      hall: { wall: 'bannerWall', cap: 'castleTrim', upper: 'houseDrape', every: 3, floor: 'marbleHall' },
+      open: { edge: 'fence' },
+      town: { edge: 'fence' },
+    },
+  },
+  // A town that went under with its churches on. What is gold went black, and what is lit is lit by candles.
+  undertow: {
+    wall: 'tideWall',
+    cap: 'tideTrim',
+    floor: 'wetFlags',
+    corridor: 'wetFlags',
+    rubble: ['tideWall', 'weedTrim', 'saltTrim'],
+    /** The rest of the town, which nobody has got the water out of. */
+    around: { material: 'underSea', y: -0.04, drifts: true },
+    light: { key: 0xbfe8d4, power: 0.78 },
+    styles: {
+      steps: { upper: 'lancetWall', every: 4 },
+      market: { floor: 'marketFlags' },
+      cloister: { wall: 'saltWall', cap: 'saltTrim', floor: 'saltFlags' },
+      votive: { cap: 'leafTrim', upper: 'nicheWall', every: 1, rug: { material: 'goldLeafFloor', by: 2 } },
+      belfry: { upper: 'lancetWall', every: 2, floor: 'belfryBoards' },
+      reliquary: { wall: 'goldLeafWall', cap: 'leafTrim', upper: 'nicheWall', every: 3, floor: 'goldLeafFloor' },
+      cistern: { wall: 'cisternWall', floor: 'cisternFlags' },
+      chapel: { wall: 'goldLeafWall', cap: 'leafTrim', upper: 'nicheWall', every: 2, floor: 'saltFlags' },
+      pool: { upper: 'lancetWall', every: 1, floor: 'wetFlags', rug: { material: 'goldLeafFloor', by: 1 } },
+      seaDoor: { wall: 'goldLeafWall', upper: 'lancetWall', every: 2, floor: 'wetFlags' },
+    },
+  },
+  // Where the show is sent out from. It was all white once, and all of it has a label.
+  orbit: {
+    wall: 'cabinWall',
+    cap: 'orbitTrim',
+    floor: 'cabinFloor',
+    corridor: 'cabinFloor',
+    rubble: ['cabinWall', 'orbitTrim', 'cabinWall'],
+    /** The planet, near enough to be more than half of what there is to see. */
+    around: { material: 'planet', y: -16, drifts: true, across: 44 },
+    skirt: 'orbitHull',
+    drop: 3,
+    glow: 'stripGlow',
+    light: { key: 0xdce8ff, power: 0.74 },
+    styles: {
+      airlock: { upper: 'cabinWindow', every: 4 },
+      galley: { floor: 'galleyDeck' },
+      garden: { wall: 'gardenCabin', floor: 'gardenDeck' },
+      gym: { upper: 'cabinWindow', every: 3, floor: 'gymMat' },
+      window: { upper: 'cabinWindow', every: 1, floor: 'windowDeck' },
+      laundry: { wall: 'washCabin', floor: 'washDeck' },
+      unlit: { wall: 'unlitCabin', floor: 'unlitDeck' },
+      bunks: { upper: 'cabinWindow', every: 5, floor: 'bunkCarpet' },
+      breathing: { wall: 'ventCabin', floor: 'ventDeck' },
+      board: { wall: 'boardCabin', floor: 'boardCarpet' },
+    },
+  },
+  // A garden with a ship round it. Glass wherever there is a wall, and the stars wherever there is glass.
+  glasshouse: {
+    wall: 'paneWall',
+    cap: 'gardenTrim',
+    floor: 'gardenPath',
+    corridor: 'gardenPath',
+    rubble: ['coreWall', 'gardenTrim', 'paneWall'],
+    around: { material: 'shipStars', y: -18, drifts: true, across: 26 },
+    skirt: 'gardenHull',
+    drop: 3,
+    glow: 'podGlow',
+    /** Its round rooms have floor only as far as their walls: past those there is nothing but stars. */
+    fitted: true,
+    light: { key: 0xb8e4d0, power: 0.72 },
+    styles: {
+      shed: { wall: 'shedWall', floor: 'shedBoards' },
+      seeds: { wall: 'seedWall', floor: 'seedBoards' },
+      border: { floor: 'borderGravel' },
+      mushrooms: { wall: 'sporeWall', floor: 'sporeDeck' },
+      orchard: { wall: 'blossomWall', floor: 'orchardGrass' },
+      grafting: { wall: 'graftWall', floor: 'graftTile' },
+      lilies: { wall: 'lilyWall', floor: 'lilyDeck' },
+      compost: { wall: 'coreWall', floor: 'coreSoil' },
+      drawers: { wall: 'frostWall', floor: 'frostTile' },
+      tools: { wall: 'toolWall', floor: 'toolBoards' },
+      night: { floor: 'nightLawn' },
     },
   },
 });
 
 export const lookOf = (theme) => LOOKS[theme.look] ?? LOOKS.dungeon;
+
+/**
+ * The light of a floor, as `setAmbient` of the lighting takes it, `hour` of the way from the time it
+ * starts at to the last there is. A look with no `late` has the one hour.
+ */
+export function lightAt(theme, hour = 0) {
+  const { light = {}, late = light } = lookOf(theme);
+  const mix = (a, b) => (a === b ? a : [16, 8, 0].reduce((sum, bits) => sum + (Math.round((a >> bits & 255) + ((b >> bits & 255) - (a >> bits & 255)) * hour) << bits), 0));
+  const day = { tint: mix(theme.ambientTint, theme.ambientLate ?? theme.ambientTint), scale: theme.ambientScale, ...light };
+  if (late !== light) Object.assign(day, { key: mix(light.key, late.key), power: light.power + (late.power - light.power) * hour });
+  return day;
+}
 
 /** What a room is made of, or, with no style, a corridor or whatever stands between two rooms. */
 export function styleOf(look, room = null) {

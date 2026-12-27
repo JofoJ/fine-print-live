@@ -78,11 +78,11 @@ test('it knows its first two skills at level 1, and the rest at their levels and
     ['stapler', 'walk_it_off', 'hot_coffee', 'bolt_from_the_blue', 'static_cling']);
   assert.deepEqual(me.sheet.loadout, ['bolt_from_the_blue', 'static_cling', 'stapler', 'walk_it_off']);
   const knows = (level) => setup(level).me.derived.known.filter((id) => OWN.includes(id));
-  [1, 1, 8, 9, 11, 13, 15, 18].forEach((level, index) => {
+  [1, 1, 13, 15, 17, 19, 21, 23].forEach((level, index) => {
     assert.ok(knows(level).includes(OWN[index]), `${OWN[index]} at ${level}`);
     if (level > 1) assert.equal(knows(level - 1).includes(OWN[index]), false, `${OWN[index]} at ${level - 1}`);
   });
-  assert.deepEqual(setup(22).me.sheet.loadout, OWN.slice(0, 4));
+  assert.deepEqual(setup(23).me.sheet.loadout, OWN.slice(0, 4));
 });
 
 test('at level 1 Bolt from the Blue takes 29, a point short of a skeleton, and Stuns for 0.6 s', () => {
@@ -147,12 +147,12 @@ test('at level 22 Plasma Lance takes 95 from both of two in a line', () => {
   assert.deepEqual(row.map(lost), [95, 95]);
 });
 
-test('at level 22 Ion Storm takes 69 from all within 5 m and Slows them for 3 s', () => {
-  const { land, dummy } = setup(22);
+test('at level 23 Ion Storm takes 70 from all within 5 m and Slows them for 3 s', () => {
+  const { land, dummy } = setup(23);
   const inside = [dummy(0, 3), dummy(-4, 0), dummy(0, -5.3)];
   const outside = dummy(5.6, 0);
   land('ion_storm');
-  assert.deepEqual([...inside, outside].map(lost), [69, 69, 69, 0]);
+  assert.deepEqual([...inside, outside].map(lost), [70, 70, 70, 0]);
   for (const target of inside) near(target.slowed, 3);
   assert.equal(outside.slowed, 0);
 });
@@ -181,13 +181,13 @@ test('Jump Start ends Burning, keeps Hyped and takes 1.5 s off every running coo
   near(me.cooldowns.jump_start, 14 - 1.5 - took, 3 * STEP); // Its own, which the press has just started.
 });
 
-for (const [level, half] of [[11, 31], [12, 64]]) {
+for (const [level, half] of [[17, 37], [18, 76]]) {
   test(`Conducted passes on ${half} at level ${level}`, () => {
     const { sim, land, dummy } = setup(level);
     const target = dummy(0, 4);
     const other = dummy(2.5, 4);
     for (const one of [target, other]) sim.combat.applyStatus(one, 'soaked', 30);
     land('bolt_from_the_blue');
-    assert.deepEqual([lost(target), lost(other)], level === 11 ? [62, half] : [half, half]);
+    assert.deepEqual([lost(target), lost(other)], level === 17 ? [74, half] : [half, half]);
   });
 }

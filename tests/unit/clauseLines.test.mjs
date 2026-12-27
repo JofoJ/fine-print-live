@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { PLAYS } from '../../src/game/plays/index.js';
 import { CLAUSE_LINES, clauseLine } from '../../src/shell/clauseLines.js';
 
 test('lines take turns, and come round again', () => {
@@ -25,6 +26,10 @@ test('every line is short enough to read, and leaves no blank to fill in', () =>
   }
 });
 
+test('every play opens with lines of its own', () => {
+  for (const id of Object.keys(PLAYS)) assert.ok(CLAUSE_LINES[`segmentStarted.${id}`]?.length >= 2, id);
+});
+
 test('a monster\'s "The" is small in the middle of a sentence', () => {
   const monster = 'The Regional Manager';
   const at = (start) => CLAUSE_LINES.bossLive.findIndex((line) => line.startsWith(start));
@@ -36,4 +41,12 @@ test('a class takes the article its name asks for', () => {
   const signed = (cls) => clauseLine('classSigned', 0, { name: 'Pip', cls });
   assert.match(signed('Electrician'), /now an Electrician\./);
   assert.match(signed('Bouncer'), /now a Bouncer\./);
+});
+
+test('a block and a gang keep their "The", small in the middle of a sentence', () => {
+  const names = { block: 'The Wash', gang: 'The Void Warranties' };
+  assert.match(clauseLine('blockTaken', 0, names), /^The Wash is now yours/);
+  assert.match(clauseLine('blockTaken', 1, names), /^Title to the Wash has/);
+  assert.match(clauseLine('raidCalled', 0, names), /title to the Wash is disputed by the Void Warranties\./);
+  assert.match(clauseLine('raidCalled', 0, { ...names, gang: 'Exact Change' }), /disputed by Exact Change\./);
 });

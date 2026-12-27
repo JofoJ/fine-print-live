@@ -6,10 +6,10 @@ import { BUILD_GEAR, CLASS_WAYS } from '../../src/game/content/live/buildGear.js
 import { changeSheet } from '../../src/game/contestants.js';
 import { derive } from '../../src/game/derive.js';
 import {
-  betterThanWorn, firstBuildPiece, isBuildPiece, leaningPiece, needsBuild, piecesOf, suitsClass,
+  betterThanWorn, firstBuildPiece, isBuildPiece, leaningPiece, needsBuild, piecesOf, suitsClass, suitsSheet, worthOf,
 } from '../../src/game/gearFit.js';
 import { RNG } from '../../src/core/rng.js';
-import { newSheet, wearNew, addGear } from '../../src/game/sheet.js';
+import { newSheet, sheetAtLevel, wearNew, addGear } from '../../src/game/sheet.js';
 import { shopStock } from '../../src/game/shop.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { gearLines } from '../../src/shell/panels/words.js';
@@ -81,7 +81,9 @@ test('a shop puts out four pieces for the class and two others, one of them a bu
   assert.ok([6, 7, 8].some((seed) => from(seed).join() !== gear.join()));
   const after = from(5, addGear(contestant.sheet, gear[0]));
   assert.ok(!after.includes(gear[0]) && after.length === 6);
-  assert.deepEqual(shopStock(2, { runSeed: 5, contestant: { id: 'c1', sheet: newSheet() } }), shopStock(2));
+  const unsigned = from(5, newSheet());
+  assert.equal(unsigned.length, 6, 'six of anything, for one with no class');
+  assert.ok(unsigned.every((id) => GEAR[id].rarity !== 'common'));
 });
 
 test('from Floor 2 the first room cleared gives one with a class a piece that goes on, and the bosses one each', () => {
@@ -167,10 +169,47 @@ test('a heal hurts whoever is near and never heals again for it', () => {
   assert.equal(me.body.hp, 30);
 });
 
+test('a change of bars, an item used and a hit taken each set off the gear that waits for them', () => {
+  const moments = {
+    second_opinion: ['crown_two_minds', 'swap', ({ sim, me }) => {
+      me.sheet.spare = ['walk_it_off', null, null, null];
+      press(sim, 'swapPressed');
+    }],
+    excess_contents: ['overpacked_vest', 'item', ({ sim, me }) => {
+      changeSheet(me.body.ctx, me, { ...me.sheet, items: { stale_bagel: 2 }, belt: { ...me.sheet.belt, restorative: 'stale_bagel' } });
+      me.body.hp = 10; // Nobody eats while they are well.
+      press(sim, 'restorativePressed');
+    }],
+    hull_breach: ['sealed_helmet', 'hurt', ({ sim, me }) => {
+      sim.combat.hurt(me.body, { amount: 20, type: 'blunt', x: me.body.x, z: me.body.z + 1 });
+    }],
+  };
+  for (const [perk, [gearId, on, happen]] of Object.entries(moments)) {
+    assert.equal(GEAR[gearId].perk, perk);
+    const fight = wearer('pyrotechnician', gearId);
+    const { sim, me, went, hits } = fight;
+    const foe = dummyAt(sim, me.body.x + 1.6, me.body.z, 5000);
+    stepFor(sim, 1);
+    assert.deepEqual(went, [], `${gearId} waits`);
+    happen(fight);
+    stepFor(sim, 2.5);
+    assert.deepEqual(went.map((event) => event.on), [on], gearId);
+    assert.ok(foe.hp < foe.maxHp && hits.every(({ proc }) => proc), gearId);
+  }
+});
+
+test('burning is not being hit, for gear that waits for a hit', () => {
+  const { sim, me, went } = wearer('pyrotechnician', 'sealed_helmet');
+  dummyAt(sim, me.body.x + 1.6, me.body.z, 5000);
+  sim.combat.hurt(me.body, { amount: 5, type: 'fire', dot: true, x: me.body.x, z: me.body.z });
+  stepFor(sim, 1);
+  assert.deepEqual(went, []);
+});
+
 test('what repeats a skill and what saves an item have a limit', () => {
-  const hat = derive(wearing({ ...signed('auctioneer'), level: 15 }, 'repeating_hat'));
+  const hat = derive(wearing({ ...signed('auctioneer'), level: 18 }, 'repeating_hat'));
   assert.equal(hat.mods.echo, 0.4);
-  const both = derive(wearing({ ...signed('pharmacist'), level: 15 }, 'bottomless_bandolier'));
+  const both = derive(wearing({ ...signed('pharmacist'), level: 18 }, 'bottomless_bandolier'));
   assert.ok(both.itemSave > 0.44 && both.itemSave <= 0.5);
 });
 
@@ -199,4 +238,18 @@ test('a better piece in the pack is named once: as it comes, or as a class makes
   changeSheet(me.body.ctx, me, { ...me.sheet, cls: 'pyrotechnician' });
   for (let i = 0; i < 2; i += 1) sim.game.events.emit('classSigned', { id: 'c1', cls: 'pyrotechnician', slots: [] });
   assert.deepEqual(advice, [{ id: 'c1', gearId: 'psychic_circlet', slot: 'head', over: 'hood_of_mystery' }]);
+});
+
+test('gear suits either class of two, and is judged by the stats of both', () => {
+  const pieces = Object.values(GEAR).filter(({ live }) => live).map(({ id }) => id);
+  for (const cls of live) {
+    for (const second of live) for (const id of pieces) assert.equal(suitsSheet(id, { cls, second }), suitsClass(id, cls) || suitsClass(id, second));
+  }
+  assert.ok(pieces.every((id) => suitsSheet(id, { cls: 'bouncer' }) === suitsClass(id, 'bouncer') && !suitsSheet(id, { cls: null })));
+  // What only a Tidecaller has a use for is worth more to a Bouncer who is one as well.
+  const bouncer = sheetAtLevel({ cls: 'bouncer', level: 51 });
+  const both = { ...bouncer, second: 'lifeguard' };
+  const theirs = pieces.filter((id) => suitsClass(id, 'lifeguard') && !suitsClass(id, 'bouncer') && !GEAR[id].attack);
+  const more = theirs.filter((id) => worthOf(both, id) > worthOf(bouncer, id));
+  assert.ok(theirs.length > 5 && more.length >= theirs.length * 0.8, `${more.length} of ${theirs.length}`);
 });

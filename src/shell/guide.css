@@ -1,7 +1,7 @@
 /* ---- The map and the objective, bottom right, and the arrow that points the way.
    One size follows the window, the same as #ui's, so it reads the same on a call. */
 
-#guide, #way { font-size: clamp(14px, min(1.25vw, 2.2222vh), 32px); }
+#guide, #way { font-size: calc(var(--text) * clamp(14px, min(1.25vw, 2.2222vh), 32px)); }
 
 #guide {
   position: fixed;
@@ -68,7 +68,16 @@
   font-size: 0.86em;
   text-wrap: pretty;
 }
+#guide .favours { margin: 0.25em 0 0; padding: 0; list-style: none; }
+#guide .favours li {
+  margin-top: 0.15em; padding: 0.25em 0.7em 0.3em; border-left: 4px solid #7fd4ff; background: rgba(10, 9, 15, 0.76);
+  color: #d8e8f0; font-size: max(13px, 0.86em); text-wrap: balance;
+}
+#guide .favours .ready { border-left-color: #7dffb0; color: #c8ffdc; }
 
+/* Clear of the belt, which the larger text brings as far as this. */
+.large-text #guide, .large-text #guide.large { bottom: 5.6em; }
+@media (min-width: 761px) and (max-width: 1180px) { #guide:not(.large) { bottom: 5.6em; } }
 #guide.large { inset: 0; width: auto; z-index: 9; display: grid; place-content: center; justify-items: center; }
 #guide.large .map { width: min(66em, 94vw); height: min(36em, 70vh); border-color: #d6a060; background: rgba(10, 9, 15, 0.93); }
 #guide.large .title { display: block; position: absolute; top: 0.6em; left: 0.8em; z-index: 1; color: #ffe0a8; font-size: 1.35em; }
@@ -80,6 +89,19 @@
 #guide .shut { --swatch: #ffe0a8; }
 #guide .live { --swatch: #e0503c; }
 #guide .locked { --swatch: #d48cff; }
+#guide .unleased { --swatch: repeating-linear-gradient(90deg, #5a5a78 0 2px, #17182a 2px 5px); }
+#guide:not(.land) .unleased { display: none; }
+/* Holding Over: told apart by their shapes, as they are on the map. */
+#guide .held { --swatch: #ffcf6a; }
+#guide .lost { --swatch: #e2507e; }
+#guide .notice { --swatch: #fff6df; }
+#guide .hand { --swatch: #fff6df; }
+#guide .legend .held::before { border-radius: 50%; }
+#guide .legend .lost::before { clip-path: polygon(0 0, 50% 40%, 100% 0, 100% 100%, 50% 60%, 0 100%); }
+#guide .legend .notice::before { box-sizing: border-box; border: 2px solid #e0503c; }
+#guide .legend .hand::before { width: 0.45em; }
+#guide.large.holding .legend { gap: 0.2em 0.7em; font-size: 0.88em; }
+#guide:not(.holding) .legend :is(.held, .lost, .notice, .hand) { display: none; }
 #guide.large .objective { font-size: 1.15em; }
 body:has(#guide.large) #ui .lower { visibility: hidden; }
 
@@ -103,3 +125,5 @@ body:has(#guide.large) #ui .lower { visibility: hidden; }
   #guide:not(.large) .map { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #way i, #guide .goal { animation: none; } }
+/* A paused floor is hardly drawn (pauseRest.js), and these would keep the screen busy without it. */
+.recess :is(#way i, #guide .goal) { animation-play-state: paused; }

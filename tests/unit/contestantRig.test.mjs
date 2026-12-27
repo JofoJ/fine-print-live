@@ -2,13 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 
+import { derive } from '../../src/game/derive.js';
+import { GEAR } from '../../src/game/content/index.js';
+import { addGear, equip, newSheet } from '../../src/game/sheet.js';
 import { LOOK_PARTS, fullLook } from '../../src/game/looks.js';
 import { RACES } from '../../src/game/races.js';
 import { ContestantRig } from '../../src/render/contestantRig.js';
 import { createMaterialLibrary } from '../../src/render/materials.js';
+import { PartnerView } from '../../src/render/partnerView.js';
+import { createSim } from '../../src/game/sim.js';
+import { changeSheet } from '../../src/game/contestants.js';
 
 const PLAIN = { body: 0, color: 0 };
-const OTHER_RACES = ['mallrat', 'gargoyle', 'mothfolk', 'bog_goblin'];
+const OTHER_RACES = Object.keys(RACES).filter((id) => id !== 'human');
 const HATS = [1, 2, 3, 4, 5, 6, 7];
 const COVERING_HATS = [1, 2, 3, 4, 6, 7];
 const CAPE = 3;
@@ -357,4 +363,78 @@ test("a leap is the roll's pose, raised 1 m at its middle", () => {
   assert.deepEqual(pose(0.25), [1.37, Number((Math.PI / 2).toFixed(4))]);
   rig.update(0, 0, { action: 'idle', facing: 0 });
   assert.equal(rig.rollPivot.position.y, 0.62);
+});
+
+/** A rig with this weapon in hand. */
+function holding(gearId) {
+  const rig = rigFor();
+  const sheet = equip(addGear(newSheet(), gearId), 'weapon', gearId);
+  rig.wear({ sheet, derived: derive(sheet) });
+  return rig;
+}
+
+test('there is something to hold for every weapon, and it goes through all three swings', () => {
+  for (const id of Object.keys(GEAR).filter((each) => GEAR[each].attack)) {
+    const rig = holding(id);
+    assert.ok(meshesIn(rig.sword).length > 0, id);
+    for (const attackIndex of [0, 1, 2]) for (const attackProgress of [0, 0.3, 0.5, 0.8, 1]) {
+      rig.update(1 / 60, 1, { action: 'attack', facing: 0, attackIndex, attackProgress });
+      rig.group.updateWorldMatrix(true, true);
+      const tip = rig.getSwordTipWorld();
+      assert.ok([tip.x, tip.y, tip.z].every(Number.isFinite), id);
+    }
+  }
+});
+
+test('the hand is empty while what it threw is out', () => {
+  const rig = holding('loyal_disc');
+  const at = (attackProgress) => { rig.update(1 / 60, 1, { action: 'attack', facing: 0, attackIndex: 0, attackProgress }); return rig.sword.visible; };
+  assert.deepEqual([at(0.1), at(0.5), at(1)], [true, false, true]);
+  at(0.5);
+  rig.update(1 / 60, 1, { action: 'walk', speed: 1, facing: 0 });
+  assert.equal(rig.sword.visible, true);
+});
+
+test('a leash is let out as it is swung, and wound in after', () => {
+  const rig = holding('astral_leash');
+  const long = (attackProgress) => { rig.update(1 / 60, 1, { action: 'attack', facing: 0, attackIndex: 0, attackProgress }); return rig.sword.scale.y; };
+  assert.ok(long(0.58) > 2.5 * long(0.1));
+  assert.equal(long(1), 1);
+});
+
+test('a second class is worn as a sash with its mark, whatever the pair, and is taken off with it', () => {
+  const worn = (cls, second) => {
+    const rig = rigFor();
+    const sheet = { ...newSheet(), cls, second };
+    rig.wear({ sheet, derived: derive(sheet) });
+    return { rig, count: meshesIn(rig.group).length };
+  };
+  for (const [cls, second] of [['lifeguard', 'electrician'], ['electrician', 'lifeguard'], ['exterminator', 'bouncer']]) {
+    const one = worn(cls, null);
+    const two = worn(cls, second);
+    assert.ok(two.count > one.count, `${cls} and ${second}`);
+    const sheet = { ...newSheet(), cls, second: null };
+    two.rig.wear({ sheet, derived: derive(sheet) });
+    assert.equal(meshesIn(two.rig.group).length, one.count, 'off again');
+  }
+});
+
+test('the other contestant is drawn in what they have signed for, from the moment they sign', () => {
+  const { game } = createSim({ seed: 'partner', fixture: true, contestants: ['Ana', 'Ben'].map((name) => ({ name, race: 'human', look: PLAIN })) });
+  const [, ben] = game.contestants;
+  const scene = new THREE.Scene();
+  const view = new PartnerView({ game, materials: materialLibrary(), scene, isHidden: () => false });
+  const drawn = () => { view.update(1 / 60, 0); return meshesIn(scene).length; };
+  const ctx = { game, events: game.events };
+  const plain = drawn();
+  changeSheet(ctx, ben, { ...ben.sheet, cls: 'lifeguard' });
+  const one = drawn();
+  changeSheet(ctx, ben, { ...ben.sheet, second: 'electrician' });
+  assert.ok(plain < one && one < drawn());
+});
+
+test('a portrait that is kept is drawn again once a second class is signed', async () => {
+  const { kitKey } = await import('../../src/render/contestantRig.js');
+  const derived = { attack: { weapon: 'fists', kind: 'melee', type: 'blunt' } };
+  assert.notEqual(kitKey({ sheet: { cls: 'bouncer', second: null }, derived }), kitKey({ sheet: { cls: 'bouncer', second: 'pyromancer' }, derived }));
 });
