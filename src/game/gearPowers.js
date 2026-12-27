@@ -14,7 +14,7 @@ import { gritFactor, worthOf } from './power.js';
 import { canReach, inCircle } from './shapes.js';
 
 /** Seconds between the moment and what it sets off, so that one is seen to follow from the other. */
-const DELAY = Object.freeze({ dodge: 0.08, evaded: 0, kill: 0.16, cast: 0.14, heal: 0, third: 0.06, live: 0.7, swap: 0.05, item: 0.1, hurt: 0.08 });
+const DELAY = Object.freeze({ dodge: 0.08, evaded: 0, kill: 0.16, cast: 0.14, heal: 0, third: 0.06, live: 0.7, swap: 0.05, item: 0.1, hurt: 0.08, house: 0 });
 /** Shells come down one after another. */
 const SHELL_GAP = 0.12;
 const SHELLS_WITHIN = 1;
@@ -23,7 +23,7 @@ const MOST_IN_A_ROW = 5;
 /** What a boss is spared of a `cull`. */
 const BOSS_CULL = 1 / 3;
 /** Only a burst the wearer meant to set off pushes and staggers. One a second would hold a room still. */
-const PUSH = Object.freeze({ dodge: 2.5, kill: 2.5, cast: 0, heal: 0, third: 2.5, live: 2.5, swap: 2.5, item: 2.5, hurt: 4 });
+const PUSH = Object.freeze({ dodge: 2.5, kill: 2.5, cast: 0, heal: 0, third: 2.5, live: 2.5, swap: 2.5, item: 2.5, hurt: 4, house: 0 });
 /** Which of a combo's swings, from 0, is the third. */
 const THIRD = 2;
 const PLAIN_TYPE = 'blunt';
@@ -55,6 +55,7 @@ export class GearPowers {
     events.on('barSwapped', ({ id }) => this.#set('swap', id, {}));
     events.on('itemUsed', ({ id }) => this.#set('item', id, {}));
     events.on('contestantHit', ({ id, dot, damage }) => { if (!dot && damage > 0) this.#set('hurt', id, {}); });
+    events.on('houseStrikes', ({ id }) => this.#set('house', id, {}));
     events.on('floorChanged', () => { this.pending = []; this.waits = {}; });
     events.on('chamberChanged', () => { this.pending = []; });
   }

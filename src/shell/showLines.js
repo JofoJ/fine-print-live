@@ -9,6 +9,14 @@ const MILESTONES = {
   1000: 'One thousand subscribers. You are legally a program. There is a perk waiting at the cot.',
   2500: 'Two thousand five hundred. The merchandise has your face on it. Your cut is a perk, at the cot.',
   5000: 'Five thousand subscribers. The Show can no longer afford to lose you quietly. See the cot.',
+  10000: 'Ten thousand subscribers. From here on, a full house does something. See the cot.',
+  25000: 'Twenty-five thousand. You have a fan club, and it has a schism. Pick a perk at the cot.',
+  50000: 'Fifty thousand subscribers. You may no longer be described as an unknown. The cot has terms.',
+  100000: 'One hundred thousand. A small kingdom has declared you its principal export. See the cot.',
+  175000: 'One hundred and seventy-five thousand. Your action figure has outlived two of you. To the cot.',
+  300000: 'Three hundred thousand subscribers. Your dodges are being studied. There is a perk at the cot.',
+  500000: 'Half a million. The Show has begun to say it discovered you. Collect a perk at the cot.',
+  800000: 'Eight hundred thousand subscribers. There is nobody left to impress, and one more perk at the cot.',
 };
 
 const GRANTED = {

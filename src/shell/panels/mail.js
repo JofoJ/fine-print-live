@@ -3,7 +3,7 @@
 
 import { PARCELS } from '../../game/content/index.js';
 import { SPONSORS } from '../../game/content/live/sponsors.js';
-import { SLOTS_AT, favorNeeded, sponsorSlots } from '../../game/sponsors.js';
+import { SLOTS_AT, favorNeeded, slotsOf } from '../../game/sponsors.js';
 import { button, el } from '../dom.js';
 import { bar, crestIcon, gearBlock, itemIcon, key, nameOf, panelHead, parcelIcon } from './kit.js';
 import { itemDoes, plural } from './words.js';
@@ -136,7 +136,7 @@ export function mailPanel({ me, game, send, close, refresh, play, lastOpened }) 
     first: '[data-ui="open-parcel"], [data-sign]:enabled',
     data() {
       const { parcels, offers, sponsors, subscribers } = me().sheet;
-      return { tab, parcels, offers, sponsors, subscribers, slots: sponsorSlots(subscribers), opening, opened, leaving };
+      return { tab, parcels, offers, sponsors, subscribers, slots: slotsOf(me().sheet), opening, opened, leaving };
     },
     draw: (data) => [
       panelHead({ title: 'The mail slot', line: 'Everything here was addressed to you. Some of it on purpose.', close, out: 'Leave' }),

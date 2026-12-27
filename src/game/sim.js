@@ -42,6 +42,7 @@ import { MAX_CARRIED } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
 import { MachineSystem } from './machines.js';
 import { NeighbourSystem } from './neighbours.js';
+import { FullHouse } from './fullHouseRules.js';
 import { OddPerks } from './oddPerks.js';
 import { GravitySystem } from './gravity.js';
 import { GrowthSystem } from './growth.js';
@@ -363,6 +364,7 @@ export function createSim({
   const gearPowers = new GearPowers(ctx);
   const encores = new EncoreSystem(ctx);
   const oddPerks = new OddPerks(ctx);
+  const fullHouse = new FullHouse(ctx);
   const revolves = new RevolveSystem(ctx, { pickups, sponsors });
   ctx.revolves = revolves;
   const tide = new TideSystem(ctx);
@@ -809,12 +811,14 @@ export function createSim({
     classPerks.update(dt);
     gearPowers.update(dt);
     oddPerks.update(dt);
+    fullHouse.update(dt);
   });
   // A hit stops the fight for a moment, but no cooldown: blow after blow, that would be a third of the time and more.
   game.addPausedSystem((dt) => {
     if (game.gameState !== 'playing') return;
     coolDown(game.contestants, dt);
     oddPerks.coolDown(dt);
+    fullHouse.coolDown(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -1061,6 +1065,7 @@ export function createSim({
     neighbours,
     machines,
     oddPerks,
+    fullHouse,
     gearDrops,
     segments,
     turf,

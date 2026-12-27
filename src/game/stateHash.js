@@ -6,7 +6,7 @@
  * and the grid of the ground, which on a large floor are most of the state and most of the work.
  */
 export function snapshotSim(sim, { walls = true } = {}) {
-  const { game, collision, combat, fields, rooms, shortcuts, perks, sponsors, people, pickups, placed, loot, gearPowers, oddPerks, gearDrops, segments, neighbours, ai, floor } = sim;
+  const { game, collision, combat, fields, rooms, shortcuts, perks, sponsors, people, pickups, placed, loot, gearPowers, oddPerks, fullHouse, gearDrops, segments, neighbours, ai, floor } = sim;
   const { navGrid } = floor;
   return {
     game: game.snapshot(),
@@ -22,6 +22,7 @@ export function snapshotSim(sim, { walls = true } = {}) {
     loot: loot.snapshot(),
     gearPowers: gearPowers.snapshot(),
     oddPerks: oddPerks.snapshot(),
+    fullHouse: fullHouse.snapshot(),
     gearDrops: gearDrops.snapshot(),
     segments: segments.snapshot(),
     neighbours: neighbours.snapshot(),

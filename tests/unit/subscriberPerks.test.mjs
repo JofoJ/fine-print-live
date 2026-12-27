@@ -27,9 +27,10 @@ const strike = (sim, target, amount, source = local(sim).body) => sim.combat.hur
   amount, type: 'blunt', source, x: target.x, z: target.z, bypassGuard: true, flat: true,
 });
 
-test('five milestones, two perks at each, all live and short enough to show', () => {
-  assert.deepEqual(MILESTONES.map(({ at }) => at), [100, 400, 1000, 2500, 5000]);
-  const ids = MILESTONES.flatMap(({ perks }) => perks);
+test('the first five milestones, two perks at each, all live and short enough to show', () => {
+  const early = MILESTONES.slice(0, 5);
+  assert.deepEqual(early.map(({ at }) => at), [100, 400, 1000, 2500, 5000]);
+  const ids = early.flatMap(({ perks }) => perks);
   assert.equal(new Set(ids).size, 10);
   for (const id of ids) {
     assert.ok(PERKS[id].live, id);
@@ -39,7 +40,7 @@ test('five milestones, two perks at each, all live and short enough to show', ()
 
 test('a milestone gives one of its two, once, and only when it is reached', () => {
   const sheet = { ...newSheet(), subscribers: 400 };
-  assert.deepEqual(milestonesOf(sheet).map(({ reached }) => reached), [true, true, false, false, false]);
+  assert.deepEqual(milestonesOf(sheet).slice(0, 5).map(({ reached }) => reached), [true, true, false, false, false]);
   const { sheet: picked } = pickPerk(sheet, 'tip_jar');
   assert.deepEqual(picked.subscriberPerks, ['tip_jar']);
   assert.deepEqual(sheet.subscriberPerks, []);
@@ -83,7 +84,7 @@ test('each perk changes what derive says', () => {
   assert.equal(withPerk('front_row_seats').viewsMult, 1.2);
   assert.equal(withPerk('walk_on_music').startGauge, 250);
   assert.equal(withPerk('bulk_mail').parcelItems, 1);
-  assert.equal(withPerk('renewed_for_a_season').standUp, 0.3);
+  assert.deepEqual(withPerk('renewed_for_a_season').stands, [0.3]);
   assert.equal(withPerk('superfan_supplies').itemMult, 1.2);
 });
 

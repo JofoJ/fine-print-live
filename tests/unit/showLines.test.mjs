@@ -17,7 +17,7 @@ test('every milestone, Parcel and sponsor has a line of its own, short enough to
     showLine('parcelRefused'),
     showLine('stoodUp'),
   ];
-  assert.equal(lines.length, 5 + 12 + 40 + 3);
+  assert.equal(lines.length, MILESTONES.length + 12 + 40 + 3);
   assert.equal(new Set(lines).size, lines.length);
   for (const line of lines) {
     assert.ok(line.length <= 110, `${line.length}: ${line}`);

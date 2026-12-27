@@ -48,6 +48,7 @@ export const LIVE_PERK_KINDS = deepFreeze([
   'triggers', 'leaves', ...ODD_KEYS,
   'firstHit', 'healTaken', 'staminaMult', 'doubleTap', 'startStatus', 'killStatus', 'roomStand', 'thornSlow', 'regen',
   'walkMult', 'wearsHide', 'bareTaken', 'dodgeHaunt', 'pushMult',
+  'full', 'gatePay', 'waiver', 'mpCost', 'favorMult', 'moreSponsors', 'bossDealt', 'tenth', 'brinkViews',
 ]);
 /** What on a perk is only for reading. */
 const PERK_WORDS = Object.freeze(['id', 'name', 'text', 'drawback']);

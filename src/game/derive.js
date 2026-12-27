@@ -9,6 +9,7 @@ import { PLAIN_ENCORE, addendumPerks } from './content/live/addenda.js';
 import { RETAINERS } from './content/live/retainers.js';
 import { countersignId } from './content/live/countersigns.js';
 import { ODD_KEYS } from './content/live/formats.js';
+import { fullOf } from './fullHouse.js';
 import { STAT_NAMES, maxHealth, maxMp, maxStamina } from './stats.js';
 
 export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trinket1', 'trinket2']);
@@ -171,6 +172,7 @@ export function derive(sheet) {
     const from = records.find((perk) => perk[key]);
     if (from) odd[key] = from[key];
   }
+  const house = fullOf(records);
   const trick = trickOf(sheet);
   if (odd.solo && potency[trick]) potency[trick] *= odd.solo.potency;
 
@@ -190,7 +192,7 @@ export function derive(sheet) {
     itemMult: product('itemMult'),
     itemSave: Math.min(MOST.itemSave, added('itemSave')),
     odd,
-    triggers: listed('triggers'), // what gearPowers.js sets off
+    triggers: listed('triggers').map((trigger) => (trigger.on === 'house' ? { ...trigger, power: trigger.power * house.boost } : trigger)), // what gearPowers.js sets off
     burstType: records.find((perk) => perk.burstType)?.burstType ?? null, // the type of all that goes off, whatever its own
     burstLeaves: records.find((perk) => perk.burstLeaves)?.burstLeaves ?? null, // the status all that goes off leaves
     shellMult: product('shellMult'),
@@ -217,7 +219,14 @@ export function derive(sheet) {
     interestRate: added('interestRate'),
     killGold: added('killGold'),
     redraws: added('redraws'),
-    standUp: most('standUp'),
+    stands: records.map(({ standUp }) => standUp).filter(Boolean).sort((a, b) => b - a), // one a floor for each
+    full: house,
+    gatePay: most('gatePay'),
+    waiver: has('waiver'),
+    favorMult: product('favorMult'),
+    bossDealt: product('bossDealt'),
+    tenth: has('tenth'),
+    brinkViews: product('brinkViews'),
     mods: {
       dealt,
       spreadMult: product('spreadMult'),
@@ -267,6 +276,7 @@ export function derive(sheet) {
       steam: added('steam'),
       critLeaves: records.find((perk) => perk.critLeaves)?.critLeaves ?? null,
       shieldHeal: added('shieldHeal'),
+      mpCost: product('mpCost'),
     },
     attack,
     perks,

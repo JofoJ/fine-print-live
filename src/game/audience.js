@@ -5,6 +5,7 @@
 
 import { VIEWS } from './content/index.js';
 import { changeSheet } from './contestants.js';
+import { fillOf, isFull } from './fullHouse.js';
 import { houseOf } from './house.js';
 import { milestonesBetween } from './subscriberPerks.js';
 
@@ -48,12 +49,14 @@ export function createAudience() {
     combos: [],
     kinds: [],
     diedIn: [],
+    full: false, // Whether more are watching than the fight alone would draw: fullHouse.js.
+    fill: 0, // How near it is to that, 0 to 1.
   };
 }
 
 /** Leave the fight it was following, and what that was going to pay. For a death, and for a new floor. */
 export function endFight(audience) {
-  Object.assign(audience, { roomId: null, pending: 0, combos: [], idle: 0 });
+  Object.assign(audience, { roomId: null, pending: 0, combos: [], idle: 0, full: false, fill: 0 });
 }
 
 /** How many watch when nothing is happening. */
@@ -227,16 +230,28 @@ export class AudienceSystem {
     };
   }
 
+  /** Whether the house is full, by the crowd `beyond` what the fight draws by itself. What draws viewers counts, so perks for that help. */
+  #fill({ id, audience, derived: { full } }, beyond) {
+    const was = audience.full;
+    audience.full = isFull(beyond, full, was);
+    audience.fill = audience.full ? 1 : fillOf(beyond, full);
+    if (audience.full !== was) this.events.emit('fullHouse', { id, on: audience.full, perks: full !== null });
+  }
+
   /** One step. Runs after rooms clear, so a room is paid by who was watching its last kill. */
   update(dt) {
     for (const contestant of this.game.contestants) {
       const { audience, sheet, derived } = contestant;
       const scene = this.#scene(contestant);
       if (scene) audience.idle += dt;
-      const target = restingViewers(sheet.subscribers) * (1 + stageOf(scene) + audience.excitement) * derived.viewsMult;
+      const resting = restingViewers(sheet.subscribers);
+      const stage = stageOf(scene);
+      const brink = scene && scene.health < STAGE.dangerBelow ? derived.brinkViews : 1;
+      const target = resting * (1 + stage + audience.excitement) * derived.viewsMult * brink;
       const seconds = target > audience.viewers ? CLIMB_SECONDS : DRIFT_SECONDS;
       audience.viewers += (target - audience.viewers) * (1 - Math.exp(-dt / seconds));
       audience.peak = Math.max(audience.peak, audience.viewers);
+      this.#fill(contestant, scene ? audience.viewers / resting - 1 - stage : 0);
       audience.excitement *= Math.pow(0.5, dt / EXCITEMENT_HALF_LIFE); // Not `**`: see `exactMath.js`.
     }
   }

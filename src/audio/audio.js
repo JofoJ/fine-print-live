@@ -304,6 +304,7 @@ export class AudioSystem {
     this.#onLocal('highlight', ({ kind }) => this.#cheer(cheerFor(kind, this.#viewers())));
     this.#on('crowdActed', () => this.#cheer(1));
     this.#onLocal('stoodUp', () => this.#cheer(1));
+    this.#onLocal('fullHouse', ({ on, perks }) => { if (on && perks) this.#cheer(1); });
     this.#onLocal('liveDropLanded', () => this.#cheer(0.9));
   }
 

@@ -550,6 +550,7 @@ test('the state the screen reads has the count, and the snapshot has all of it',
   const [entry] = sim.game.state().contestants;
   assert.deepEqual(entry.audience, {
     viewers: audience.viewers, resting: 200, subscribers: 0, pending: 0, peak: audience.peak,
+    full: false, fill: audience.fill, perks: false,
   });
   assert.deepEqual(sim.game.snapshot().contestants[0].audience, audience);
 });

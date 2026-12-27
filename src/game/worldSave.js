@@ -171,14 +171,17 @@ function readBar(slots, sheet) {
   });
 }
 
+/** How many milestones there were when Format Changes began. */
+const FIRST_MILESTONES = 5;
+
 /**
  * The Format Changes a sheet was dealt, a place for each milestone, or null for createSim to deal them.
- * One the game no longer has leaves its place empty: dealt again, they would open milestones already spent.
+ * One the game no longer has leaves its place empty, as do milestones newer than the save: dealt again, they would open milestones already spent.
  */
 function readFormats(value) {
-  const isDealt = Array.isArray(value) && value.length === MILESTONES.length
+  const isDealt = Array.isArray(value) && value.length >= FIRST_MILESTONES && value.length <= MILESTONES.length
     && value.every((id) => id === null || typeof id === 'string');
-  return isDealt ? value.map((id) => (hasId(FORMATS, id) ? id : null)) : null;
+  return isDealt ? MILESTONES.map((_, i) => (hasId(FORMATS, value[i]) ? value[i] : null)) : null;
 }
 
 const parcel = (value) => {

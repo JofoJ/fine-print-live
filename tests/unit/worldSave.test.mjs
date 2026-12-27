@@ -43,7 +43,7 @@ const full = deepFreeze({
   equipped: { weapon: 'dull_dagger', trinket1: 'whetstone_pendant', trinket2: 'whetstone_pendant' },
   subscribers: 520,
   subscriberPerks: ['tip_jar', 'crowdfunded_vitality', 'pay_per_cast'],
-  formats: [null, null, 'pay_per_cast', 'contact_sport', null],
+  formats: MILESTONES.map((_, i) => ({ 2: 'pay_per_cast', 3: 'contact_sport' }[i] ?? null)),
   sponsors: [{ id: 'grubb', favor: 1.5, deliveries: 2 }],
   offers: [{ id: 'vex', liked: true }, { id: 'murn', liked: false }],
   offersDrawn: 2,
@@ -170,12 +170,18 @@ test('Format Changes are kept if there is one place for each milestone, and othe
     const sheet = readSheet({ ...full, formats, subscriberPerks: [id] }, 'human');
     assert.deepEqual([sheet.formats, sheet.subscriberPerks], [formats, [id]]);
   }
-  for (const formats of [undefined, null, {}, 'none', [], none.slice(1), [...none, null], none.with(0, 7),
+  for (const formats of [undefined, null, {}, 'none', [], none.slice(0, 4), [...none, null], none.with(0, 7),
     none.with(0, [ids[0]])]) {
     const sheet = readSheet({ ...full, formats }, 'human');
     assert.equal('formats' in sheet, false, JSON.stringify(formats));
     assert.equal(sheet.level, full.level);
   }
+});
+
+test('a sheet from before the later milestones keeps its Format Changes, and has none at the new ones', () => {
+  const old = [Object.keys(FORMATS)[0], null, 'gone_format', null, null];
+  const { formats } = readSheet({ ...full, formats: old }, 'human');
+  assert.deepEqual(formats, [old[0], ...MILESTONES.slice(1).map(() => null)]);
 });
 
 test('a Format Change the game no longer has leaves its place empty, and the others where they were', () => {
@@ -299,7 +305,10 @@ test('a world of version 1 has nothing on its record, no revolves, no tide and n
 test('a world and a sheet of version 2 lose nothing', () => {
   const { world, sheet } = saved(2);
   assert.deepEqual(readSave(world), { ...world, turf: null, holding: null, revolves: [], tide: null, gravity: [], growth: [] }); // It is from before there were any to keep.
-  assert.deepEqual(readSheet(sheet, sheet.race), { ...sheet, second: null, talksOn: 0 }); // It did not say on which floor they were.
+  assert.deepEqual(readSheet(sheet, sheet.race), {
+    ...sheet, second: null, talksOn: 0, // It did not say on which floor they were.
+    formats: MILESTONES.map((_, i) => sheet.formats[i] ?? null), // It is from before the later milestones.
+  });
 });
 
 test('a sheet from before there were people has heard nothing and owes nothing', () => {

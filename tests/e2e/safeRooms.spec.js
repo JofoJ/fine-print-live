@@ -1,5 +1,5 @@
 import { test, expect as baseExpect } from 'playwright/test';
-import { assertClean, fakePad, openFile } from './helpers.js';
+import { SCREENSHOTS, assertClean, fakePad, openFile } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 15_000 });
 test.describe.configure({ timeout: 90_000 });
@@ -36,6 +36,25 @@ test('the cot spends points only once they are signed for', async ({ page }) => 
   await expect.poll(async () => (await sheet(page)).unspent).toBe(0);
   const { stats } = await sheet(page);
   expect([stats.brawn - before.stats.brawn, stats.grit - before.stats.grit]).toEqual([2, 1]);
+  assertClean(diag);
+});
+
+test('a large following has three to choose from at each later milestone, and all of it can be read', async ({ page }) => {
+  const held = ['tip_jar', 'crowdfunded_vitality', 'pay_per_cast', 'one_trick_contract', 'renewed_for_a_season'];
+  const formats = [null, null, 'pay_per_cast', 'one_trick_contract', null];
+  const diag = await at(page, 'cot', { subscribers: 68532, subscriberPerks: held, formats: [...formats, ...Array(8).fill(null)] });
+  const cot = panel(page, 'cot');
+  await expect(cot.locator('.milestone')).toHaveCount(3);
+  await expect(cot.locator('[data-perk]:enabled')).toHaveCount(9);
+  await expect(cot.locator('.had')).toContainText('the others recharge at half speed');
+  await cot.screenshot({ path: `${SCREENSHOTS}/cot-late.png` });
+  const cut = await cot.locator('.milestone button').evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth + 1 || each.scrollHeight > each.clientHeight + 1).map(({ textContent }) => textContent));
+  expect(cut).toEqual([]);
+  const last = cot.locator('[data-perk="syndication"]');
+  await last.scrollIntoViewIfNeeded();
+  await last.click();
+  await expect.poll(async () => (await sheet(page)).subscriberPerks).toEqual([...held, 'syndication']);
+  await expect(cot.locator('[data-perk]:enabled')).toHaveCount(6);
   assertClean(diag);
 });
 

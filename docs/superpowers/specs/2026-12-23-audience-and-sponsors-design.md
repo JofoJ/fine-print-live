@@ -192,6 +192,8 @@ A plain Floor 1 reaches the second milestone and a showy one the third. After
 5,000 the milestones go on at 10,000, 20,000, 40,000 and 80,000, about one every
 two or three floors. Their pairs are designed with those floors.
 
+(Since 2026-12-27 they go on to 800,000: `2026-12-27-full-house-design.md`.)
+
 ## Sponsors
 
 Three at most. A slot opens at **150, 500 and 1,500** subscribers. In a plain

@@ -41,6 +41,11 @@ export class CombatNumbers {
     this.#on('heal', ({ targetId, amount }) => this.#onHeal(targetId, amount));
     this.#on('blocked', (hit) => this.#add(hit, { text: 'BLOCKED', color: COLORS.word }));
     this.#on('evaded', (at) => this.#add(at, { text: 'DODGED', color: COLORS.word }));
+    this.#on('hitWaived', (at) => this.#add(at, { text: 'WAIVED', color: COLORS.word }));
+    this.#on('skillsReadied', ({ id }) => {
+      const body = this.game.contestants.find((contestant) => contestant.id === id)?.body;
+      if (body) this.#add(body, { text: 'ALL SKILLS READY', color: COLORS.word });
+    });
     for (const type of ['runStarted', 'floorChanged', 'chamberChanged']) this.#on(type, () => this.clear());
   }
 

@@ -5,7 +5,7 @@
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { changeSheet } from './contestants.js';
-import { ITEMS } from './content/index.js';
+import { ITEMS, PERKS } from './content/index.js';
 import { SPONSORS } from './content/live/sponsors.js';
 import { applyEffects } from './effects.js';
 import { addItem, countOf } from './pack.js';
@@ -33,6 +33,10 @@ export function sponsorSlots(subscribers) {
   return SLOTS_AT.filter((at) => subscribers >= at).length;
 }
 
+/** How many a contestant may sign: what its following is good for, and what a perk adds. */
+export const slotsOf = ({ subscribers, subscriberPerks }) => sponsorSlots(subscribers)
+  + subscriberPerks.reduce((sum, id) => sum + (PERKS[id]?.moreSponsors ?? 0), 0);
+
 /** The favor a sponsor's next delivery takes. */
 export function favorNeeded({ deliveries }) {
   return deliveries === 0 ? FAVOR.first : FAVOR.next;
@@ -51,7 +55,7 @@ export function deliveryTier(deliveries) {
 
 /** The sheet with offers on it if a place is free and there are none, or null when nothing changes. */
 export function withOffers(sheet, { runSeed, contestantId }) {
-  if (sheet.offers.length || sheet.sponsors.length >= sponsorSlots(sheet.subscribers)) return null;
+  if (sheet.offers.length || sheet.sponsors.length >= slotsOf(sheet)) return null;
   const gone = [...sheet.sponsors.map(({ id }) => id), ...sheet.dropped];
   const rng = new RNG(deriveSeed(runSeed, 'offers', contestantId, sheet.offersDrawn));
   const left = rng.shuffle(Object.keys(SPONSORS).filter((id) => !gone.includes(id)));
@@ -73,7 +77,7 @@ function withGift(sheet, sponsorId, { runSeed, contestantId }) {
 export function signSponsor(sheet, sponsorId, seeds) {
   if (typeof sponsorId !== 'string' || !Object.hasOwn(SPONSORS, sponsorId)) return { reason: 'no_such' };
   if (!sheet.offers.some(({ id }) => id === sponsorId)) return { reason: 'none' };
-  if (sheet.sponsors.length >= sponsorSlots(sheet.subscribers)) return { reason: 'no_slot' };
+  if (sheet.sponsors.length >= slotsOf(sheet)) return { reason: 'no_slot' };
   const signed = {
     ...sheet, offers: [], sponsors: [...sheet.sponsors, { id: sponsorId, favor: 0, deliveries: 0 }],
   };
@@ -154,7 +158,7 @@ export class SponsorSystem {
       if (counted <= 0) continue;
       this.seen[key] = (this.seen[key] ?? 0) + counted;
       const { sheet, audience } = contestant;
-      const favor = counted * worth * favorFor(audience.viewers);
+      const favor = counted * worth * favorFor(audience.viewers) * contestant.derived.favorMult;
       changeSheet(this.ctx, contestant, {
         ...sheet,
         interest: { ...sheet.interest, [id]: (sheet.interest[id] ?? 0) + counted },

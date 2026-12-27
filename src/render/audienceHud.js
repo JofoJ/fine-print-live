@@ -1,5 +1,6 @@
 // The audience on the HUD: how many are watching, how many have stayed, what the
-// room is holding, and the last few highlights. In a season it is how they are voting
+// room is holding, and the last few highlights. For somebody with a perk that asks for a
+// Full House it is how near that is, too. In a season it is how they are voting
 // as well, what they sent in, and what a sponsor dares. It reads state and listens to
 // events, and never changes either.
 
@@ -13,6 +14,7 @@ const HIGHLIGHT_SECONDS = 1.8;
 const HIGHLIGHTS_SHOWN = 3;
 const DARED_SECONDS = 3; // How long the end of a dare is up.
 const BAR = 36; // The dots the vote's bar is wide.
+const HOUSE = 'FULL HOUSE';
 const TREND_SECONDS = 0.4; // How far apart two looks at the count are.
 const TREND_SHARE = 0.01;
 /** What each highlight is called. When one blow is several, the last of them here names it. */
@@ -134,6 +136,7 @@ export class AudienceHud {
         `SUBSCRIBERS ${countText(audience.subscribers)}${waiting > 0 ? ` +${countText(waiting)}` : ''}`,
       ],
       trend: this.#trendOf(audience.viewers),
+      house: audience.perks ? { full: audience.full, fill: audience.fill } : null,
       crowd,
       dare,
       // A highlight always gains something, so it never says +0.
@@ -145,12 +148,12 @@ export class AudienceHud {
   draw(ctx, state, { right, top, lowest = Infinity, scale, lineHeight, pad }) {
     const shown = this.readout(state);
     if (!shown) return null;
-    const { lines, trend, highlights, crowd, dare } = shown;
+    const { lines, trend, highlights, house, crowd, dare } = shown;
     const arrow = 5 * scale;
     const viewersWidth = pixelTextWidth(lines[0], scale) + arrow + 2 * scale;
     const crowdWidth = !crowd ? 0 : crowd.text ? pixelTextWidth(crowd.text, scale) : pixelTextWidth('HELP', scale) + pixelTextWidth('TROUBLE', scale) + (BAR + 6) * scale;
-    const panelWidth = Math.max(viewersWidth, pixelTextWidth(lines[1], scale), crowdWidth, ...dare.map(({ text }) => pixelTextWidth(text, scale)));
-    const rows = lines.length + (crowd ? 1 : 0) + dare.length;
+    const panelWidth = Math.max(viewersWidth, pixelTextWidth(lines[1], scale), crowdWidth, house ? pixelTextWidth(HOUSE, scale) + (BAR + 3) * scale : 0, ...dare.map(({ text }) => pixelTextWidth(text, scale)));
+    const rows = lines.length + (house ? 1 : 0) + (crowd ? 1 : 0) + dare.length;
     ctx.fillStyle = 'rgba(8,10,16,0.52)';
     const panelHeight = rows * lineHeight - 2 * scale + pad * 2;
     ctx.fillRect(right - panelWidth - pad, top, panelWidth + pad * 2, panelHeight);
@@ -164,6 +167,10 @@ export class AudienceHud {
     if (waiting) drawPixelText(ctx, `+${waiting}`, right, y + lineHeight, { scale, align: 'right', color: COLORS.waiting });
 
     let below = y + lines.length * lineHeight;
+    if (house) {
+      this.#drawHouse(ctx, house, right, below, scale);
+      below += lineHeight;
+    }
     if (crowd) {
       if (crowd.text) drawPixelText(ctx, crowd.text, right, below, { scale, align: 'right', color: COLORS[crowd.side] });
       else this.#drawVote(ctx, crowd.lean, right - crowdWidth, below, scale);
@@ -183,6 +190,18 @@ export class AudienceHud {
       });
     });
     return { left: right - panelWidth - pad, bottom: top + panelHeight };
+  }
+
+  /** FULL HOUSE and a bar that fills towards one: all of it lit while there is one. */
+  #drawHouse(ctx, { full, fill }, right, y, scale) {
+    const color = full ? COLORS.highlight : COLORS.missed;
+    const x = right - BAR * scale;
+    drawPixelText(ctx, HOUSE, x - 3 * scale, y, { scale, align: 'right', color });
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(x, y + 2 * scale, BAR * scale, 3 * scale);
+    const reach = Math.round(fill * BAR) * scale;
+    ctx.fillStyle = full ? COLORS.highlight : COLORS.viewers;
+    if (reach > 0) ctx.fillRect(x, y + 2 * scale, reach, 3 * scale);
   }
 
   /** HELP and TROUBLE with a bar between them, filled from its middle towards whichever is ahead. */

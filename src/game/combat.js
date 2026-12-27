@@ -280,6 +280,13 @@ export class CombatSystem {
       return null;
     }
 
+    // The first hit of a fight, for somebody insured against it.
+    if (isContestant && !dot && target.waived) {
+      target.waive();
+      this.events?.emit('hitWaived', { id: target.id, x: target.x, z: target.z });
+      return null;
+    }
+
     knockback *= source?.mods?.pushMult ?? 1; // Whoever it is, and wherever: a push goes as far as it is fast.
     // A charge goes into the first hit of its holder's own.
     if (source?.charged && !dot && !proc && !spread) {

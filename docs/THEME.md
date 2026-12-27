@@ -536,6 +536,14 @@ where the detail lives.
 - 2026-12-26. The giant Cook is never explained and never wicked. She says one thing, "There you are.",
   which is the last thing on the floor and the same whatever was done. Nobody quotes her: she
   hums, and has not said a word since. What the family gives for its crumb is Pride, Justified. Claude's calls.
+- 2026-12-27. More viewers than a fight would draw by itself is a Full House. The perks
+  of the milestones from 10,000 subscribers up are television and theater with magic in
+  it, as the show supplies them: Roar of the Crowd, Merch Golem, Stunt Insurance,
+  Sustained by Applause, Arcane Volume License, Meet and Greet, Flash Photography, Plot
+  Armor, Enchanted, Rerun in Syndication, Standing Ovation, Critical Acclaim, A Fourth
+  Signature, Lightning Round, Prop Department, Director's Cut, Crowd Surfing,
+  Seven-League Tour Boots, Cliffhanger, Prime Time, Finale Clause, Tenth Caller, Sold
+  Out, All Realms, Household Name, Renewed Again. Claude's calls.
 
 ## Sources
 

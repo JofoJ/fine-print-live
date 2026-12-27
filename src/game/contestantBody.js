@@ -279,7 +279,7 @@ export class ContestantBody {
 
   /** The Stamina a roll takes. */
   dodgePrice() {
-    if (this.freeRoll > 0) return 0;
+    if (this.freeRoll > 0 || this.surfs) return 0;
     return dodgeCost(this.stats, this.dodgeDiscount) * houseMult(this, 'dodgeCost');
   }
 
@@ -296,6 +296,12 @@ export class ContestantBody {
   /** Whether the roll itself is what nothing can hit right now. */
   #inDodgeWindow() {
     return Boolean(this.dodge) && this.dodge.time >= DODGE.iframeStart && this.dodge.time <= DODGE.iframeEnd;
+  }
+
+  /** Let a hit go by that was paid for, and what comes with it. */
+  waive() {
+    this.waived = false;
+    this.hurtInvuln = HURT.invuln;
   }
 
   /** Count a hit that this roll, and nothing else, has just avoided. True the first time in a roll. */

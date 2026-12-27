@@ -5,6 +5,7 @@
 
 import { pickAddendum } from './botSeason.js';
 import { CLASSES, GEAR } from './content/index.js';
+import { canPay } from './costs.js';
 import { SEGMENTS } from './content/live/segments.js';
 import { GEAR_SLOTS } from './derive.js';
 import { itemById } from './items.js';
@@ -151,7 +152,7 @@ export class PersonHabits {
     if (cast || time < this.nextSkillAt) return -1;
     const isReady = (id) => {
       const record = skillById(id);
-      if (!record || cooldowns[id] > 0 || body[record.pays] < record.cost || record.hits === 'downed') return false;
+      if (!record || cooldowns[id] > 0 || !canPay(record, contestant) || record.hits === 'downed') return false;
       // What is paid for in Health is for when there is some to spare.
       if (record.pays === 'hp' && body.hp - record.cost < body.maxHp * SPARE_HEALTH) return false;
       if (isHeal(id)) return body.hp < body.maxHp * this.who.healSkillAt;
