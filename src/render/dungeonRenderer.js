@@ -4,6 +4,7 @@ import { tileKey } from '../world/dungeon.js';
 import { summarizePlan } from '../world/templates.js';
 import { WallCutaway } from './cutaway.js';
 import { lookOf, styleOf } from './floorLooks.js';
+import { housePieces } from './house.js';
 import { FURNITURE, TURNING, furnish } from './furniture.js';
 import { StaticMeshBuilder } from './geometry.js';
 import { edgePieces } from './openEdges.js';
@@ -138,7 +139,13 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     side(depth, -(z + depth / 2), [x + width / 2, y, z], Math.PI / 2);
   };
   const corridorStyle = styleOf(palette);
-  const styleOfWall = (wall) => wallStyle(wall, dungeon.floorMap, styles, corridorStyle);
+  const styleOfWall = (wall) => {
+    const style = wallStyle(wall, dungeon.floorMap, styles, corridorStyle);
+    if (!style.open) return style;
+    const isOpen = dungeon.rooms.some(({ x, z, width, depth }) => (style.open.includes('south') && wall.z === z + depth && wall.x >= x)
+      || (style.open.includes('east') && wall.x === x + width && wall.z >= z));
+    return isOpen ? style : { ...style, edge: 'wall' };
+  };
 
   // Floor slabs for every room and corridor.
   for (const room of dungeon.rooms) {
@@ -330,6 +337,14 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     const group = new THREE.Group();
     group.name = 'LowerDeck';
     addPainted(group, { solid: merged(ship.solid), glow: merged(ship.glow) });
+    root.add(group);
+  }
+  if (palette.around?.house) {
+    const group = new THREE.Group();
+    group.name = 'House';
+    const { solid, glow } = housePieces(bounds);
+    addPainted(group, { solid: merged(solid), glow: merged(glow) });
+    for (const mesh of group.children) mesh.castShadow = false;
     root.add(group);
   }
   const places = [

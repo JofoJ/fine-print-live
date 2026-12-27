@@ -6,7 +6,8 @@
 //   every    one in how many upper parts are `upper`, the others being `wall`
 //   cap      along the top of both
 //   floor    underfoot
-//   edge     'wall', or 'rail', 'fence' for a room open to the night, which has no walls to speak of
+//   edge     'wall', or 'rail', 'fence' or 'footlights' for a room open to the night or the house, which has no walls to speak of
+//   open     the sides of a room that have the `edge`, the rest being walls; every side unless given
 //   rug      over the floor, but for a border `by` metres wide
 
 const OFFICE = { wall: 'officeWall', cap: 'officeTrim', floor: 'carpet', corridor: 'linoleum' };
@@ -55,6 +56,19 @@ const LOOKS = Object.freeze({
       bridge: { wall: 'bridgeWall', upper: 'windowWall', every: 1, floor: 'bridgePlanks', rug: { material: 'cornerCarpet', by: 2 }, cap: 'brassTrim' },
       deck: { edge: 'rail' },
     },
+  },
+  backstage: {
+    wall: 'theaterCurtain',
+    cap: 'bulbs',
+    floor: 'stageBoards',
+    corridor: 'stageBoards',
+    rubble: ['theaterCurtain', 'brassTrim', 'theaterCurtain'],
+    /** The house, a good way down, with the audience in it. */
+    around: { material: 'houseFloor', y: -1.6, house: true },
+    skirt: 'theaterCurtain',
+    drop: 1.1,
+    light: { key: 0xffd9a8, power: 0.95 },
+    styles: { stage: { edge: 'footlights', open: ['south', 'east'] } },
   },
   fair: {
     wall: 'redStripes',

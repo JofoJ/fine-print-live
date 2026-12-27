@@ -25,7 +25,7 @@ A clickable mock of the doors and the upgrades: https://claude.ai/artifact/2y7Vg
 | Name | What it is |
 | --- | --- |
 | The Season | The whole mode, and one run of it |
-| Backstage | Where you wait between runs: pick a class, a sponsor and the Term |
+| Backstage | The room between runs: pick a class, a sponsor and the Term. Its design: `2026-12-26-backstage-room-design.md` |
 | Addendum, plural Addenda | An upgrade from a sponsor, in one of five slots: Attack, Dodge, Skill, Opening, Encore |
 | Opening | The slot that fires as a fight begins |
 | Encore | The finisher the crowd charges up, and its slot |
@@ -52,7 +52,8 @@ what the first pass mark measures.)
 
 As built:
 
-- **Backstage** picks the class and the first room's sponsor, and remembers both.
+- **Backstage** is a room, where you pick the class at a mark and the first room's sponsor by its door. It remembers the class
+  and the Term.
 - **The doors to the mini-boss** all lead to it. They differ in what beating it pays, always a rarity up: Addenda of
   two sponsors, and an Upgrade if there is a third. The way to the safe room and the way to the boss are one door each.
 - **The mini-boss and the boss** are entered through the Curtain, so they can be looked at and lobbed at first.

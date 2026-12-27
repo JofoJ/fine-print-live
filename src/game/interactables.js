@@ -96,7 +96,7 @@ export class InteractableSystem {
     }
 
     this.stations = planList.flatMap(({ roomId, stations = [] }) => (
-      stations.map(({ kind, x, z }) => ({ kind: 'station', station: kind, roomId, x, z }))));
+      stations.map(({ kind, cls, x, z }) => ({ kind: 'station', station: kind, roomId, x, z, ...(cls && { cls }) }))));
 
     const exitPlan = planList.find((plan) => plan.roomId === dungeon.exitRoomId);
     if (exitPlan?.stairsSlot) {
@@ -345,7 +345,7 @@ export class InteractableSystem {
     const targets = pressed.map(({ id, body }) => ({ id, thing: this.#pressTarget(body) }));
     for (const { id, thing } of targets) {
       if (thing?.lines) this.#listen(id, thing);
-      if (thing?.kind === 'station') this.#emit('stationUsed', { id, roomId: thing.roomId, station: thing.station });
+      if (thing?.kind === 'station') this.#emit('stationUsed', { id, roomId: thing.roomId, station: thing.station, ...(thing.cls && { cls: thing.cls }) });
     }
     for (const { id, thing } of targets) {
       if (thing?.kind !== 'offer') continue;

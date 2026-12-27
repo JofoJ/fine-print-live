@@ -63,7 +63,7 @@ a row. Clause uses it in two places, the card and the start of a room. Lines lik
 | Fifth loss in a row | "Five in a row. The audience has started to root for you, which Clause considers a conflict of interest." |
 | First finish | "Clause has reread the contract. It appears you were allowed to do that." |
 
-27 lines to begin with. Backstage gets a page that shows the numbers.
+27 lines to begin with. Backstage has a desk that shows the numbers.
 
 ### Royalties
 
@@ -92,6 +92,8 @@ Two kinds of thing, and both are choices. Nothing you can use today gets locked.
 | Bouncer | Low-Tide Staff: reach, for less damage | Any that Coaching has taught you. The second stays: Ward of Warding |
 | Pyromancer | Arc Lance, Recalled: shock, up close, and one Healing Potion fewer | The same, beside Scatterflame |
 | Stunt Double | Dagger, Pre-Dulled: fast and sharp | The same, beside Scar Tissue. Not Transfusion |
+
+The five classes added since are in `2026-12-26-backstage-room-design.md`.
 
 **A Retainer.** You can own them all and **bring one**. That is the cap on strength: run 100 has one, and so may run 2.
 
@@ -165,6 +167,8 @@ Left and right choose, E or A goes. The rest needs no reading.
 - **The Rerun can be changed Backstage** too. Whoever goes there without picking has the rarest of what they held.
 - **A Rematch is never behind a door with a price.**
 - **Escape goes back Backstage,** as B does on a controller.
+- **Your File is a desk Backstage** since 2026-12-27, when Backstage became a room. Runs, finishes and the furthest room are
+  counted by class as well: `2026-12-26-backstage-room-design.md`.
 - **Another way to start changes the first skill only.** The second stays. Royalties used to buy both, and bots then won
   18 runs in 100 fewer: some pairs never won. Transfusion is not one to pick, as both skills would then give Health back.
 - **The Arc Lance costs a Healing Potion,** and **Stunt Insurance stands you up at 10% Health**, not 20%. Both were over

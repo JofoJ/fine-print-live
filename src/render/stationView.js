@@ -1,5 +1,5 @@
 // What stands against the walls of a safe room: the cot, the bank window, the shop
-// counter, the locker, the mail slot and the careers desk. Each has an outline of its own, from the front and from
+// counter, the locker, the mail slot and the careers desk. And Backstage a class's mark, the desk and the clock. Each has an outline of its own, from the front and from
 // behind, and stays inside the box that blocks, STATION_SIZE across and deep.
 
 import * as THREE from 'three';
@@ -119,6 +119,42 @@ const SHAPES = {
       box(0xb48aff, [0.96, 0.32, 0.06], [0, 2.14, -0.22]),
       ...[-0.3, 0, 0.3].map((x) => paint(new THREE.SphereGeometry(0.11, 4, 2), 0xfff3c0, [x, 2.14, -0.18])),
       ...[1.0, 1.25, 1.5, 1.75].flatMap((y) => [-0.44, 0.44].map((x) => ball(0xffe28a, 0.035, [x, y, -0.16]))),
+    ],
+  }),
+  /** A low round of the stage with bulbs about its foot. Who stands on it is drawn elsewhere. */
+  mark: () => ({
+    solid: [
+      paint(new THREE.CylinderGeometry(0.46, 0.5, 0.16, 24), 0x2b2530, [0, 0.08, 0]),
+      paint(new THREE.CylinderGeometry(0.38, 0.38, 0.01, 24), 0x8f1f34, [0, 0.163, 0]),
+    ],
+    glow: Array.from({ length: 10 }, (_, i) => ball(0xffd890, 0.03, [Math.sin(i * 0.628) * 0.5, 0.07, Math.cos(i * 0.628) * 0.5])),
+  }),
+  /** A dressing table: a mirror with bulbs round it, and a file that has been read. */
+  file: () => ({
+    solid: [
+      box(0x4a2c22, [1.0, 0.08, 0.6], [0, 0.72, 0]), ...[-0.36, 0.36].map((x) => box(0x5c382a, [0.26, 0.68, 0.52], [x, 0.34, -0.02])),
+      ...[0.2, 0.44].flatMap((y) => [-0.36, 0.36].map((x) => box(0xc99a3e, [0.1, 0.03, 0.02], [x, y, 0.25]))),
+      box(0xc99a3e, [0.96, 0.9, 0.06], [0, 1.24, -0.24]),
+      box(0xe0c48a, [0.4, 0.04, 0.3], [-0.12, 0.78, 0.08], [0, 0.2, 0]), box(0xf4ead2, [0.34, 0.02, 0.25], [-0.1, 0.81, 0.08], [0, 0.32, 0]),
+      box(0xb8332a, [0.1, 0.012, 0.1], [-0.04, 0.825, 0.12]), rod(0x15161c, 0.05, 0.09, [0.3, 0.8, 0.1]), box(0xf4f6ff, [0.02, 0.26, 0.05], [0.32, 0.94, 0.1], [0, 0, -0.3]),
+    ],
+    glow: [
+      box(0x8fb0c8, [0.74, 0.68, 0.02], [0, 1.24, -0.2]),
+      ...[-0.42, 0.42].flatMap((x) => [0.92, 1.13, 1.35, 1.56].map((y) => ball(0xffe6a8, 0.05, [x, y, -0.18]))),
+      ...[-0.21, 0, 0.21].map((x) => ball(0xffe6a8, 0.05, [x, 1.63, -0.18])),
+    ],
+  }),
+  /** The clock of the Term, as tall as a contestant. Its hands stand a minute before the hour. */
+  clock: () => ({
+    solid: [
+      box(0x2b2530, [0.7, 0.14, 0.52], [0, 0.07, 0]), box(0x6e2432, [0.5, 1.1, 0.36], [0, 0.68, -0.04]), box(0xc99a3e, [0.6, 0.06, 0.44], [0, 1.25, -0.02]),
+      paint(new THREE.CylinderGeometry(0.42, 0.42, 0.2, 28), 0xc99a3e, [0, 1.68, -0.04], [Math.PI / 2, 0, 0]),
+      box(0x1a1418, [0.04, 0.3, 0.02], [0, 1.8, 0.09]), box(0x1a1418, [0.03, 0.24, 0.02], [-0.03, 1.78, 0.09], [0, 0, 0.24]),
+      ...[-0.2, 0.2].map((x) => ball(0xc99a3e, 0.11, [x, 2.1, -0.04])),
+    ],
+    glow: [
+      paint(new THREE.CylinderGeometry(0.35, 0.35, 0.02, 28), 0xfff0c8, [0, 1.68, 0.065], [Math.PI / 2, 0, 0]),
+      box(0x3a1a14, [0.28, 0.72, 0.02], [0, 0.68, 0.145]), rod(0xffc860, 0.09, 0.03, [0.03, 0.46, 0.16], [Math.PI / 2, 0, 0]), box(0xffc860, [0.025, 0.4, 0.02], [0.015, 0.74, 0.16]),
     ],
   }),
 };

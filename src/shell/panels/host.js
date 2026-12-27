@@ -209,6 +209,9 @@ const REFUSALS = Object.freeze({
   blocked: 'Something is in the way there.',
   not_yet: 'Not enough Subscribers yet.',
   picked: 'That one is already picked.',
+  owned: 'That is yours already.',
+  untaught: 'Learn a skill by Coaching first.',
+  short: 'Not enough Royalties.',
   no_slot: 'Every sponsor slot is taken. Drop one first.',
 });
 

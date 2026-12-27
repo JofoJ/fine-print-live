@@ -21,6 +21,17 @@ const KINDS = {
   },
 };
 
+/** The edge of a stage, over one tile of it: a lamp in a shell, turned on whoever is up there, and brass along the drop. `x`, `z` is its middle and `dx`, `dz` the way out. */
+function footlight(x, z, [dx, dz]) {
+  const along = (long, thin) => (dx ? [thin, long] : [long, thin]);
+  const [lipX, lipZ] = along(1, 0.08);
+  const [shellX, shellZ] = along(0.5, 0.1);
+  return {
+    solid: [box(0xc99a3e, [lipX, 0.1, lipZ], [x + dx * 0.46, 0.03, z + dz * 0.46]), box(0x7a5a24, [shellX, 0.22, shellZ], [x + dx * 0.28, 0.11, z + dz * 0.28])],
+    glow: [ball(0xffd890, 0.1, [x + dx * 0.16, 0.1, z + dz * 0.16], [1, 1, 1], [6, 4])],
+  };
+}
+
 function lifeRing(x, z) {
   const ring = (color, start) => paint(new THREE.TorusGeometry(0.2, 0.06, 6, 5, Math.PI / 2), color, [x, 0.62, z + 0.1], [0, 0, start]);
   return [0, 1, 2, 3].map((i) => ring(i % 2 ? 0xd8452e : 0xf4efe2, i * Math.PI / 2));
@@ -42,6 +53,14 @@ export function edgePieces(edges, { floorMap, wallSet }) {
   const solid = [];
   const glow = [];
   for (const { x, z, edge } of edges) {
+    if (edge === 'footlights') {
+      const out = floorMap.has(tileKey(x, z - 1)) ? [0, 1] : floorMap.has(tileKey(x - 1, z)) ? [1, 0] : null;
+      if (!out) continue; // The corner of the stage is bare.
+      const light = footlight(x + 0.5, z + 0.5, out);
+      solid.push(...light.solid);
+      glow.push(...light.glow);
+      continue;
+    }
     const { post, rails, bulbs } = KINDS[edge];
     const cx = x + 0.5;
     const cz = z + 0.5;

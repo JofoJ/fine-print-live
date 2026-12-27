@@ -11,6 +11,7 @@ import {
 import { shopStock } from '../../src/game/shop.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
+import { ADDENDUM_SPONSORS } from '../../src/game/content/live/addenda.js';
 import { ARENAS, arenasFor, buildChamber } from '../../src/world/floors/chambers.js';
 import { layoutFloor } from '../../src/world/floorLayout.js';
 import { killMonsters, monstersIn, press, settle } from './helpers.mjs';
@@ -80,13 +81,15 @@ function goOn(sim) {
   for (let i = 0; i <= LEAVE_SECONDS * 60 + 2; i += 1) settle(sim);
 }
 
-test('every arena has one, two or three ways out, each in view and with its contract', () => {
-  for (const { id, leave } of ARENAS) {
-    for (const contracts of [0, 1, 2, 3].slice(0, leave.length + 1)) {
+test('every arena has one, two or three ways out, and Backstage one for each sponsor, all in view and with their contracts', () => {
+  for (const { id, kind, leave } of ARENAS) {
+    if (kind === 'backstage') assert.equal(leave.length, ADDENDUM_SPONSORS.length);
+    else assert.ok(leave.length >= 1 && leave.length <= 3, id);
+    for (let contracts = 0; contracts <= leave.length; contracts += 1) {
       const { doors } = buildChamber({ arena: id, monsters: ['intern'], contracts, seed: id });
       const ways = doors.filter(({ way }) => way === 'out');
       assert.equal(doors.length, ways.length + 1, id);
-      assert.deepEqual(ways.map(({ contract }) => contract).sort(), contracts ? [0, 1, 2].slice(0, contracts) : [null], id);
+      assert.deepEqual(ways.map(({ contract }) => contract).sort(), contracts ? [0, 1, 2, 3].slice(0, contracts) : [null], id);
       // A door's side is the way into the room, so these are in the north wall and the west one.
       assert.ok(ways.every(({ side, width }) => ['south', 'east'].includes(side) && width === 2), id);
       for (const a of doors) for (const b of doors) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) > 3.5, `${id}: two doors to a press`);

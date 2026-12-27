@@ -4,6 +4,9 @@
 
 import { countOf } from '../game/pack.js';
 import { rewardFor } from '../game/objective.js';
+import { SPONSORS } from '../game/content/live/sponsors.js';
+import { careerOf, startOf } from '../game/seasonFile.js';
+import { roomOf } from '../game/season.js';
 import { venturesFor } from '../game/content/live/addenda.js';
 import { CLAUSES } from '../game/content/live/clauses.js';
 import { CROWD_ACTS } from '../game/content/live/crowdActs.js';
@@ -12,7 +15,8 @@ import { canPay, priceName } from '../game/price.js';
 import { foesInside, roomCard } from '../game/roomCard.js';
 import { roomToRead } from '../game/screening.js';
 import { covers, telegraphOf } from '../game/telegraph.js';
-import { SKILLS } from '../game/content/index.js';
+import { TERM_SECONDS } from '../game/term.js';
+import { CLASSES, SKILLS } from '../game/content/index.js';
 import { arenaName } from '../world/floors/chambers.js';
 import { FLOORS } from '../world/floors/index.js';
 import { perksOf } from '../game/subscriberPerks.js';
@@ -27,6 +31,7 @@ import { createNotices } from './notices.js';
 import { listenForNews } from './notify.js';
 import { bankPanel } from './panels/bank.js';
 import { careersPanel } from './panels/careers.js';
+import { filePanel } from './panels/file.js';
 import { cotPanel } from './panels/cot.js';
 import { createPanelHost } from './panels/host.js';
 import { lockerPanel } from './panels/locker.js';
@@ -43,14 +48,14 @@ import { SHOW_EVENTS, showLine } from './showLines.js';
 import { createTermClock } from './termClock.js';
 
 /** The kinds of station that open a panel, which has the same name. */
-const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', 'careers']);
+const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', 'careers', 'file']);
 
 /**
  * `again` is the way to somebody else, { text, go }, and `toReel` the way to the Highlight Reel;
  * null when there is none. `sound` is how loud the player wants it, from settings.js; `play`
- * makes one of the panels' sounds. `keepFile` is told of the contestant's file as a run of The Season ends. `arrived` is whether the page starts as if from the stairs.
+ * makes one of the panels' sounds. `keepFile` is told of the contestant's file as a run of The Season ends and whenever it changes Backstage, and `keepPicks` of the class and the Term as one begins. `arrived` is whether the page starts as if from the stairs.
  */
-export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false, keepFile = () => {} }) {
+export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false, keepFile = () => {}, keepPicks = () => {} }) {
   const slotKeys = () => input.keyNames().skills;
   const { game } = sim;
   const root = el('div', { id: 'ui' });
@@ -72,7 +77,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     // The stairs are the interact key, so the button is one more way to press it.
     press: () => window.dispatchEvent(Object.assign(new KeyboardEvent('keydown', { code: 'KeyE' }), { fromPad: input.device === 'pad' })),
   });
-  const pause = createPauseCard({ parent: root, sound, input, season: Boolean(sim.game.season), two });
+  const pause = createPauseCard({ parent: root, sound, input, season: Boolean(sim.game.season), two, isBackstage: () => Boolean(sim.game.season?.backstage) });
   const cut = el('div', { id: 'cut', 'aria-hidden': 'true' }); // the black between two rooms of a season
   document.body.append(cut);
 
@@ -89,6 +94,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       locker: lockerPanel,
       mail: (given) => mailPanel({ ...given, lastOpened: () => lastOpened }),
       careers: (given) => careersPanel({ ...given, say }),
+      file: filePanel,
       cot: (given) => cotPanel({ ...given, skillName: (id) => SKILLS[id].name }),
     },
   });
@@ -102,7 +108,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     bossRoom = boss ? { roomId, monster: boss.bossName ?? boss.name } : null;
     const fine = CLAUSES[game.season?.contract.clause]?.fine;
     const remembered = game.season && roomLine(game.local().file, {
-      name: game.local().name, stop: game.season.stop + 1, arena: game.season.stops[game.season.stop], rematch: game.season.contract.rematch ? game.season.rematch : null,
+      name: game.local().name, stop: game.season.stop + 1, arena: roomOf(game.season), rematch: game.season.contract.rematch ? game.season.rematch : null,
     });
     if (remembered) clause.sayLine('roomLive', remembered.text);
     else if (fine) clause.sayLine('roomLive', fine);
@@ -126,7 +132,10 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   });
   game.events.on('offersRedrawn', ({ id }) => { if (id === game.localId) hud.pushToast('A SECOND READING'); });
   // What the run leaves is kept as it ends, and again once an Addendum has been picked to come back.
-  for (const type of ['runEnded', 'runStarted']) game.events.on(type, () => { if (game.season) keepFile(game.local().file); });
+  for (const type of ['runEnded', 'runStarted', 'fileChanged']) game.events.on(type, () => { if (game.season) keepFile(game.local().file); });
+  game.events.on('runStarted', () => { if (game.season) keepPicks({ cls: game.local().sheet.cls, term: game.season.term !== null }); });
+  game.events.on('classTaken', (event) => { if (isMe(event)) say('classTaken', { cls: CLASSES[event.cls].name }); });
+  game.events.on('termSet', ({ on }) => hud.pushToast(on ? `THE TERM IS ON: ${TERM_SECONDS / 60} MINUTES, THEN THE FLOOR COLLECTS HEALTH` : 'THE TERM IS OFF'));
   game.events.on('signRefused', () => hud.pushToast('YOU CANNOT PAY WHAT THAT DOOR ASKS'));
   game.events.on('pricePaid', (event) => { if (isMe(event)) hud.pushToast(`PAID: ${event.paid.toUpperCase()}`); });
   for (const type of ['addendumSigned', 'encoreBegan']) game.events.on(type, (event) => { if (isMe(event)) say(type); });
@@ -164,6 +173,10 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   /** Only the show's own floors have a name to put up. */
   const announceFloor = () => {
     if (game.season) {
+      if (game.season.backstage) {
+        title.showBackstage(`Eleven rooms, one take. Who is ${game.local().name} tonight?`, game.time);
+        return;
+      }
       const { season } = game.state();
       const foot = { safe: 'Nothing in here is trying to kill you', keeper: 'Look in first. The door shuts behind you', boss: 'Look in first. The door shuts behind you' };
       title.showRoom(season, sim.floor.dungeon.rooms[0].name, foot[season.kind] ?? GOALS[season.goal]?.objective ?? `Clear it for ${rewardFor(season.reward)}`, game.time);
@@ -227,11 +240,21 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     const { contracts, stops, stop } = game.season;
     const { monsters, reward, premium, clause: signed, later, goal, price, rated, rematch } = contracts[door.contract];
     const me = game.local();
-    return { foes: foesInside(monsters), contract: { reward, premium, venture: reward.kind === 'addendum' && venturesFor(reward.sponsor, game.contestants.map(({ sheet }) => sheet)).length > 0, clause: signed, later, goal, rated, rematch: rematch ? game.season.rematch : null, crowd: game.season.verdict, price: price && { text: priceName(price, me), short: !canPay(price, me) }, room: arenaName(stops[stop + 1]), key: input.keyNames().interact } };
+    return { foes: foesInside(monsters), contract: { reward, premium, venture: reward.kind === 'addendum' && venturesFor(reward.sponsor, game.contestants.map(({ sheet }) => sheet)).length > 0, clause: signed, later, goal, rated, rematch: rematch ? game.season.rematch : null, crowd: game.season.verdict, deals: game.season.backstage && SPONSORS[reward.sponsor].deals, price: price && { text: priceName(price, me), short: !canPay(price, me) }, room: arenaName(stops[stop + 1]), key: input.keyNames().interact } };
+  }
+
+  /** The class whose mark is at hand Backstage, as the card shows it, or null. */
+  function partAtHand() {
+    if (!game.season.backstage || panels.name) return null;
+    const { body, file, sheet } = game.local();
+    const { station, cls } = sim.floor.interactables.thingInReach(body) ?? {};
+    if (station !== 'mark') return null;
+    const { weapon, skills } = startOf(file, cls);
+    return { part: { cls, weapon, skills, career: careerOf(file, cls), own: cls === sheet.cls, keys: input.keyNames() } };
   }
 
   function syncRoomCard() {
-    const signing = game.season && contractAtHand();
+    const signing = game.season && (contractAtHand() ?? partAtHand());
     if (signing) {
       card.sync(signing);
       return;

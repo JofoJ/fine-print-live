@@ -114,8 +114,8 @@ export function layoutFloor(dungeon) {
       const collider = prop.solid ? pieceCollider : PROP_COLLIDERS[prop.type];
       if (collider) colliders.push(collider(prop));
     }
-    for (const { x, z, facing } of plan.stations) {
-      colliders.push(stationCollider(x, z, { ...STATION_SIZE, facing }));
+    for (const { x, z, facing, size = STATION_SIZE } of plan.stations) {
+      colliders.push(stationCollider(x, z, { ...size, facing: size.width === size.depth ? 0 : facing }));
     }
   }
 

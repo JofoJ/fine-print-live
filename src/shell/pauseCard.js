@@ -39,7 +39,7 @@ function soundRow(sound) {
 }
 
 /** `two` is a game for two, which goes on behind the card. */
-export function createPauseCard({ parent, sound, input, season = false, two = false }) {
+export function createPauseCard({ parent, sound, input, season = false, two = false, isBackstage = () => false }) {
   const keys = el('ul', { className: 'keys' });
   const resume = button('resume', 'Back to the show', { className: 'primary' });
   const leave = button('leave', 'Leave the run');
@@ -57,14 +57,15 @@ export function createPauseCard({ parent, sound, input, season = false, two = fa
   function set(next) {
     shown = next;
     root.hidden = !next;
+    leave.textContent = isBackstage() ? 'Leave the building' : 'Leave the run';
     if (next) keys.replaceChildren(...keysOf(input, season).map(([names, what]) => el('li', {}, el('span', {}, ...names.map(key)), what)));
     if (next) resume.focus();
     else document.activeElement?.blur?.();
   }
   resume.addEventListener('click', () => set(false));
   leave.addEventListener('click', () => {
-    // A friend's link leads to a game that is over once one has left it.
-    if (two) window.location.assign(window.location.pathname);
+    // A friend's link leads to a game that is over once one has left it. A run of The Season is left for Backstage, and Backstage for the first screen.
+    if (two || isBackstage()) window.location.assign(window.location.pathname);
     else window.location.reload();
   });
   return {

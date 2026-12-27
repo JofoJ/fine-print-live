@@ -4,7 +4,8 @@
 import { readAddendum } from '../../game/content/live/addenda.js';
 import { GOALS } from '../../game/content/live/goals.js';
 import { LIVE_MONSTERS } from '../../game/content/live/monsters.js';
-import { SKILLS } from '../../game/content/index.js';
+import { SPONSORS } from '../../game/content/live/sponsors.js';
+import { CLASSES, SKILLS } from '../../game/content/index.js';
 import { rewardName } from '../../game/objective.js';
 import { perksOf } from '../../game/subscriberPerks.js';
 
@@ -63,6 +64,29 @@ export function stationSigns({ stations, roomId, sheet, atHand = null }) {
     const name = { text: NAMES[station], color: has.length > 0 ? WAITING : PLAIN };
     return { x, y: HEIGHT, z, lines: [...(has.length > 0 ? [{ text: has.join(', ').toUpperCase(), color: WAITING }] : []), name] };
   });
+}
+
+/** Over the things Backstage: which class a mark is for, what there is to spend at the desk, and whether the Term is on. `own` is the class they are. */
+export function backstageSigns({ stations, backstage, file, own, atHand = null }) {
+  return stations.filter((station) => station !== atHand).map(({ station, cls, x, z }) => {
+    if (station === 'mark') return { x, y: HEIGHT - 0.1, z, lines: [{ text: CLASSES[cls].name.toUpperCase(), color: cls === own ? WAITING : PLAIN }] };
+    if (station === 'clock') return { x, y: HEIGHT + 0.3, z, lines: [{ text: `THE TERM: ${backstage.term ? 'ON' : 'OFF'}`, color: backstage.term ? WAITING : PLAIN }] };
+    return { x, y: HEIGHT, z, lines: [...(file.royalties > 0 ? [{ text: count(file.royalties, 'Royalty').replace('Royaltys', 'Royalties').toUpperCase(), color: WAITING }] : []), { text: 'YOUR FILE', color: PLAIN }] };
+  });
+}
+
+/** Over the doors out of Backstage: who pays for the first room. */
+export function backerSigns({ doors, contracts, atHand = null }) {
+  return doors.filter(({ id, way, collider }) => way === 'out' && collider && id !== atHand?.id).map(({ x, z, contract }) => (
+    { x, y: HEIGHT - 0.3, z, lines: [{ text: SPONSORS[contracts[contract].reward.sponsor].short.toUpperCase(), color: REWARDS.addendum }] }));
+}
+
+/** What a press of `key` does to the thing at hand Backstage, or null. */
+export function backstageHint(thing, key, { backstage, contracts, own }) {
+  if (thing?.way === 'out') return `${key}  GO ON WITH ${SPONSORS[contracts[thing.contract].reward.sponsor].short.toUpperCase()}`;
+  if (thing?.station === 'mark') return thing.cls === own ? null : `${key}  BE THE ${CLASSES[thing.cls].name.toUpperCase()}`;
+  if (thing?.station === 'clock') return `${key}  TURN THE TERM ${backstage.term ? 'OFF' : 'ON'}`;
+  return thing?.station === 'file' ? `${key}  YOUR FILE: SPEND ROYALTIES` : null;
 }
 
 /**

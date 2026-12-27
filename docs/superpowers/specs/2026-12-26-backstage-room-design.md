@@ -1,6 +1,6 @@
 # Backstage, a room: design
 
-2026-12-26. **For approval. None of it is built.** The Season starts in a safe room you walk about in, not on a menu.
+2026-12-26. Approved and built 2026-12-27; the last section says what changed on the way. The Season starts in a safe room you walk about in, not on a menu.
 
 ## What was asked for
 
@@ -71,7 +71,37 @@ Either way the rule of `2026-12-26-after-the-run-design.md` holds: a choice, not
 | 2 | Your File at its desk, the clock and the dummy | Nothing is left on the old page, which goes |
 | 3 | The five classes | Each wins within 10 in 100 of the three, over 300 runs |
 
-## To settle
+## Settled
 
-1. One purse, or one for each class?
-2. These five classes?
+1. One purse of Royalties, and a career for each class. Jake.
+2. These five classes. Jake.
+
+## As built, and what changed
+
+- **The clock stands by the desk,** not between the doors. A door takes a press before anything else does, so a hand put
+  out for the clock could have begun the run. A test keeps everything in here out of reach of the doors.
+- **The Phase Runner goes in with Target Lock and Fast-Forward.** With Blink Strike bots won 98 to 100 of 100, whatever went
+  with it, because a kill has it ready again. Coaching can still teach it in a run, but it is not one to start with.
+- **A desk order, a class and the Term are on the Intent,** and a recording of the room and the run after it replays to the
+  same state. The run is the same, step for step, as one begun without the room.
+- **The dummy pays nothing, and nothing is used up in here:** Health and MP come back by themselves, and the run begins
+  with a full pack.
+- **Leave the building**, on the pause card, goes to the first screen. In a run it is Leave the run, and goes Backstage.
+- **The numbers by class** are at the desk, and those of one class on the card at its mark.
+
+## Balance
+
+Runs won by the bot that plays like a person. The first three win 84 to 92 in 100 as measured the same way, so the limit
+of 10 either way is met by all five. The other weapons were run on the first 150 of the same seeds, and the limit is 5.
+
+| Class | Goes in with | Won of 300 | Other weapon | Won of 150, against the usual |
+| --- | --- | --- | --- | --- |
+| Phase Runner | Dagger; Target Lock, Fast-Forward | 270 | Low-Tide Staff | 137 against 135 |
+| Psion | Wand; Mind Probe, Psychic Wail | 275 | Dagger | 129 against 132 |
+| Tidecaller | Low-Tide Staff; Water Jet, Lifeline | 254 | Dagger | 131 against 127 |
+| War Bard | Arc Lance; Sonic Spike, Fanfare | 264 | Stun Baton | 135 against 132 |
+| Void Assassin | Dagger; Marked for Later, Lie in Wait | 269 | Arc Lance | 140 against 133 |
+
+- 150 runs leave a margin of about 7 in 100, so those are likely inside the limit, not proven to be.
+- **Another first skill was not measured for these five.** It missed its limit for two of the first three.
+- A bot says who wins, not who is fun. That is for people to say.

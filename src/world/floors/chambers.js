@@ -4,6 +4,7 @@
 
 import { RNG, deriveSeed } from '../../core/rng.js';
 import { OFFICE_THEME } from '../themes.js';
+import { BACKSTAGE } from './backstage.js';
 import { drawnFloor } from './drawnFloor.js';
 import { ORIENTATION } from './orientation.js';
 
@@ -18,14 +19,16 @@ const DOORSTEP = 1.8;
 const ROOM_TO_BREATHE = 3.5;
 /** How near a wall, a doorway or each other the things that fine print puts in a room may be, in tiles. */
 const ELBOW_ROOM = Object.freeze({ wall: 1, door: 3, apart: 2.5 });
+const FLOOR = Object.freeze({ theme: OFFICE_THEME, ...ORIENTATION });
 const OPPOSITE = Object.freeze({ north: 'south', south: 'north', west: 'east', east: 'west' });
 
 /**
- * `room` is a room of ORIENTATION. `enter` is a doorway, and `leave` the three there may be out:
+ * `room` is a room of ORIENTATION, or of the `sheet` given. `enter` is a doorway, and `leave` the three there may be out:
  * a side of the room, and the first of the two tiles along it, counted from the room's
  * north-west. The ways out are to the north and west, whose walls stand tall, so that the doors
  * are in view. With fewer than three, the first ones are used. `kind` is what the room is for. What stands
- * on `without` is left out: a season has no use for a bank, a locker or the stairs.
+ * on `without` is left out: a season has no use for a bank, a locker or the stairs. `dummies` are to be hit, for practice,
+ * where the room has any, in metres from its north-west. `inside` is how far in from the door they start.
  */
 export const ARENAS = Object.freeze([
   { id: 'row_a', room: 1, enter: ['south', 0], leave: [['north', 10], ['west', 4], ['north', 1]] },
@@ -40,17 +43,23 @@ export const ARENAS = Object.freeze([
   { id: 'break_room', room: 7, kind: 'safe', without: 'TL', enter: ['south', 5], leave: [['north', 7], ['west', 6]] },
   { id: 'performance_review', room: 11, kind: 'keeper', enter: ['south', 6], leave: [['north', 9]] },
   { id: 'corner_office', room: 12, kind: 'boss', without: 'E', enter: ['east', 5], leave: [['north', 6]] },
-].map((arena) => Object.freeze({ kind: 'fight', without: '', ...arena })));
+  // Before the first stop. It has a door for each sponsor.
+  { id: 'backstage', room: 0, sheet: BACKSTAGE, kind: 'backstage', enter: ['west', 1], inside: 4.6, leave: [['north', 2], ['north', 6], ['north', 11], ['north', 15]], dummies: [{ x: 9, z: 7.4 }] },
+].map((arena) => Object.freeze({ kind: 'fight', without: '', sheet: FLOOR, dummies: [], inside: INSIDE, ...arena })));
 
 export const arenaById = (id) => ARENAS.find((arena) => arena.id === id) ?? null;
-/** The ids of the rooms of a kind: 'fight', 'keeper', 'safe' or 'boss'. */
+const drawingOf = (id) => {
+  const { sheet, room } = arenaById(id);
+  return sheet.rooms[room];
+};
+/** The ids of the rooms of a kind: 'fight', 'keeper', 'safe', 'boss' or 'backstage'. */
 export const arenasFor = (kind) => ARENAS.filter((arena) => arena.kind === kind).map(({ id }) => id);
 /** Whoever is in a room on the show's floor. */
-export const housedIn = (id) => ORIENTATION.rooms[arenaById(id).room].monsters;
+export const housedIn = (id) => drawingOf(id).monsters;
 /** The most doors out that a room has. */
 export const waysOutOf = (id) => arenaById(id).leave.length;
-export const isDark = (id) => Boolean(ORIENTATION.rooms[arenaById(id).room].dark);
-export const arenaName = (id) => ORIENTATION.rooms[arenaById(id).room].name;
+export const isDark = (id) => Boolean(drawingOf(id).dark);
+export const arenaName = (id) => drawingOf(id).name;
 
 /** The hall outside a doorway, as a piece of a drawn floor. */
 function hallAt([side, along], { width, depth }) {
@@ -93,9 +102,10 @@ function scatter(rng, rows, mark, count, clearOf) {
  * cleared, from goals.js.
  */
 export function buildChamber({ arena: id, monsters, contracts = 0, later = [], goal = null, terms = {}, seed }) {
-  const { room: index, kind, without, enter, leave } = arenaById(id);
+  const { room: index, sheet, kind, without, enter, leave, dummies, inside } = arenaById(id);
+  const isSafe = kind === 'safe' || kind === 'backstage';
   const exits = leave.slice(0, Math.max(1, contracts));
-  const { map, rooms, objects, furniture } = ORIENTATION;
+  const { theme, map, rooms, objects, furniture } = sheet;
   const { x, z, width, depth, rank, ...room } = rooms[index]; // Nobody chooses to come in, so no door is rated.
   const drawnRows = map.slice(z, z + depth).map((row) => [...row.slice(x, x + width)].map((mark) => (without.includes(mark) ? '.' : mark)).join(''));
   const rng = new RNG(deriveSeed(seed, 'terms'));
@@ -104,8 +114,8 @@ export function buildChamber({ arena: id, monsters, contracts = 0, later = [], g
   const posts = [...drawnRows.join('')].filter((mark) => mark === '*').length;
   const { rows } = scatter(rng, lent.rows, '*', Math.max(0, monsters.length - posts), sills);
   const dungeon = drawnFloor({
-    number: 1, theme: OFFICE_THEME, objects, furniture,
-    rooms: [{ ...room, role: kind === 'safe' ? 'safe' : 'combat', dark: Boolean(room.dark || terms.dark), monsters, x: AT, z: AT, rows }],
+    number: 1, theme, objects, furniture,
+    rooms: [{ ...room, role: isSafe ? 'safe' : 'combat', dark: Boolean(room.dark || terms.dark), monsters, x: AT, z: AT, rows }],
     halls: [hallAt(enter, { width, depth }), ...exits.map((exit) => hallAt(exit, { width, depth }))],
   })({ seed });
 
@@ -116,7 +126,7 @@ export function buildChamber({ arena: id, monsters, contracts = 0, later = [], g
   wayIn.way = 'in';
   exits.forEach((exit, i) => Object.assign(doorOn(exit), { way: 'out', contract: contracts > 0 ? i : null }));
   const step = { north: { x: 0, z: -1 }, south: { x: 0, z: 1 }, west: { x: -1, z: 0 }, east: { x: 1, z: 0 } }[wayIn.side];
-  const ahead = kind === 'keeper' || kind === 'boss' ? -DOORSTEP : INSIDE;
+  const ahead = kind === 'keeper' || kind === 'boss' ? -DOORSTEP : inside;
   const entry = { x: wayIn.x + step.x * ahead, z: wayIn.z + step.z * ahead, facing: Math.atan2(step.x, step.z) };
   const isNear = (post) => Math.hypot(post.x - entry.x, post.z - entry.z) < ROOM_TO_BREATHE;
   dungeon.plans.get(0).spawnSlots.sort((a, b) => isNear(a) - isNear(b));
@@ -124,5 +134,5 @@ export function buildChamber({ arena: id, monsters, contracts = 0, later = [], g
   for (const trap of dungeon.plans.get(0).trapSlots) {
     if (lent.chosen.some((tile) => tile.x + AT + 0.5 === trap.x && tile.z + AT + 0.5 === trap.z)) trap.lent = true;
   }
-  return { ...dungeon, chamber: true, entry, later: [...later], goal, trapPace: terms.trapPace ?? 1 };
+  return { ...dungeon, chamber: true, entry, dummies: dummies.map((at) => ({ x: AT + at.x, z: AT + at.z })), later: [...later], goal, trapPace: terms.trapPace ?? 1 };
 }

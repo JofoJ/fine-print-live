@@ -24,6 +24,16 @@ export const OFFICE_THEME = Object.freeze({
   coldTint: 0x9fe8ff,
 });
 
+/** Backstage: the show's own place, under its own lamps. */
+export const BACKSTAGE_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'backstage',
+  name: 'Backstage',
+  look: 'backstage',
+  ambientTint: 0xb98a9a,
+  coldTint: 0xffd27a,
+});
+
 /** The cruise ship: a warm evening that has gone on too long. */
 export const LIDO_THEME = Object.freeze({
   ...FLOOR_THEME,

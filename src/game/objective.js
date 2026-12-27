@@ -41,7 +41,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
   const { game, floor, rooms, pickups } = sim;
   const { dungeon, interactables, enemies } = floor;
   return {
-    season: game.season && { goal: rooms.rooms[0].goal && { ...rooms.rooms[0].goal }, reward: { ...game.season.contract.reward }, contracts: game.season.contracts.map(({ reward }) => ({ ...reward })), choosing: interactables.offers.some(({ roomId }) => !interactables.hasChosen(roomId, contestantId)) },
+    season: game.season && { backstage: Boolean(game.season.backstage), goal: rooms.rooms[0].goal && { ...rooms.rooms[0].goal }, reward: { ...game.season.contract.reward }, contracts: game.season.contracts.map(({ reward }) => ({ ...reward })), choosing: interactables.offers.some(({ roomId }) => !interactables.hasChosen(roomId, contestantId)) },
     playing: game.gameState === 'playing' && !game.sandbox && Boolean(dungeon),
     floorNumber: game.floorNumber,
     hasKey: game.hasKey,
@@ -89,6 +89,7 @@ export function objectiveOf(facts) {
     if (goal) return say('goal', goal);
     return say('fight', facts.season ? `Clear this room for ${rewardFor(facts.season.reward)}` : 'Clear this room. The doors open when you do');
   }
+  if (facts.season?.backstage) return say('backstage', 'Pick a mark, then a door');
   if (facts.season?.choosing) return say('choose', { upgrade: 'Pick one to raise', coaching: 'Pick one skill' }[facts.season.reward.kind] ?? 'Pick one Addendum');
   if (facts.season && rooms[0].state === 'hold') return say('enter', 'Go in when you are ready', doors.find(({ way }) => way === 'in'));
   if (facts.season && me.parcels > 0 && stations.length > 0) {

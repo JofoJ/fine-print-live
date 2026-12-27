@@ -3,9 +3,9 @@
 import { forTwo } from './net/firstOfAll.js';
 import { fullLook } from './game/looks.js';
 import { createApi } from './shell/api.js';
-import { runBackstage } from './shell/backstageScreen.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
+import { goBackstage } from './shell/goBackstage.js';
 import { runFriendScreens } from './shell/friendScreens.js';
 import { listenForMenuKeys } from './shell/menuKeys.js';
 import { createPadMenu } from './shell/padMenu.js';
@@ -34,11 +34,11 @@ function asGuest() {
 
 async function choose() {
   if (guest) return asGuest();
+  if (season) return goBackstage({ storage: pageStorage(), last: createWalkOn(pageStorage()).last(), seed: params.get('seed') });
   // Asked for once: a reload starts at the first screen again.
   if (params.has('sign')) window.history.replaceState(null, '', window.location.pathname);
   root.hidden = false;
   if (reel) return runReel({ root, onBack: () => goTo('') });
-  if (season) return runBackstage({ root, storage: pageStorage(), last: createWalkOn(pageStorage()).last(), seed: params.get('seed'), onBack: () => goTo('') });
   if (forTwo) {
     const { seed, ...two } = await runFriendScreens({
       root, code: params.get('join'), seed: params.get('seed'), location: window.location,
@@ -57,14 +57,11 @@ async function choose() {
   });
 }
 
-/** The screens can be worked with the arrows, or with a controller, until the floor is up. Escape goes back Backstage, as B does. */
+/** The screens can be worked with the arrows, or with a controller, until the floor is up. */
 function hearMenus() {
   const openMenu = () => (root.hidden ? null : root);
   const goBack = () => root.querySelector('[data-ui=back]')?.click();
-  const onEscape = ({ key, repeat }) => { if (season && key === 'Escape' && !repeat && openMenu()) goBack(); };
-  window.addEventListener('keydown', onEscape);
   const stops = [
-    () => window.removeEventListener('keydown', onEscape),
     listenForMenuKeys(openMenu),
     createPadMenu({ openMenu, onBack: goBack }),
   ];
