@@ -26,6 +26,7 @@ has about 2,000 gold it had no use for, so the last safe room could sell somethi
 With the live game merged in, 48 more runs finished 21: the Bouncer 12 of 16, the Pyromancer 7 and the Stunt Double 2. The
 last is luck more than change. On the same 28 seeds the Stunt Double finished 8 before the merge and 7 after it, about one
 run in four, so it is the hardest of the three classes and was before. The strength of the monsters is as it was.
+With Floor 14's code in as well, 36 runs finished 14: 9 of 12, 3 and 2. The Bouncer is well ahead of the other two. **Not settled.**
 
 ## Eight sponsors, each about one thing
 
