@@ -61,6 +61,8 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     if (!quiet) play('close');
   }
 
+  const firstIn = (panel, body) => body.querySelector(panel.first ?? 'button:enabled') ?? body.querySelector('button:enabled');
+
   function draw(force = false) {
     const { panel, body } = open;
     const data = panel.data();
@@ -72,7 +74,10 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     const scrolled = Object.fromEntries([...body.querySelectorAll('[data-scroll]')].map((node) => [node.dataset.scroll, node.scrollTop]));
     body.replaceChildren(...panel.draw(data), el('p', { className: 'message', role: 'alert', data: { ui: 'message' } }, refused ?? ''));
     for (const node of body.querySelectorAll('[data-scroll]')) node.scrollTop = scrolled[node.dataset.scroll] ?? 0;
-    if (focused) body.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+    if (!focused) return;
+    const same = body.querySelector(`[data-key="${CSS.escape(focused)}"]`);
+    // In a season E presses what has the focus, so once that is used up the focus goes on to what is next.
+    (same ?? (game.season ? firstIn(panel, body) : null))?.focus({ preventScroll: true });
   }
 
   /** Open a panel in place of any other; `false`, and why on the HUD, when it may not be. */
@@ -95,7 +100,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     open = { name, panel, station, frame, body, shown: null };
     root.append(frame);
     draw(true);
-    (body.querySelector(panel.first ?? 'button:enabled') ?? body.querySelector('button:enabled'))?.focus({ preventScroll: true });
+    firstIn(panel, body)?.focus({ preventScroll: true });
     play('open');
     return true;
   }
@@ -219,6 +224,9 @@ const REFUSALS = Object.freeze({
   blocked: 'Something is in the way there.',
   not_yet: 'Not enough Subscribers yet.',
   picked: 'That one is already picked.',
+  owned: 'That is yours already.',
+  untaught: 'Learn a skill by Coaching first.',
+  short: 'Not enough Royalties.',
   no_slot: 'Every sponsor slot is taken. Drop one first.',
 });
 

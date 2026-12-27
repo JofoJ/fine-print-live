@@ -153,8 +153,8 @@ export function layoutFloor(dungeon) {
     plans.set(room.id, plan);
     for (const spot of plan.torchSpots) colliders.push(brazierCollider(spot.x, spot.z));
     plan.props.forEach(addProp);
-    for (const { x, z, facing } of plan.stations) {
-      colliders.push(stationCollider(x, z, { ...STATION_SIZE, facing }));
+    for (const { x, z, facing, size = STATION_SIZE } of plan.stations) {
+      colliders.push(stationCollider(x, z, { ...size, facing: size.width === size.depth ? 0 : facing }));
     }
   }
 

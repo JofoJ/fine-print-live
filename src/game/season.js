@@ -90,6 +90,9 @@ const goldFor = (monsters) => ({
   kind: 'gold', amount: 5 * Math.round((GOLD_PER_XP * monsters.reduce((sum, kind) => sum + worthOf(kind).xp, 0)) / 5),
 });
 
+/** The room of a season's stop, by its id. */
+export const roomOf = ({ stops, stop, backstage }) => (backstage ? arenasFor('backstage')[0] : stops[stop]);
+
 export { SEASON_CLASSES };
 /** What everybody carries in. Nothing refills Health for free, so what is here counts. */
 const PACK = Object.freeze({ items: { healing_potion: 2, throwing_knife: 3 }, belt: { restorative: 'healing_potion', gadget: 'throwing_knife' } });
@@ -268,6 +271,7 @@ const audienceAt = ({ stop, dares, verdict }) => ({
  * `contract` is what was signed for the room they are in, and `contracts` what is on its doors out. `rested` has who has
  * used the cot. `vote`, `verdict`, `act` and `sent` are of crowd.js, and `dare`, `favors` and `combined`, whether anybody
  * has set off a combo yet, of dares.js: `dares` has the stops with one. `term` is the clock on it, from term.js, or null without one. `rematch` is the kind of monster this run may settle with, until a door has led to it, and `settled` that kind once it has been beaten. `redrawn` has who has used a Second Reading. `leaving` is null but in a doorway, when it is { seconds, contract }.
+ * `backstage` is null once a run has begun: see drawBackstage.
  */
 export function drawSeason(runSeed, run, { sponsor = null, term = false, rematch = null } = {}) {
   if (sponsor !== null && !ADDENDUM_SPONSORS.includes(sponsor)) throw new TypeError(`No such sponsor for a season: ${sponsor}`);
@@ -280,8 +284,20 @@ export function drawSeason(runSeed, run, { sponsor = null, term = false, rematch
   const dares = new RNG(deriveSeed(runSeed, 'dares', run))
     .shuffle(STOPS.flatMap((kind, stop) => (kind === 'fight' && stop > 0 ? [stop] : []))).slice(0, DARES_A_RUN);
   const audience = { sent: [], dares, favors: [], combined: false };
-  const season = { run, sponsor, stop: 0, stops, met: [contract.inside], aid, lessons: 0, contract, rested: [], leaving: null, ...audience, ...audienceAt({ stop: 0, dares, verdict: null }), term: term ? newTerm() : null, rematch, settled: null, redrawn: [], began: 0, over: null };
+  const season = { run, sponsor, stop: 0, stops, met: [contract.inside], aid, lessons: 0, contract, rested: [], leaving: null, ...audience, ...audienceAt({ stop: 0, dares, verdict: null }), term: term ? newTerm() : null, rematch, settled: null, redrawn: [], began: 0, over: null, backstage: null };
   return { ...season, contracts: drawContracts(runSeed, season) };
+}
+
+/**
+ * The season before a run of it has begun: the same run, one stop before its first. Each door is that first room, paid for by
+ * another sponsor. `backstage` is what has been picked but for that, { term }. Nothing in here is voted on, dared or timed.
+ */
+export function drawBackstage(runSeed, run, { term = false, rematch = null } = {}) {
+  const season = drawSeason(runSeed, run, { rematch });
+  return {
+    ...season, stop: -1, met: [], contract: contractFor([], { kind: 'rest' }), vote: null, dare: null, backstage: { term },
+    contracts: ADDENDUM_SPONSORS.map((sponsor) => ({ ...season.contract, monsters: [...season.contract.monsters], reward: { kind: 'addendum', sponsor } })),
+  };
 }
 
 /** The season one stop on, by the door that is being left through. */

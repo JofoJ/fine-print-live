@@ -82,6 +82,11 @@ export const CLAUSE_LINES = Object.freeze({
   dareLost: [
     'Dare missed. Nothing is owed, except perhaps an apology.',
   ],
+  classTaken: [
+    '{class}, is it. Your previous occupation has been notified.',
+    '{name} is the {class} tonight. The costume is on loan.',
+    'The {class}. Clause has read the reviews, and wishes you well.',
+  ],
   runStarted: [
     'Welcome, {name}. Your consent was gathered while you were still deciding.',
     '{name} joins the program. Please locate the exits; they are decorative.',

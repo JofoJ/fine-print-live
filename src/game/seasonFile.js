@@ -24,11 +24,12 @@ export const WARES = Object.freeze(Object.fromEntries([
  * held then, by id, and `rerun` the one of them that the next run begins with on offer. `rematch` is the kind of monster still to be
  * settled with. `learned` has the skills Coaching has taught, by class, `owned` the wares bought, `retainer` the one brought along, and
  * `starts` each class's own way in, { weapon, skill }: whether it is the other weapon, and the first skill or null for the usual.
+ * `careers` has { runs, furthest } by class. A file from before it was kept has none, though `runs` and `furthest` go on.
  */
 export const newFile = () => ({
   runs: 0, finishes: {}, furthest: 0, downs: {}, streak: 0, same: 0, last: null,
   lost: [], rerun: null, rematch: null,
-  royalties: 0, owned: [], retainer: null, learned: {}, starts: {},
+  royalties: 0, owned: [], retainer: null, learned: {}, starts: {}, careers: {},
 });
 
 const has = (record, key) => typeof key === 'string' && Object.hasOwn(record, key);
@@ -66,8 +67,14 @@ export function readFile(data) {
   for (const [cls, start] of entriesOf(kept.starts)) {
     if (has(SEASON_CLASSES, cls)) file.starts[cls] = { weapon: start?.weapon === true, skill: skillOf(file, cls, start?.skill) };
   }
+  for (const [cls, career] of entriesOf(kept.careers)) {
+    if (has(SEASON_CLASSES, cls)) file.careers[cls] = { runs: count(career?.runs), furthest: count(career?.furthest) };
+  }
   return file;
 }
+
+/** What has come of a class so far: { runs, finishes, furthest }. */
+export const careerOf = ({ careers, finishes }, cls) => ({ runs: 0, furthest: 0, ...careers[cls], finishes: finishes[cls] ?? 0 });
 
 /** What a class goes in with by this file, { weapon, skills, less }, `less` being the items it goes without: its usual, but for what has been bought and chosen. */
 export function startOf({ owned, starts }, cls) {
@@ -141,6 +148,7 @@ export function settle(file, { won, stop, arena, by = null, mayMeet = false, she
     rerun: lost[0] ?? null,
     rematch: !won && by && mayMeet ? by : open,
     royalties: file.royalties + royalties,
+    careers: { ...file.careers, [cls]: { runs: (file.careers[cls]?.runs ?? 0) + 1, furthest: Math.max(file.careers[cls]?.furthest ?? 0, stop) } },
     learned: { ...file.learned, [cls]: Object.keys(skills).filter((id) => CLASSES[cls].skills.includes(id) && !SEASON_CLASSES[cls].skills.includes(id))
       .reduce((known, id) => (known.includes(id) ? known : [...known, id]), file.learned[cls] ?? []) },
   };

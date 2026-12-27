@@ -4,13 +4,14 @@
 import { readAddendum } from '../../game/content/live/addenda.js';
 import { GOALS } from '../../game/content/live/goals.js';
 import { LIVE_MONSTERS } from '../../game/content/live/monsters.js';
-import { SKILLS } from '../../game/content/index.js';
+import { SPONSORS } from '../../game/content/live/sponsors.js';
+import { CLASSES, SKILLS } from '../../game/content/index.js';
 import { rewardName } from '../../game/objective.js';
 import { nameFor } from '../../input/keys.js';
 import { SEGMENTS } from '../../game/content/live/segments.js';
 import { nearestOn } from '../../game/rooms.js';
 import { countFor } from '../../game/shortcuts.js';
-import { milestonesOf } from '../../game/subscriberPerks.js';
+import { perksOf } from '../../game/subscriberPerks.js';
 
 const NAMES = Object.freeze({
   cot: 'COT', bank: 'BANK', shop: 'SHOP', locker: 'LOCKER', mail: 'MAIL SLOT', careers: 'CAREER FAIR',
@@ -21,7 +22,7 @@ const USES = Object.freeze({
   mail: 'PARCELS, SPONSORS', careers: 'SIGN FOR A CLASS', coach: 'TO THE OTHER TOWN',
   crane: 'TO THE NEXT TOWN HELD',
 });
-const SEASON_USES = Object.freeze({ cot: 'REST, ONCE', mail: 'OPEN PARCELS' });
+const SEASON_USES = Object.freeze({ cot: 'REST ONCE, PICK PERKS', mail: 'OPEN PARCELS' });
 const PLAIN = '#d9d0bc';
 const WAITING = '#ffc23a';
 const REWARDS = Object.freeze({ gold: WAITING, first_aid: '#8fe08a', addendum: '#f1ead8', upgrade: '#74b6ff', coaching: '#c79bff', parcel: '#e0a864', rest: '#8fe08a', release: '#ff8a6a' });
@@ -53,7 +54,7 @@ export function keptInView({ x, y, lines }) {
 
 /** What waits for a contestant to come and get it, by the machine it waits at, in a few words each. */
 export function waitingFor({ unspent, subscribers, subscriberPerks, formats, parcels, offers }) {
-  const perks = milestonesOf({ subscribers, subscriberPerks, formats }).filter(({ reached, picked }) => reached && !picked).length;
+  const perks = perksOf({ subscribers, subscriberPerks, formats }).waiting;
   return {
     cot: [unspent > 0 && count(unspent, 'point'), perks > 0 && (perks === 1 ? 'a perk' : `${perks} perks`)].filter(Boolean),
     mail: [parcels.length > 0 && count(parcels.length, 'Parcel'), offers.length > 0 && 'sponsors'].filter(Boolean),
@@ -69,6 +70,30 @@ export function stationSigns({ stations, roomId, sheet, atHand = null }) {
     const name = { text: NAMES[station], color: has.length > 0 ? WAITING : PLAIN };
     return { x, y: HEIGHT, z, lines: [...(has.length > 0 ? [{ text: has.join(', ').toUpperCase(), color: WAITING }] : []), name] };
   });
+}
+
+/** Over the things Backstage: which class a mark is for, what there is to spend at the desk, and whether the Term is on. `own` is the class they are. */
+export function backstageSigns({ stations, backstage, file, own, atHand = null }) {
+  return stations.filter((station) => station !== atHand).map(({ station, cls, x, z }) => {
+    if (station === 'mark') return { x, y: HEIGHT - 0.1, z, lines: [{ text: CLASSES[cls].name.toUpperCase(), color: cls === own ? WAITING : PLAIN }] };
+    if (station === 'clock') return { x, y: HEIGHT + 0.3, z, lines: [{ text: `THE TERM: ${backstage.term ? 'ON' : 'OFF'}`, color: backstage.term ? WAITING : PLAIN }] };
+    return { x, y: HEIGHT, z, lines: [...(file.royalties > 0 ? [{ text: count(file.royalties, 'Royalty').replace('Royaltys', 'Royalties').toUpperCase(), color: WAITING }] : []), { text: 'YOUR FILE', color: PLAIN }] };
+  });
+}
+
+/** Over the doors out of Backstage: who pays for the first room. */
+export function backerSigns({ doors, contracts, atHand = null }) {
+  return doors.filter(({ id, way, collider }) => way === 'out' && collider && id !== atHand?.id).map(({ x, z, contract }) => (
+    { x, y: HEIGHT - 0.3, z, lines: [{ text: SPONSORS[contracts[contract].reward.sponsor].short.toUpperCase(), color: REWARDS.addendum }] }));
+}
+
+/** What the interact key does to the thing at hand Backstage, or null. */
+export function backstageHint(thing, { backstage, contracts, own }) {
+  const key = nameFor('interact').toUpperCase();
+  if (thing?.way === 'out') return `${key}  GO ON WITH ${SPONSORS[contracts[thing.contract].reward.sponsor].short.toUpperCase()}`;
+  if (thing?.station === 'mark') return thing.cls === own ? null : `${key}  BE THE ${CLASSES[thing.cls].name.toUpperCase()}`;
+  if (thing?.station === 'clock') return `${key}  TURN THE TERM ${backstage.term ? 'OFF' : 'ON'}`;
+  return thing?.station === 'file' ? `${key}  YOUR FILE: SPEND ROYALTIES` : null;
 }
 
 /**

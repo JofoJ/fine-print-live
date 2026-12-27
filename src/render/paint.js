@@ -20,9 +20,9 @@ export const rod = (color, radius, height, at, turn) => (
   paint(new THREE.CylinderGeometry(radius, radius, height, 12), color, at, turn));
 export const cone = (color, radius, height, at, turn) => (
   paint(new THREE.ConeGeometry(radius, height, 10), color, at, turn));
-/** A ball, or with `scale` an egg. */
-export const ball = (color, radius, at, scale = [1, 1, 1]) => (
-  paint(new THREE.SphereGeometry(radius, 12, 9).scale(...scale), color, at));
+/** A ball, or with `scale` an egg. `round` is how many sides it has around and up: fewer for what is small, dark or many. */
+export const ball = (color, radius, at, scale = [1, 1, 1], round = [12, 9]) => (
+  paint(new THREE.SphereGeometry(radius, ...round).scale(...scale), color, at));
 
 /** One geometry out of many, which are spent. */
 export function merged(parts) {

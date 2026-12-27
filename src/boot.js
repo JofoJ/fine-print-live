@@ -8,11 +8,11 @@ import { wakeAudio } from './audio/wake.js';
 import { fullLook } from './game/looks.js';
 import { useComfort } from './render/comfort.js';
 import { createApi } from './shell/api.js';
-import { runBackstage } from './shell/backstageScreen.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
 import { showFloorNote } from './shell/floorNote.js';
 import { runFriendScreens, runWorldTable } from './shell/friendScreens.js';
+import { goBackstage } from './shell/goBackstage.js';
 import { listenForMenuKeys } from './shell/menuKeys.js';
 import { createPadMenu } from './shell/padMenu.js';
 import { relabelKeys } from './shell/panels/kit.js';
@@ -68,11 +68,11 @@ function takeWorldCode() {
 
 async function choose() {
   if (guest) return asGuest();
+  if (season) return goBackstage({ storage: pageStorage(), last: createWalkOn(pageStorage()).last(), seed: params.get('seed') });
   // Asked for once: a reload starts at the first screen again.
   if (params.has('sign')) window.history.replaceState(null, '', window.location.pathname);
   root.hidden = false;
   if (reel) return runReel({ root, onBack: () => goTo('') });
-  if (season) return runBackstage({ root, storage: pageStorage(), last: createWalkOn(pageStorage()).last(), seed: params.get('seed'), onBack: () => goTo('') });
   if (pair) return runPair({ root });
   const storage = pageStorage();
   const api = createApi({ fetch: window.fetch.bind(window), storage });
@@ -104,16 +104,10 @@ async function choose() {
   return { ...chosen, api };
 }
 
-/** The screens can be worked with the arrows until the floor is up: a controller has padMenu.js. Escape goes back Backstage, as its B does. */
+/** The screens can be worked with the arrows until the floor is up: a controller has padMenu.js. */
 function hearMenus() {
   const openMenu = () => (root.hidden ? null : root);
-  const onEscape = ({ key, repeat }) => { if (key === 'Escape' && !repeat && openMenu()) root.querySelector('[data-ui=back]')?.click(); };
-  if (season) window.addEventListener('keydown', onEscape);
-  const stop = listenForMenuKeys(openMenu);
-  return () => {
-    window.removeEventListener('keydown', onEscape);
-    stop();
-  };
+  return listenForMenuKeys(openMenu);
 }
 /**
  * The relay opens a visit before either page has built its floor. Whoever has none to stand on leaves the friend

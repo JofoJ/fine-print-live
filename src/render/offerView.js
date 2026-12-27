@@ -49,7 +49,7 @@ function weaponOf(gearId) {
 }
 
 /** A flat picture that always faces the camera, painted by `paint(ctx, cell)` on a grid of 16. */
-function pictureOf(paint) {
+export function pictureOf(paint) {
   const canvas = document.createElement('canvas');
   canvas.width = CREST.pixels;
   canvas.height = CREST.pixels;

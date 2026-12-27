@@ -111,7 +111,7 @@ export class InteractableSystem {
     }
 
     this.stations = planList.flatMap(({ roomId, stations = [] }) => (
-      stations.map(({ kind, x, z }) => ({ kind: 'station', station: kind, roomId, x, z, closed: false }))));
+      stations.map(({ kind, cls, x, z }) => ({ kind: 'station', station: kind, roomId, x, z, closed: false, ...(cls && { cls }) }))));
 
     this.switches = (dungeon.switches ?? []).map(({ id, roomId, x, z }) => ({ kind: 'switch', id, roomId, x, z }));
 
@@ -426,7 +426,7 @@ export class InteractableSystem {
     for (const { id, thing } of targets) {
       if (thing?.lines) this.#listen(id, thing);
       if (thing?.kind === 'find') this.people.pickUp(id, thing);
-      if (thing?.kind === 'station') this.#emit('stationUsed', { id, roomId: thing.roomId, station: thing.station });
+      if (thing?.kind === 'station') this.#emit('stationUsed', { id, roomId: thing.roomId, station: thing.station, ...(thing.cls && { cls: thing.cls }) });
       if (thing?.kind === 'switch') this.#emit('switchUsed', { id, roomId: thing.roomId, switchId: thing.id });
       if (thing?.kind === 'lamp') this.#emit('lampUsed', { id, roomId: thing.roomId, lampId: thing.id });
     }

@@ -5,6 +5,7 @@ import { summarizePlan } from '../world/templates.js';
 import { buildCountryside } from './countryside.js';
 import { WallCutaway } from './cutaway.js';
 import { lookOf, styleOf } from './floorLooks.js';
+import { housePieces } from './house.js';
 import { FURNITURE, TURNING, furnish } from './furniture.js';
 import { StaticMeshBuilder } from './geometry.js';
 import { buildCovers } from './kitchenCovers.js';
@@ -167,7 +168,14 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     side(depth, -(z + depth / 2), [x + width / 2, y, z], Math.PI / 2);
   };
   const corridorStyle = styleOf(palette);
-  const styleOfWall = (wall) => (wall.roomId !== null && dungeon.world ? styles[wall.roomId] : wallStyle(wall, dungeon.floorMap, styles, corridorStyle));
+  const styleOfWall = (wall) => {
+    if (wall.roomId !== null && dungeon.world) return styles[wall.roomId];
+    const style = wallStyle(wall, dungeon.floorMap, styles, corridorStyle);
+    if (!style.openSides) return style;
+    const isOpen = dungeon.rooms.some(({ x, z, width, depth }) => (style.openSides.includes('south') && wall.z === z + depth && wall.x >= x)
+      || (style.openSides.includes('east') && wall.x === x + width && wall.z >= z));
+    return isOpen ? style : { ...style, edge: 'wall' };
+  };
 
   // A world has land of its own, and only what is indoors has a floor and walls.
   const { world = null } = dungeon;
@@ -381,6 +389,14 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     const group = new THREE.Group();
     group.name = 'LowerDeck';
     addPainted(group, { solid: merged(ship.solid), glow: merged(ship.glow) });
+    root.add(group);
+  }
+  if (palette.around?.house) {
+    const group = new THREE.Group();
+    group.name = 'House';
+    const { solid, glow } = housePieces(bounds);
+    addPainted(group, { solid: merged(solid), glow: merged(glow) });
+    for (const mesh of group.children) mesh.castShadow = false;
     root.add(group);
   }
   const glazed = paneTiles(dungeon, (wall) => styleOfWall(wall).edge === 'wall');

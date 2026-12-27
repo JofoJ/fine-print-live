@@ -11,6 +11,7 @@ import { isKnown } from './rooms.js';
 import { countFor } from './shortcuts.js';
 import { noticeCard } from './holding.js';
 import { adviceOn } from './turf.js';
+import { perksOf } from './subscriberPerks.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearest = (from, things) => things.reduce((best, thing) => (best && gap(from, best) <= gap(from, thing) ? best : thing), null);
@@ -77,12 +78,12 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
   const { dungeon, interactables, enemies } = floor;
   const shut = sim.shortcuts?.shortcuts.find(({ roomId, open }) => roomId !== undefined && !open) ?? null;
   return {
-    season: game.season && { goal: rooms.rooms[0].goal && { ...rooms.rooms[0].goal }, reward: { ...game.season.contract.reward }, contracts: game.season.contracts.map(({ reward }) => ({ ...reward })), choosing: interactables.offers.some(({ roomId }) => interactables.mayTake(roomId, contestantId)) },
+    season: game.season && { backstage: Boolean(game.season.backstage), goal: rooms.rooms[0].goal && { ...rooms.rooms[0].goal }, reward: { ...game.season.contract.reward }, contracts: game.season.contracts.map(({ reward }) => ({ ...reward })), choosing: interactables.offers.some(({ roomId }) => interactables.mayTake(roomId, contestantId)) },
     playing: game.gameState === 'playing' && !game.sandbox && Boolean(dungeon),
     hasKey: game.hasKey,
     keyAt: at(pickups.key),
     contestants: game.contestants.map(({ id, body, sheet }) => ({
-      id, x: body.x, z: body.z, dead: body.dead, parcels: sheet.parcels.length, offers: sheet.offers.length, unspent: sheet.unspent, cls: sheet.cls, contract: contractDue(sheet, deskFloor(game)),
+      id, x: body.x, z: body.z, dead: body.dead, parcels: sheet.parcels.length, offers: sheet.offers.length, unspent: sheet.unspent, perks: perksOf(sheet).waiting, cls: sheet.cls, contract: contractDue(sheet, deskFloor(game)),
     })),
     contestantId,
     segment: game.segment ? { goal: segmentWords(game.segment.id, game.floorNumber).goal, spot: at(game.segment.mark ?? game.segment.spot) } : null,
@@ -141,10 +142,14 @@ export function objectiveOf(facts) {
     if (isOpen(live)) return say('fight', 'Clear this ground. The Curtain comes down when you do');
     return say('fight', 'Clear this room. The doors open when you do');
   }
+  if (facts.season?.backstage) return say('backstage', 'Pick a mark, then a door');
   if (facts.season?.choosing) return say('choose', { upgrade: 'Pick one to raise', coaching: 'Pick one skill' }[facts.season.reward.kind] ?? 'Pick one Addendum');
   if (facts.season && rooms[0].state === 'hold') return say('enter', 'Go in when you are ready', doors.find(({ way }) => way === 'in'));
   if (facts.season && me.parcels > 0 && stations.length > 0) {
     return say('parcels', `Open your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, stations.find(({ station }) => station === 'mail'));
+  }
+  if (facts.season && me.perks > 0 && stations.length > 0) {
+    return say('perks', `Pick ${me.perks === 1 ? 'a perk' : `${me.perks} perks`} at the cot`, stations.find(({ station }) => station === 'cot'));
   }
   if (facts.season?.contracts.length === 1) {
     return say('go-on', facts.season.contracts[0].kind === 'rest' ? 'Go through to the Break Room' : 'The Corner Office is next', doors.find(({ way }) => way === 'out'));

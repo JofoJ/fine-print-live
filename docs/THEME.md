@@ -156,7 +156,9 @@ thing.
 | File Unavailable | The screen a signed-in player sees when their contestants cannot be loaded |
 | Rerun | The Season: an Addendum from a lost run, on offer again in the next first room |
 | Rematch | The Season: a door to the kind of monster that downed you, for a bounty |
-| Your File | The Season: what the show has on a contestant's runs, and the page Backstage that shows it |
+| Your File | The Season: what the show has on a contestant's runs, and the desk Backstage that shows it |
+| Backstage | The Season: the room between runs, the show's own place and on no floor. Boards, red velvet, brass, bulbs |
+| Mark | The Season: where a class stands Backstage. Step up to one to be it |
 | Royalties | The Season: what a run pays, for subscribers. Spent Backstage |
 | Retainer | The Season: a small advantage bought with Royalties. One comes along on a run |
 | Sign here | The button that starts the floor with the picked contestant |
@@ -527,6 +529,10 @@ where the detail lives.
 - 2026-12-26. The giant Cook is never explained and never wicked. She says one thing, "There you are.",
   which is the last thing on the floor and the same whatever was done. Nobody quotes her: she
   hums, and has not said a word since. What the family gives for its crumb is Pride, Justified. Claude's calls.
+- 2026-12-27. Backstage is a room, a safe one, and looks unlike the floors. A class is
+  picked there, and what carries over is dealt with there. The Season adds the Phase
+  Runner, Psion, Tidecaller, War Bard and Void Assassin. One purse of Royalties. Jake.
+  Claude's, open to change: its look, the marks, and Clause's lines for taking one.
 
 ## Sources
 

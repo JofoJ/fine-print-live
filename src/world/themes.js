@@ -24,6 +24,16 @@ export const OFFICE_THEME = Object.freeze({
   coldTint: 0x9fe8ff,
 });
 
+/** Backstage of The Season: the show's own place, under its own lamps. Floor 8 is another place of that name. */
+export const STAGE_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'stage',
+  name: 'Backstage',
+  look: 'stage',
+  ambientTint: 0xb98a9a,
+  coldTint: 0xffd27a,
+});
+
 /** The cruise ship: a warm evening that has gone on too long. */
 export const LIDO_THEME = Object.freeze({
   ...FLOOR_THEME,
