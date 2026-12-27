@@ -125,7 +125,7 @@ export const LATE_PERKS = {
   },
   second_opinion: {
     name: 'Second Opinion', triggers: [{ on: 'swap', type: null, power: 2.2, radius: 4.2, every: 4 }], killCooldown: 0.6,
-    text: 'When you change skill bars, a wide burst goes off around you. Each kill takes 0.6 seconds off your cooldowns.',
+    text: 'When you change skill bars, a wide burst goes off around you. Each kill takes 0.6 seconds off your cooldowns. It agrees with the first.',
   },
 
   rapid_departure: {
@@ -162,7 +162,7 @@ export const LATE_PERKS = {
   },
   short_way_round: {
     name: 'Short Way Round', triggers: [{ on: 'swap', type: 'shock', power: 2.8, radius: 5, every: 4 }], onDodge: 0.2,
-    text: 'When you change skill bars, space folds around you with a crack. Each hit you dodge takes 1 second off your cooldowns.',
+    text: 'When you change skill bars, space folds around you with a crack. Each hit you dodge takes 1 second off your cooldowns. The scenery was not missed.',
   },
 
   open_flame: {

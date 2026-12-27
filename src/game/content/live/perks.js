@@ -87,7 +87,7 @@ export const LIVE_PERKS = {
     hpMult: 0.9,
   },
   quick_draw: { text: 'For the first 4 seconds of a fight you move faster and your cooldowns run twice as fast. Apologies can be drafted later.' },
-  head_start: { hpMult: 1.25, text: 'For the first 10 seconds of a fight you move faster and your cooldowns run twice as fast. Your max Health is 25% higher.' },
+  head_start: { hpMult: 1.25, text: 'For the first 10 seconds of a fight you move faster and your cooldowns run twice as fast. Your max Health is 25% higher. The starter has been spoken to.' },
   on_duty: { text: 'For the first 6 seconds of a fight you move faster and your cooldowns run twice as fast. The tide waits for no one.' },
   early_bird: { text: 'For the first 6 seconds of a fight you move faster and your cooldowns run twice as fast. The worm has retained counsel.' },
   showboat: { text: 'Your viewers are up 25%. Your dignity is paid out separately, in full, to someone else.' },

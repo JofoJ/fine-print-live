@@ -57,7 +57,7 @@ export const HOLDING_ATTACKS = {
 export const HOLDING_PERKS = {
   not_going_anywhere: {
     name: 'Not Going Anywhere', stance: { after: 1, taken: 0.8, every: 2, power: 1.5 },
-    text: 'Stand still for a second and you take 20% less, and every 2 seconds whoever is near you is thrown back. Attacking is not walking.',
+    text: 'Stand still for a second and you take 20% less, and every 2 seconds whoever is near you is thrown back. Attacking is not walking. Nor is leaning.',
   },
   chance_of_rain: {
     name: 'Chance of Rain', rain: { every: 5 },
@@ -81,7 +81,7 @@ export const HOLDING_PERKS = {
   },
   still_here: {
     name: 'Still Here', claim: { every: 7, power: 0.5, dealt: 1.25 },
-    text: 'Every 7 seconds, a skill claims the ground you stand on for 5. It hurts enemies who stand there, and you deal 25% more from it.',
+    text: 'Every 7 seconds, a skill claims the ground you stand on for 5. It hurts enemies who stand there, and you deal 25% more from it. It is a very short lease.',
   },
   one_flock: {
     name: 'One Flock', joined: { seconds: 5, share: 0.22, most: 3 },
