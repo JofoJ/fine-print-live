@@ -43,3 +43,10 @@ test('a text that is pushed off the top of the screen finds its place, and the p
   assert.equal(room.place({ x: 325.272366237034, top: 60.56305866677097, width: 154, height: 54 }), -11.613611587077237 - 2 - 54);
   assert.ok(apart(room.taken));
 });
+
+test('a door sign stays where it is, and the name of a machine under it moves clear', () => {
+  const room = new TextRoom();
+  room.reserve({ left: 100, top: 200, width: 180, height: 50 });
+  assert.equal(room.place({ x: 190, top: 210, width: 90, height: 16 }), 200 - 2 - 16);
+  assert.ok(apart(room.taken));
+});

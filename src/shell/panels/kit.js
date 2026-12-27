@@ -8,6 +8,7 @@ import { SPONSORS } from '../../game/content/live/sponsors.js';
 import { PICTURE_SIZE, drawSwings } from '../../render/swingPicture.js';
 import { classColor } from '../../render/classColors.js';
 import { drawCrest, drawParcel } from '../../render/crests.js';
+import { PORTRAIT_SIZE, drawPortrait } from '../../render/sponsorPortraits.js';
 import { nameFor, namesFor, shortNameFor } from '../../input/keys.js';
 import { el } from '../dom.js';
 import { derive } from '../../game/derive.js';
@@ -15,7 +16,7 @@ import { gearChanges, gearLines, skillDoes, skillPrice } from './words.js';
 
 const pictures = new Map(); // key -> data URL
 
-const blank = (options) => el('canvas', { width: ICON_SIZE * 4, height: ICON_SIZE * 4 }).getContext('2d', options);
+const blank = (size, options) => el('canvas', { width: size, height: size }).getContext('2d', options);
 let easel = null;
 
 /**
@@ -23,11 +24,11 @@ let easel = null;
  * is read: reading back a new one, or copying another onto it, costs far more than drawing on it. The others
  * would come out a little different there, so each has a canvas of its own.
  */
-function picture(key, draw, { solid = false } = {}) {
+function picture(key, draw, { solid = false, size = ICON_SIZE * 4 } = {}) {
   if (!pictures.has(key)) {
-    if (solid) easel ??= blank({ willReadFrequently: true });
-    const ctx = solid ? easel : blank();
-    if (solid) ctx.canvas.width = ICON_SIZE * 4; // This wipes it.
+    if (solid) easel ??= blank(size, { willReadFrequently: true });
+    const ctx = solid ? easel : blank(size);
+    if (solid) Object.assign(ctx.canvas, { width: size, height: size }); // This wipes it.
     draw(ctx);
     pictures.set(key, ctx.canvas.toDataURL('image/png'));
   }
@@ -139,6 +140,7 @@ export function gearBlock(id, { sheet = null, slot = null, extra = [] } = {}) {
 }
 
 export const crestIcon = (sponsor, className = '') => image(picture(`crest:${sponsor.id}`, (ctx) => drawCrest(ctx, sponsor, 4), { solid: true }), className);
+export const portraitIcon = (sponsor) => image(picture(`portrait:${sponsor.id}`, (ctx) => drawPortrait(ctx, sponsor, 4), { size: PORTRAIT_SIZE * 4 }), 'portrait');
 export const parcelIcon = (tier, { open = false, className = '' } = {}) => (
   image(picture(`parcel:${tier}:${open}`, (ctx) => drawParcel(ctx, tier, 4, { open }), { solid: true }), `parcel-art ${className}`));
 

@@ -11,6 +11,7 @@ import { CLASSES } from '../../src/game/content/index.js';
 import { LEAVE_SECONDS, SEASON_CLASSES, seasonContestant } from '../../src/game/season.js';
 import { careerOf, newFile, readFile, settle as settleFile } from '../../src/game/seasonFile.js';
 import { createSim } from '../../src/game/sim.js';
+import { TERM_SECONDS } from '../../src/game/term.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { arenasFor } from '../../src/world/floors/chambers.js';
 import { roomAtWorld } from '../../src/world/dungeon.js';
@@ -82,7 +83,7 @@ test('a door begins the run its sponsor pays for: the very one that would have b
     const sim = backstage();
     assert.equal(sim.game.state().season.stop, 0);
     // What was done in here leaves nothing behind.
-    use(sim, station(sim, 'clock'));
+    use(sim, station(sim, 'clock'), [0, -1]);
     become(sim, 'pyrotechnician');
     const [dummy] = sim.floor.dummies;
     for (let i = 0; i < 40; i += 1) {
@@ -108,7 +109,7 @@ test('a door begins the run its sponsor pays for: the very one that would have b
 
 test('skills in another order go on with them, and another run begins with the sponsor and the Term as they were', () => {
   const sim = backstage();
-  use(sim, station(sim, 'clock'));
+  use(sim, station(sim, 'clock'), [0, -1]);
   const [first, second] = sim.game.local().sheet.loadout;
   assert.equal(order(sim, { type: 'setLoadout', slots: [second, first, null, null] }), 'done');
   goThrough(sim, 2);
@@ -138,11 +139,11 @@ test('a press at a mark, the desk or the clock is never taken by a door', () => 
 test('the clock puts the Term on and off, and time in here is never on it', () => {
   const sim = backstage({ term: true });
   assert.equal(sim.game.season.backstage.term, true);
-  use(sim, station(sim, 'clock'));
+  use(sim, station(sim, 'clock'), [0, -1]);
   assert.equal(sim.game.season.backstage.term, false);
-  use(sim, station(sim, 'clock'));
+  use(sim, station(sim, 'clock'), [0, -1]);
   goThrough(sim);
-  assert.ok(sim.game.season.term.left > 719);
+  assert.ok(sim.game.season.term.left > TERM_SECONDS - 1);
 });
 
 test('the dummy pays nothing, stands up again, and nobody runs dry on it', () => {

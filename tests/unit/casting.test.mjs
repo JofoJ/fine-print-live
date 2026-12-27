@@ -141,7 +141,7 @@ test('a held key does not recast', () => {
   const input = new InputController({ game: sim.game, windowTarget, navigatorTarget: {} });
   sim.onBeforeStep((dt) => input.update(dt));
   const keydown = (repeat) => windowTarget.dispatchEvent(
-    Object.assign(new Event('keydown', { cancelable: true }), { code: 'Digit1', repeat }),
+    Object.assign(new Event('keydown', { cancelable: true }), { code: 'KeyK', repeat }),
   );
   keydown(false);
   for (let i = 0; i < 60; i += 1) {
@@ -152,7 +152,7 @@ test('a held key does not recast', () => {
   }
   assert.equal(me.cast, null);
   assert.deepEqual(seen.map(({ event }) => event), ['skillCast']);
-  windowTarget.dispatchEvent(Object.assign(new Event('keyup'), { code: 'Digit1' }));
+  windowTarget.dispatchEvent(Object.assign(new Event('keyup'), { code: 'KeyK' }));
   keydown(false);
   sim.game.step();
   assert.deepEqual(seen.map(({ event }) => event), ['skillCast', 'skillCast']);

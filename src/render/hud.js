@@ -6,6 +6,7 @@
 import { shortNameFor } from '../input/keys.js';
 import { comfort } from './comfort.js';
 import { AudienceHud } from './audienceHud.js';
+import { drawReward } from './rewardPictures.js';
 import { STATUS_COLORS } from './combatView.js';
 import { requireIsHidden } from './hidden.js';
 import {
@@ -237,9 +238,14 @@ export class Hud {
   /**
    * The names and statuses over combatants. Each label's lines run from the bottom up. The contestants'
    * come first and keep their place; in a crowd one that would end up far from its monster is left out.
+   * One with something to pay is a sign, and the rest keep clear of those.
    */
   #drawLabels({ width, height, scale, lineHeight }, room) {
-    for (const { x, y, lines } of this.labels()) {
+    const labels = this.labels();
+    for (const { x, y, lines, pays } of labels.filter((label) => label.pays)) {
+      this.#drawSign({ x: x * width, y: y * height, lines, pays }, { width, scale, lineHeight }, room);
+    }
+    for (const { x, y, lines } of labels.filter((label) => !label.pays)) {
       const tall = lines.length * lineHeight;
       const wide = Math.max(...lines.map(({ text }) => pixelTextWidth(text, scale)));
       const top = room.place({ x: x * width, top: y * height - tall, width: wide, height: tall, most: LABEL_MOVES * lineHeight });
@@ -250,6 +256,29 @@ export class Hud {
         });
       });
     }
+  }
+
+  /** A sign: what is behind a door or on a desk as a picture, with its words beside it on a dark ground. */
+  #drawSign({ x, y, lines, pays }, { width, scale, lineHeight }, room) {
+    const { ctx } = this;
+    const pad = 3 * scale;
+    const picture = 16 * scale;
+    const words = Math.max(...lines.map(({ text }) => pixelTextWidth(text, scale)));
+    const tall = Math.max(picture, lines.length * lineHeight) + pad * 2;
+    const wide = picture + words + pad * 3;
+    const left = Math.round(Math.min(width - wide - pad, Math.max(pad, x - wide / 2)));
+    const top = Math.round(y - tall);
+    room.reserve({ left, top, width: wide, height: tall });
+    ctx.fillStyle = 'rgba(8,10,16,0.86)';
+    ctx.fillRect(left, top, wide, tall);
+    ctx.fillStyle = lines.at(-1).color;
+    ctx.fillRect(left, top, wide, scale);
+    ctx.save();
+    ctx.translate(left + pad, top + pad);
+    drawReward(ctx, pays, scale);
+    ctx.restore();
+    const first = top + Math.round((tall - lines.length * lineHeight) / 2) + Math.round((lineHeight - pixelTextHeight(scale)) / 2);
+    [...lines].reverse().forEach(({ text, color }, i) => drawPixelText(ctx, text, left + picture + pad * 2, first + i * lineHeight, { scale, color }));
   }
 
   /** What E does to the thing at hand, in a panel that ends just above it. */

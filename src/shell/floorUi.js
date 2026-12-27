@@ -51,6 +51,7 @@ import { filePanel } from './panels/file.js';
 import { cotPanel } from './panels/cot.js';
 import { createPanelHost } from './panels/host.js';
 import { lockerPanel } from './panels/locker.js';
+import { offerPanel } from './panels/offer.js';
 import { mailPanel } from './panels/mail.js';
 import { prepPanel } from './panels/prep.js';
 import { shopPanel } from './panels/shop.js';
@@ -138,6 +139,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
       mail: (given) => mailPanel({ ...given, lastOpened: () => lastOpened }),
       careers: (given) => careersPanel({ ...given, say, again: () => panels.show('careers', { station: given.station }) }),
       file: filePanel,
+      offer: offerPanel,
       cot: (given) => cotPanel({ ...given, skillName: (id) => SKILLS[id].name }),
     },
   });
@@ -273,12 +275,12 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   const announceFloor = () => {
     if (game.season) {
       if (game.season.backstage) {
-        title.showBackstage(`Eleven rooms, one take. Who is ${game.local().name} tonight?`, game.time);
+        title.showBackstage(`Three floors, one take. Who is ${game.local().name} tonight?`, game.time);
         return;
       }
       const { season } = game.state();
       const foot = { safe: 'Nothing in here is trying to kill you', keeper: 'Look in first. The door shuts behind you', boss: 'Look in first. The door shuts behind you' };
-      title.showRoom(season, sim.floor.dungeon.rooms[0].name, foot[season.kind] ?? GOALS[season.goal]?.objective ?? `Clear it for ${rewardFor(season.reward)}`, game.time);
+      title.showRoom({ ...season, floor: game.floorNumber }, sim.floor.dungeon.rooms[0].name, foot[season.kind] ?? GOALS[season.goal]?.objective ?? `Clear it for ${rewardFor(season.reward)}`, game.time);
       return;
     }
     if (!game.sandbox && sim.floor.dungeon?.theme === FLOORS[game.floorNumber]?.theme) title.show(game.floorNumber, game.time);
@@ -294,6 +296,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
     announceFloor();
     fairCall.arrive();
   });
+  game.events.on('seasonFloor', () => say('floorChanged'));
   game.events.on('chamberChanged', () => {
     notices.clear(); // What was still waiting to be said was of the last room.
     announceFloor();
@@ -311,6 +314,10 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
     }
     const at = sim.floor.interactables.stations.find((entry) => entry.roomId === roomId && entry.station === station);
     panels.show(station, { station: at });
+  });
+
+  game.events.on('deskOpened', ({ id, roomId }) => {
+    if (id === game.localId) panels.show('offer', { station: sim.floor.interactables.offers.find((offer) => offer.desk && offer.roomId === roomId) });
   });
 
   /** The card that is up, or null. The panels hold their own keys. */

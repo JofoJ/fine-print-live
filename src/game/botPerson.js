@@ -240,7 +240,7 @@ export class PersonHabits {
     const { offers = [] } = floor.interactables ?? {};
     const open = offers.filter(({ id, roomId }) => !blocked(`offer:${id}`) && floor.interactables.mayTake(roomId, body.id));
     const offer = pickAddendum(open, sheet) ?? open.filter(({ gearId }) => gearId).sort((a, b) => worth(contestant, b.gearId) - worth(contestant, a.gearId))[0] ?? open[0];
-    if (offer) return goTo('loot', 'offer', `offer:${offer.id}`, { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.6, interact: true });
+    if (offer) return goTo('loot', 'offer', `offer:${offer.id}`, { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.6, interact: !offer.desk, desk: offer.desk });
 
     // It has a go at whatever the show puts on.
     const { sign } = floor.interactables ?? {};

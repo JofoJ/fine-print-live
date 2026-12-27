@@ -11,8 +11,9 @@ import { GOALS } from '../game/content/live/goals.js';
 import { foesInside } from '../game/roomCard.js';
 import { CLASSES, PARCELS, SKILLS } from '../game/content/index.js';
 import { firstAidOf, parcelOf } from '../game/season.js';
+import { cssColor } from '../render/crests.js';
 import { el } from './dom.js';
-import { itemIcon, keyFor, nameOf, skillIcon } from './panels/kit.js';
+import { crestIcon, itemIcon, keyFor, nameOf, skillIcon } from './panels/kit.js';
 import { skillDoes } from './panels/words.js';
 
 const chips = (label, types, className) => (types.length === 0 ? [] : [
@@ -37,6 +38,13 @@ function foeRow({ recordId, name, count, boss, weak, resist, softer = null, ride
         ...(weak.length + resist.length === 0 ? [el('span', { className: 'chips' }, 'Nothing on file')] : []))])));
 }
 
+/** Whose door it is, and what they are about. */
+function backer(sponsor) {
+  const head = el('div', { className: 'backer' }, crestIcon(sponsor), el('h2', {}, sponsor.name), el('b', {}, sponsor.theme));
+  head.style.setProperty('--accent', cssColor(sponsor.colors.accent));
+  return head;
+}
+
 /** What a contract pays, and for what: `room` is the name of the next one. Fine print raises it. */
 function terms({ reward, premium, venture, room, deals = null }) {
   const pays = {
@@ -45,23 +53,23 @@ function terms({ reward, premium, venture, room, deals = null }) {
     addendum: `Your pick of three Addenda${premium ? `, each ${premium > 1 ? 'two rarities' : 'a rarity'} up` : ''}`,
     upgrade: premium ? 'One of your Addenda made as rare as they get' : 'One of your Addenda made rarer',
     coaching: `Your pick of three skills${premium ? `, ${premium > 1 ? 'two levels' : 'a level'} up` : ''}`,
-    parcel: `${/^[AEIOU]/.test(PARCELS[parcelOf({ premium })].name) ? 'An' : 'A'} ${PARCELS[parcelOf({ premium })].name}, for the mail slot in the Break Room`,
+    parcel: `${/^[AEIOU]/.test(PARCELS[parcelOf({ premium })].name) ? 'An' : 'A'} ${PARCELS[parcelOf({ premium })].name}, for the mail slot in the next safe room`,
   }[reward.kind];
   if (reward.kind === 'rest') {
     return [el('h2', {}, room), el('p', { className: 'small' }, 'Nobody inside. A cot for 30% of your Health, once, a shop that takes gold, and a mail slot for Parcels.')];
   }
   if (reward.kind === 'release') return [el('h2', {}, room), el('p', { className: 'small' }, 'The last room. Clear it and the run is yours.')];
   return [
-    el('h2', {}, SPONSORS[reward.sponsor]?.name ?? rewardName(reward)),
+    reward.sponsor ? backer(SPONSORS[reward.sponsor]) : el('h2', {}, rewardName(reward)),
     el('p', { className: 'small' }, `${pays}, once you have cleared ${room}`),
-    ...(deals ? [el('p', { className: 'small deals' }, `Deals in: ${deals.charAt(0).toLowerCase()}${deals.slice(1)}`)] : []),
+    ...(deals ? [el('p', { className: 'small deals' }, deals)] : []),
     ...(venture ? [el('p', { className: 'venture' }, 'One will be a Joint Venture')] : []),
     // Fighting the way it likes makes its next Addenda rarer.
     ...(reward.kind === 'addendum' ? [el('p', { className: 'small likes' }, `Likes: ${SPONSORS[reward.sponsor].likes}`)] : []),
   ];
 }
 
-/** What is said where no clause is on offer: on the ways to the safe room, the boss and the mini-boss. */
+/** What is said where no clause is on offer: on the ways to a safe room, the last boss, and any other boss. */
 const PLAIN = Object.freeze({
   rest: 'breaks are recorded.',
   release: 'none. Clause has nothing to add to what is in there.',

@@ -3,13 +3,14 @@
 
 import { SKILL_SLOTS } from '../../core/intent.js';
 import { GEAR, ITEMS, SKILLS, hasId, liveRecord } from '../../game/content/index.js';
-import { HELD_SLOTS } from '../../game/content/live/addenda.js';
+import { HELD_SLOTS, ENDORSEMENT } from '../../game/content/live/addenda.js';
+import { SPONSORS } from '../../game/content/live/sponsors.js';
 import { GEAR_SLOTS } from '../../game/derive.js';
 import { layByContract } from '../../game/sheet.js';
 import { betterThanWorn } from '../../game/gearFit.js';
 import { actionOf, nameFor } from '../../input/keys.js';
 import { el } from '../dom.js';
-import { addendumBlock, changeTags, classOf, cornerKey, gearBlock, itemIcon, keyFor, keysFor, markFor, nameOf, secondOf, skillBlock, skillIcon } from './kit.js';
+import { addendumBlock, changeTags, classOf, cornerKey, crestIcon, gearBlock, itemIcon, keyFor, keysFor, markFor, nameOf, secondOf, skillBlock, skillIcon } from './kit.js';
 import { sheetColumn } from './sheetColumn.js';
 import { beltSlotOf, gearChanges, gearLines, itemDoes } from './words.js';
 
@@ -31,7 +32,7 @@ const eightOf = ({ loadout, spare, bar }) => (bar === 0 ? [...loadout, ...spare]
 const firstEmpty = (slots) => slots.indexOf(null);
 
 export function prepPanel({
-  me, send, close, refresh, input, play, portrait = () => null, aimLob = () => null, atDoor = () => false, tab: firstTab = 'skills', piece = null, skill = null,
+  game, me, send, close, refresh, input, play, portrait = () => null, aimLob = () => null, atDoor = () => false, tab: firstTab = 'skills', piece = null, skill = null,
 }) {
   let tab = firstTab;
   let slot = Math.max(0, firstEmpty(eightOf(me().sheet))); // of the eight
@@ -191,8 +192,10 @@ export function prepPanel({
   }
 
   // ---- Addenda -----------------------------------------------------------------
-  const addendaTab = ({ sheet: { addenda } }) => [el('div', { className: 'list', data: { scroll: 'addenda' } },
-    ...Object.entries(HELD_SLOTS).map(([id, title]) => el('div', { className: 'row held', data: { addendum: id } },
+  const addendaTab = ({ sheet: { addenda } }) => [
+    el('div', { className: 'run-backers' }, el('small', {}, 'Backing this run'), ...game.season.backers.map((id) => el('span', { title: SPONSORS[id].deals }, crestIcon(SPONSORS[id]), SPONSORS[id].short))),
+    el('div', { className: 'list', data: { scroll: 'addenda' } },
+    ...Object.entries(HELD_SLOTS).filter(([id, title]) => title !== ENDORSEMENT || addenda[id]).map(([id, title]) => el('div', { className: 'row held', data: { addendum: id } },
       ...(addenda[id] ? addendumBlock(addenda[id]) : [el('span', { className: 'icon empty' }), el('span', { className: 'words' },
         el('strong', {}, title), el('span', { className: 'does' }, id === 'venture' ? 'Hold Addenda of two sponsors who get on, and one of them brings it.' : 'Unsigned. A sponsor\u2019s door has something for it.'))]))))];
 

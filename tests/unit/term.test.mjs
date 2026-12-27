@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { fullLook } from '../../src/game/looks.js';
-import { seasonContestant } from '../../src/game/season.js';
+import { SAFE_STOP, seasonContestant } from '../../src/game/season.js';
 import { createSim } from '../../src/game/sim.js';
 import { TERM_SECONDS } from '../../src/game/term.js';
 import { clockOf } from '../../src/shell/termClock.js';
@@ -63,9 +63,9 @@ test('it stands still in the safe room, and the same clock is on every room', ()
   const { sim } = season(true, { seed: 'bot0', ai: 'person' });
   let before = null;
   let inside = 0;
-  for (let i = 0; i < 60 * 400 && sim.game.season.stop < 6 && sim.game.gameState === 'playing'; i += 1) {
+  for (let i = 0; i < 60 * 400 && sim.game.season.stop <= SAFE_STOP && sim.game.gameState === 'playing'; i += 1) {
     const { stop, term } = sim.game.season;
-    if (stop === 5) {
+    if (stop === SAFE_STOP) {
       before ??= term.left;
       inside += 1;
       assert.equal(term.left, before);

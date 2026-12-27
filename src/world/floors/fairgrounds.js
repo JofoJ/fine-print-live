@@ -374,5 +374,8 @@ const VISIT = Object.freeze({
   ],
 });
 
+/** What the floor is drawn from. The Season cuts its chambers out of it: see chambers.js. */
+export const FAIRGROUNDS = Object.freeze({ rooms: ROOMS, objects: OBJECTS, furniture: FURNITURE });
+
 /** The whole floor. The seed only says which posts the monsters start at. */
 export const buildFairgrounds = ({ seed, record = [] }) => worldFloor({ world: PREMISES, visit: VISIT, record, seed });

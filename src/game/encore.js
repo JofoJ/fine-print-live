@@ -12,6 +12,7 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { foesOf } from './attacks.js';
 import { cancelCast } from './castState.js';
 import { applyEffects } from './effects.js';
+import { richesOf } from './perkFactors.js';
 import { gritFactor, worthOf } from './power.js';
 import { canReach, inCircle, lastFit, pointAhead } from './shapes.js';
 import { hasStatus } from './statuses.js';
@@ -27,6 +28,7 @@ const LIGHTNING = Object.freeze({ at: 0.35, bound: 0.55, jumpAt: 0.6, jumpShare:
 const CURTAIN = Object.freeze({ first: 0.3, gap: 0.13, beside: 0.35 });
 const WELL = Object.freeze({ ahead: 2.5, opens: 0.3, bound: 0.45, tug: 0.25, closes: 1.8, reach: 2.5, radius: 3 });
 const SHELLS = Object.freeze({ count: 12, first: 0.3, gap: 0.12, fall: 0.5, bound: 0.45, radius: 1.6, eachAtMost: 3, astray: [1.5, 4], push: 2.5 });
+const VERDICT = Object.freeze({ at: 0.45, bound: 0.65 });
 const SPOT_TRIES = 6;
 
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -70,7 +72,7 @@ export class EncoreSystem {
   #fill(id, amount) {
     const { game } = this.ctx;
     const contestant = game.contestants.find((each) => each.id === id);
-    if (game.season && contestant) chargeEncore(this.ctx, contestant, amount * houseOf(game).watched);
+    if (game.season && contestant) chargeEncore(this.ctx, contestant, amount * houseOf(game).watched * contestant.derived.encoreRate);
   }
 
   /** Everyone awake that a contestant fights, the nearest first. */
@@ -79,12 +81,15 @@ export class EncoreSystem {
       .sort((a, b) => gapBetween(a, body) - gapBetween(b, body));
   }
 
-  #strike(contestant, foe, { power, type }, { from = contestant.body, push = 0, crit = false, share = 1 } = {}) {
+  /** One blow of an act, and the status it `leaves`. */
+  #strike(contestant, foe, { power, type, leaves = null }, { from = contestant.body, push = 0, crit = false, share = 1 } = {}) {
     if (!foe.alive) return;
     this.ctx.combat.hurt(foe, {
       amount: worthOf(contestant, { power, type }) * share * gritFactor(foe),
       type, crit, source: contestant.body, x: from.x, z: from.z, knockback: push, heavy: true, bypassGuard: true, shake: 0.25,
     });
+    const { burstLeaves } = contestant.derived;
+    for (const status of [leaves, burstLeaves]) if (status && foe.alive) this.ctx.combat.applyStatus(foe, status.id, status.seconds, { source: contestant.body });
   }
 
   #interrupt({ body }, foe) {
@@ -108,6 +113,7 @@ export class EncoreSystem {
     Object.assign(body, { attack: null, flinchTime: 0, vx: 0, vz: 0 });
     encore.charge = 0;
     encore.act = { ...derived.encore, type: derived.burstType ?? derived.encore.type, time: 0, done: 0, ...this.#plan(contestant, derived.encore) };
+    if (encore.act.heal) combat.heal(body, encore.act.heal * body.maxHp);
     body.hold = 'rooted';
     body.castPose = { castKind: 'spell', castProgress: 0 };
     body.slipAway(encore.act.bound + SAFE_AFTER);
@@ -116,9 +122,10 @@ export class EncoreSystem {
   }
 
   /** What an act has to remember from its first step. */
-  #plan({ id, body }, { act }) {
+  #plan({ id, body, derived }, { act, count = SHELLS.count }) {
     const { collision, game } = this.ctx;
     if (act === 'wave') return { bound: WAVE.bound };
+    if (act === 'verdict') return { bound: VERDICT.bound };
     if (act === 'lightning') return { bound: LIGHTNING.bound, soaked: [] };
     // It is gone until it has been to everyone: `#curtain` says when.
     if (act === 'curtain') return { bound: CURTAIN.first + EPSILON, visited: [] };
@@ -126,7 +133,8 @@ export class EncoreSystem {
       const { x, z } = lastFit(collision, body, pointAhead(body, body.facing, WELL.ahead), body.radius);
       return { bound: WELL.bound, x, z };
     }
-    if (act === 'shells') return { bound: SHELLS.bound, falling: [], aimed: {}, seed: deriveSeed(game.runSeed, 'encore', id, game.tick) };
+    // More of them come faster, and each foe is let off after its share of them.
+    if (act === 'shells') return { bound: SHELLS.bound, count: count * derived.shellMult, falling: [], aimed: {}, seed: deriveSeed(game.runSeed, 'encore', id, game.tick) };
     throw new TypeError(`No such Encore: ${act}`);
   }
 
@@ -147,6 +155,18 @@ export class EncoreSystem {
       this.#interrupt(contestant, foe);
       this.#strike(contestant, foe, act, { push: WAVE.push });
     }
+    return false;
+  }
+
+  /** Everyone awake at once: the harder the less Health each has with `missing`, or the more gold is on whoever calls it with `rich`. */
+  #verdict(contestant, act) {
+    if (act.done || act.time < VERDICT.at) return act.time >= act.bound;
+    act.done = 1;
+    const { body } = contestant;
+    const { missing = 0, rich = 0 } = act;
+    const foes = this.#foes(contestant);
+    this.#tell(contestant, act, { x: body.x, z: body.z, radius: 0, points: foes.map(({ x, z }) => ({ x, z })) });
+    for (const foe of foes) this.#strike(contestant, foe, act, { share: (1 + missing * (1 - foe.hp / foe.maxHp)) * (1 + rich * richesOf(contestant)) });
     return false;
   }
 
@@ -221,7 +241,7 @@ export class EncoreSystem {
     if (foes.length === 0) return null;
     const had = ({ id }) => act.aimed[id] ?? 0;
     const foe = foes.reduce((least, each) => (had(each) < had(least) ? each : least));
-    if (had(foe) < SHELLS.eachAtMost) {
+    if (had(foe) < (SHELLS.eachAtMost * act.count) / SHELLS.count) {
       act.aimed[foe.id] = had(foe) + 1;
       return { x: foe.x, z: foe.z };
     }
@@ -238,7 +258,8 @@ export class EncoreSystem {
   }
 
   #shells(contestant, act, dt) {
-    if (act.done < SHELLS.count && act.time >= SHELLS.first + act.done * SHELLS.gap - EPSILON) {
+    const gap = (SHELLS.gap * SHELLS.count) / act.count;
+    if (act.done < act.count && act.time >= SHELLS.first + act.done * gap - EPSILON) {
       const spot = this.#aimShell(contestant, act);
       act.done += 1;
       if (spot) {
@@ -255,7 +276,7 @@ export class EncoreSystem {
         if (inCircle({ x, z }, SHELLS.radius, foe)) this.#strike(contestant, foe, act, { from: { x, z }, push: SHELLS.push });
       }
     }
-    return act.done >= SHELLS.count && act.falling.length === 0;
+    return act.done >= act.count && act.falling.length === 0;
   }
 
   #advance(contestant, dt) {
@@ -263,10 +284,11 @@ export class EncoreSystem {
     const { act } = encore;
     act.time += dt;
     const over = act.act === 'wave' ? this.#wave(contestant, act)
-      : act.act === 'lightning' ? this.#lightning(contestant, act)
-        : act.act === 'curtain' ? this.#curtain(contestant, act)
-          : act.act === 'well' ? this.#well(contestant, act)
-            : this.#shells(contestant, act, dt);
+      : act.act === 'verdict' ? this.#verdict(contestant, act)
+        : act.act === 'lightning' ? this.#lightning(contestant, act)
+          : act.act === 'curtain' ? this.#curtain(contestant, act)
+            : act.act === 'well' ? this.#well(contestant, act)
+              : this.#shells(contestant, act, dt);
     if (over) {
       this.#end(contestant);
       this.ctx.events.emit('encoreEnded', { id, act: act.act, x: body.x, z: body.z });

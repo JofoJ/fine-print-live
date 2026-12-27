@@ -22,7 +22,7 @@ export function heading(...children) {
 }
 
 /** What The Season is, wherever it is on offer. */
-export const SEASON_SAYS = 'Eleven rooms, one class, one life. Mind the boss.';
+export const SEASON_SAYS = 'Three floors, one class, one life. Mind the bosses.';
 
 /** The top of a screen for somebody signed in: { header, title }. `onSeason` is null where The Season is not to be had. */
 export function accountHeader(text, username, { onSignOut, onSettings, onSeason = null }) {

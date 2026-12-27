@@ -484,6 +484,11 @@ export const SOUNDS = Object.freeze({
       { type: 'square', freq: 1700, endFreq: 120, duration: 0.18, gain: 0.1 },
       { type: 'sine', freq: 90, endFreq: 34, duration: 0.6, gain: 0.34 },
     ],
+    verdict: [
+      { type: 'triangle', freq: 220, endFreq: 208, duration: 0.7, gain: 0.2 },
+      { type: 'square', freq: 880, endFreq: 830, duration: 0.25, gain: 0.05 },
+      noise('lowpass', 700, { endFreq: 160, duration: 0.2, gain: 0.26 }),
+    ],
     curtain: [
       noise('highpass', 2600, { endFreq: 6400, duration: 0.09, gain: 0.2 }),
       { type: 'triangle', freq: 1500, endFreq: 520, duration: 0.08, gain: 0.1 },
@@ -496,6 +501,11 @@ export const SOUNDS = Object.freeze({
     { type: 'sine', freq: 110, endFreq: 30, duration: 0.7, gain: 0.42 },
     noise('lowpass', 1400, { endFreq: 180, q: 0.7, duration: 0.5, gain: 0.3 }),
   ]),
+  // Set down, and then a tick of the fuse.
+  crateLeft: () => [
+    { type: 'triangle', freq: 150, endFreq: 80, duration: 0.09, gain: 0.16 },
+    noise('bandpass', 1800, { endFreq: 2600, duration: 0.3, gain: 0.05 }),
+  ],
   encoreRefused: () => [{ type: 'square', freq: 170, endFreq: 120, duration: 0.1, gain: 0.08 }],
   // The plays the show puts on between fights. Each plate has a note of its own.
   boxTaken: () => [{ freq: 330, endFreq: 440, duration: 0.09, gain: 0.09 }],

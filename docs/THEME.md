@@ -161,6 +161,9 @@ thing.
 | Mark | The Season: where a class stands Backstage. Step up to one to be it |
 | Royalties | The Season: what a run pays, for subscribers. Spent Backstage |
 | Retainer | The Season: a small advantage bought with Royalties. One comes along on a run |
+| Endorsement | The Season: an Addendum that takes no slot and adds to all the others |
+| Backers | The Season: the five sponsors of a run, the one picked Backstage and four drawn |
+| Desk | The Season: the one spot in a cleared room where its reward is chosen |
 | Sign here | The button that starts the floor with the picked contestant |
 | Worlds Under Contract | The screen that lists an account's saved worlds. The word on its buttons is "world" |
 | JOINT LIABILITY | The screen where a game for two without accounts is started or joined |
@@ -518,6 +521,12 @@ where the detail lives.
   Favorite. Jake. A vote lands in the next fight, and Trouble on nobody under 25%
   Health. Claude's, open to change: Walk-Ons, Blackout, Spilled Drinks, Jeers,
   Applause, and Clause's lines for them.
+- 2026-12-26. A Season is three floors, its sponsors are more distinct, and what each
+  gives is plain to see. Jake. Claude's, open to change: all eight sponsors with a
+  theme, a portrait and lines in their own voice, Endorsement, the names of the 44 new
+  Addenda and nine new Joint Ventures, five backers a run, and the desk.
+  Not Rider for an Addendum with no slot: the show's floors have that for the terms
+  attached to a monster.
 - 2026-12-26. Floor 14's gear is things of the wrong size: a Hatpin, a Titan's, Slippers, Pixie Fit, a
   Coat, Ogre's Cast-Off, a Dragon, Palm-Sized, Thunder, Full Size, a Footstep, Unattended. None of it is of
   the kitchen. Whoever wears the crown or the slippers is drawn larger or smaller for it. Claude's calls.

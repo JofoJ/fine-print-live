@@ -2,11 +2,13 @@
 
 export const ARROWS = Object.freeze({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] });
 
-/** The focusable thing nearest in a direction: straight ahead counts for more than off to the side. */
+const ANOTHER_ROW = 10000;
+
+/** The focusable thing nearest in a direction: straight ahead counts for more than off to the side, and sideways a row comes before all else. */
 function nearestAlong(from, others, [dx, dy]) {
   const middle = (node) => {
     const { left, top, width, height } = node.getBoundingClientRect();
-    return { x: left + width / 2, y: top + height / 2 };
+    return { x: left + width / 2, y: top + height / 2, top, bottom: top + height };
   };
   const start = middle(from);
   let best = null;
@@ -17,7 +19,8 @@ function nearestAlong(from, others, [dx, dy]) {
     const ahead = (at.x - start.x) * dx + (at.y - start.y) * dy;
     if (ahead < 2) continue;
     const aside = Math.abs((at.x - start.x) * dy) + Math.abs((at.y - start.y) * dx);
-    const cost = ahead + aside * 2.5;
+    const strays = dx !== 0 && (at.bottom <= start.top || at.top >= start.bottom);
+    const cost = ahead + aside * 2.5 + (strays ? ANOTHER_ROW : 0);
     if (cost < bestCost) [best, bestCost] = [node, cost];
   }
   return best;

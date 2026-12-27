@@ -14,9 +14,9 @@ import { drawAddenda, drawUpgrades, rollRarity } from '../../src/game/seasonRewa
 import { newSheet } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
 import { hasStatus } from '../../src/game/statuses.js';
-import { addendumWords } from '../../src/shell/speech.js';
+import { changeWords } from '../../src/shell/deskWords.js';
 import {
-  dummyAt, joinAt, killMonsters, local, monstersIn, openRoom, practiceSim, press, stepFor, withLoadout,
+  dummyAt, joinAt, killMonsters, local, monstersIn, openRoom, practiceSim, press, stepFor, takeOffer, withLoadout,
 } from './helpers.mjs';
 
 const held = (id, rarity = 0) => ({ [ADDENDA[id].slot]: { id, rarity } });
@@ -57,15 +57,18 @@ function entering(id, rarity, cls = 'bouncer') {
   return { sim, me: local(sim), went, foes: () => monstersIn(sim, 0) };
 }
 
-test('four sponsors have one Addendum for each slot, in three rarities that each say their number', () => {
-  assert.equal(Object.keys(ADDENDA).length, 20);
-  assert.equal(ADDENDUM_SPONSORS.length, 4);
+test('all eight sponsors have one Addendum for each slot and three Endorsements, in three rarities that each say their number', () => {
+  assert.equal(Object.keys(ADDENDA).length, 64);
+  assert.deepEqual([...ADDENDUM_SPONSORS].sort(), Object.keys(SPONSORS).sort());
   for (const sponsor of ADDENDUM_SPONSORS) {
-    assert.ok(SPONSORS[sponsor].short.length <= 15, 'it fits on a door');
-    assert.deepEqual(Object.values(ADDENDA).filter((one) => one.sponsor === sponsor).map(({ slot }) => slot), Object.keys(ADDENDUM_SLOTS));
+    const { short, theme, deals } = SPONSORS[sponsor];
+    assert.ok(short.length <= 15 && theme.length <= 26 && deals.endsWith('.'), 'it fits on a door');
+    const own = Object.values(ADDENDA).filter((one) => one.sponsor === sponsor);
+    assert.deepEqual(own.filter(({ endorsement }) => !endorsement).map(({ slot }) => slot), Object.keys(ADDENDUM_SLOTS));
+    assert.deepEqual(own.filter(({ endorsement }) => endorsement).map(({ id, slot }) => id === slot), [true, true, true]);
   }
   for (const [id, { name, perks, texts, aside }] of Object.entries(ADDENDA)) {
-    assert.ok(name.length <= 26, id);
+    assert.ok(name.length <= 22, id);
     assert.equal(perks.length, 3);
     assert.equal(new Set(texts).size, 3, `${id}: each rarity says something else`);
     assert.ok(texts.every((text) => /^[A-Z0-9].*\.$/.test(text) && !/NaN|undefined/.test(text)) && aside, id);
@@ -132,8 +135,9 @@ test('what the Duchess throws conducts through what she has Soaked, and no other
     assert.deepEqual([dry.combos, wet.combos], [[], ['conducted']], id);
     near(wet.damage / dry.damage, 1.5, 0.05);
   }
-  for (const { perks, sponsor, id } of Object.values(ADDENDA)) {
-    for (const { triggers = [] } of perks) assert.ok(sponsor === 'duchess' || triggers.every(({ combos }) => !combos), id);
+  // One that only follows from a kill or a heal never does, or a room would go up on its own.
+  for (const { perks, id } of Object.values(ADDENDA)) {
+    for (const { triggers = [] } of perks) assert.ok(triggers.every(({ on, combos }) => !combos || ['dodge', 'cast'].includes(on)), id);
   }
 });
 
@@ -295,12 +299,13 @@ test('Twelve-Part Harmony: any skill that strikes may repeat at half strength, a
 
 test('Weather Advisory: as a fight begins every enemy is Soaked for 6, 8 or 11 seconds', () => {
   each('weather_advisory', (rarity) => {
-    const { sim, foes } = entering('weather_advisory', rarity);
+    const { sim, me, foes } = entering('weather_advisory', rarity);
+    Object.assign(me.body, { hp: 5000, maxHp: 5000 });
     stepFor(sim, 0.9);
     assert.ok(foes().length >= 3 && foes().every((foe) => hasStatus(foe, 'soaked')));
     stepFor(sim, [6, 8, 11][rarity] - 0.6);
     assert.ok(foes().some((foe) => hasStatus(foe, 'soaked')));
-    stepFor(sim, 0.8);
+    stepFor(sim, 1.6); // Every hit that lands stops the clock for a moment.
     assert.ok(foes().every((foe) => !hasStatus(foe, 'soaked')));
   });
 });
@@ -392,13 +397,20 @@ test('a cleared room lays out three, the doors wait for one to be taken, and it 
   assert.equal(offers.length, 3);
   assert.equal(me.sheet.interest.vex, 0, 'what it liked is spent');
   assert.ok(outs.every(({ barred }) => barred));
-  assert.equal(objectiveOf(objectiveFacts(sim)).text, 'Pick one Addendum');
-  for (const { x, z } of offers) assert.ok(sim.collision.isFree(x, z, 0.4), 'on free floor');
+  assert.equal(objectiveOf(objectiveFacts(sim)).text, 'Hear the offer from Vex Halloran');
+  for (const { x, z, desk, from } of offers) assert.ok(desk && from === 'vex' && x === offers[0].x && z === offers[0].z && sim.collision.isFree(x, z, 0.4), 'on one desk, on free floor');
   const pick = offers.find(({ addendum }) => ADDENDA[addendum.id].slot === 'dodge') ?? offers[0];
   const { id, rarity } = pick.addendum;
+  const opened = [];
+  sim.game.events.on('deskOpened', (event) => opened.push(event));
+  me.body.setPosition(pick.x + 9, pick.z);
+  assert.equal(interactables.takeFromDesk(me, pick.id), 'away');
   me.body.setPosition(pick.x, pick.z);
   press(sim, 'interactPressed');
   sim.game.step();
+  assert.deepEqual([opened, offers.length], [[{ id: 'c1', roomId: 0 }], 3], 'a press opens the desk and takes nothing');
+  assert.equal(interactables.takeFromDesk(me, 'offer-0-second_opinion_of_nobody'), 'not_offered');
+  takeOffer(sim, pick);
   assert.deepEqual(me.sheet.addenda[ADDENDA[id].slot], { id, rarity });
   assert.equal(interactables.offers.length, 0);
   assert.ok(outs.every(({ barred }) => !barred));
@@ -415,11 +427,7 @@ test('with two contestants the doors wait for both, or for whoever is left', () 
   while (sim.rooms.byId(0).state !== 'cleared') { killMonsters(sim, 0); sim.game.step(); }
   const { interactables } = sim.floor;
   const shut = () => interactables.doors.filter(({ way }) => way === 'out').every(({ barred }) => barred);
-  const take = (contestant, offer) => {
-    contestant.body.setPosition(offer.x, offer.z);
-    contestant.intent.interactPressed = true;
-    sim.game.step();
-  };
+  const take = (contestant, offer) => takeOffer(sim, offer, contestant);
   const [first, second] = interactables.offers;
   take(me, first);
   assert.ok(shut() && interactables.offers.length > 0);
@@ -439,9 +447,7 @@ test('an Upgrade raises one that is held, and gold comes where there is nothing 
   };
   const { sim, me, offers } = clear(held('recoil', 1));
   assert.deepEqual(offers.map(({ addendum }) => addendum), [{ id: 'recoil', rarity: 2 }]);
-  me.body.setPosition(offers[0].x, offers[0].z);
-  press(sim, 'interactPressed');
-  sim.game.step();
+  takeOffer(sim, offers[0]);
   assert.deepEqual(me.sheet.addenda, held('recoil', 2));
   const none = clear(held('recoil', 2));
   assert.equal(none.offers.length, 0);
@@ -449,11 +455,12 @@ test('an Upgrade raises one that is held, and gold comes where there is nothing 
   assert.ok(none.sim.floor.interactables.doors.some(({ way, barred }) => way === 'out' && !barred));
 });
 
-test('the prompt says what an Addendum does and what it would replace', () => {
-  const words = (addenda) => addendumWords({ addendum: { id: 'recoil', rarity: 1 } }, addenda).text;
-  assert.match(words({}), /^Dodge, uncommon\. Every 3 seconds, a dodge fires a cannon at your feet, at 270% power\.$/);
-  assert.match(words(held('polite_absence', 2)), / Replaces Polite Absence\.$/);
-  assert.match(words(held('recoil', 0)), / Yours is common\.$/);
+test('the desk says what becomes of what is held: a slot filled, a trade, or the numbers that go up', () => {
+  const words = (addenda, id = 'recoil') => changeWords({ id, rarity: 1 }, addenda);
+  assert.deepEqual(words({}), { tag: 'new', text: 'Fills your empty Dodge slot.' });
+  assert.deepEqual(words({}, 'old_money'), { tag: 'new', text: 'Takes no slot. Adds to all you have.' });
+  assert.deepEqual(words(held('polite_absence', 2)), { tag: 'swap', text: 'Replaces Polite Absence: Each dodge leaves you Shielded for 3 seconds.' });
+  assert.deepEqual(words(held('recoil', 0)), { tag: 'raise', text: 'Yours is common. Goes from 200% to 270%.' });
   assert.equal(readAddendum({ id: 'recoil', rarity: 1 }).slot, 'Dodge');
 });
 

@@ -15,6 +15,8 @@ import { perksOf } from './subscriberPerks.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearest = (from, things) => things.reduce((best, thing) => (best && gap(from, best) <= gap(from, thing) ? best : thing), null);
+/** The same of a place. */
+const thePlace = (name) => (/^the /i.test(name) ? theOne(name) : `the ${name}`);
 /** Where a way in is come to from a point: a door's middle, or the nearest of an edge that is walked over. */
 function wayIn(from, door) {
   if (!door.edge) return door;
@@ -29,6 +31,8 @@ const theOne = (name) => (PLAIN_NAMES.has(name) ? name : `the ${name.replace(/^t
 const PLAIN_NAMES = new Set(['Life Support', 'Mission Control']);
 /** A name as it is in the middle of a sentence: "the Wash", but "Chop Row". */
 const inLine = (name) => name.replace(/^The /, 'the ');
+
+const sentence = (text) => text[0].toUpperCase() + text.slice(1);
 
 /** A cot this near, in metres, is worth a word for any points at all; from further off it takes this many. */
 const POINTS = Object.freeze({ near: 9, many: 6 });
@@ -51,12 +55,11 @@ function adviceFor(game, dungeon, { rooms, enemies }) {
   return leader ? { leader: leader.bossName ?? leader.name, blocks: advice.blocks.map((roomId) => ({ roomId, name: dungeon.rooms[roomId].name })) } : null;
 }
 
-/** The rest, which are the same whoever pays them. The last two are doors with nothing to pay: to the safe room, and to the boss. */
-const REWARDS = Object.freeze({
-  upgrade: 'Upgrade', first_aid: 'First Aid', coaching: 'Coaching', parcel: 'Parcel', rest: 'Break Room', release: 'Corner Office',
-});
+/** The rest, which are the same whoever pays them. A door with nothing to pay, to a safe room or the last boss, says where it goes. */
+const REWARDS = Object.freeze({ upgrade: 'Upgrade', first_aid: 'First Aid', coaching: 'Coaching', parcel: 'Parcel' });
 /** What a contract pays, in a word or two. */
-export function rewardName({ kind, amount, sponsor }) {
+export function rewardName({ kind, amount, sponsor, place }) {
+  if (place) return place;
   if (kind === 'gold') return `${amount} gold`;
   if (kind === 'addendum') return SPONSORS[sponsor].short;
   return REWARDS[kind];
@@ -68,8 +71,14 @@ export const rewardFor = (reward) => ({ addendum: 'an Addendum', upgrade: 'an Up
 export function goalLine(goal, kinds) {
   if (!goal) return null;
   const { brings, objective } = GOALS[goal.id];
-  if (brings) return kinds.includes(brings) ? objective : null;
+  if (brings) return Object.values(brings).some((kind) => kinds.includes(kind)) ? objective : null;
   return goal.left > 0 ? `Last another ${Math.ceil(goal.left)} ${goal.left > 1 ? 'seconds' : 'second'}` : null;
+}
+
+/** Where somebody still has something to choose, whose it is and what: { x, z, from, what }, or null. */
+function deskFor(interactables, contestantId) {
+  const offer = interactables.offers.find(({ roomId }) => interactables.mayTake(roomId, contestantId));
+  return offer ? { ...at(offer), from: offer.from, what: offer.skillId ? 'skill' : 'Upgrade' } : null;
 }
 
 /** The parts of a sim an objective goes by, as plain data. */
@@ -78,7 +87,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
   const { dungeon, interactables, enemies } = floor;
   const shut = sim.shortcuts?.shortcuts.find(({ roomId, open }) => roomId !== undefined && !open) ?? null;
   return {
-    season: game.season && { backstage: Boolean(game.season.backstage), goal: rooms.rooms[0].goal && { ...rooms.rooms[0].goal }, reward: { ...game.season.contract.reward }, contracts: game.season.contracts.map(({ reward }) => ({ ...reward })), choosing: interactables.offers.some(({ roomId }) => interactables.mayTake(roomId, contestantId)) },
+    season: game.season && { backstage: Boolean(game.season.backstage), goal: rooms.rooms[0].goal && { ...rooms.rooms[0].goal }, reward: { ...game.season.contract.reward }, contracts: game.season.contracts.map(({ reward }) => ({ ...reward })), choosing: deskFor(interactables, contestantId) },
     playing: game.gameState === 'playing' && !game.sandbox && Boolean(dungeon),
     hasKey: game.hasKey,
     keyAt: at(pickups.key),
@@ -143,7 +152,10 @@ export function objectiveOf(facts) {
     return say('fight', 'Clear this room. The doors open when you do');
   }
   if (facts.season?.backstage) return say('backstage', 'Pick a mark, then a door');
-  if (facts.season?.choosing) return say('choose', { upgrade: 'Pick one to raise', coaching: 'Pick one skill' }[facts.season.reward.kind] ?? 'Pick one Addendum');
+  if (facts.season?.choosing) {
+    const { from, what } = facts.season.choosing;
+    return say('choose', from ? `Hear the offer from ${SPONSORS[from].short.replace(/^The /, 'the ')}` : `Pick one ${what} at the desk`, facts.season.choosing);
+  }
   if (facts.season && rooms[0].state === 'hold') return say('enter', 'Go in when you are ready', doors.find(({ way }) => way === 'in'));
   if (facts.season && me.parcels > 0 && stations.length > 0) {
     return say('parcels', `Open your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, stations.find(({ station }) => station === 'mail'));
@@ -152,7 +164,8 @@ export function objectiveOf(facts) {
     return say('perks', `Pick ${me.perks === 1 ? 'a perk' : `${me.perks} perks`} at the cot`, stations.find(({ station }) => station === 'cot'));
   }
   if (facts.season?.contracts.length === 1) {
-    return say('go-on', facts.season.contracts[0].kind === 'rest' ? 'Go through to the Break Room' : 'The Corner Office is next', doors.find(({ way }) => way === 'out'));
+    const [{ kind, place }] = facts.season.contracts;
+    return say('go-on', kind === 'rest' ? `Go through to ${thePlace(place)}` : `${sentence(thePlace(place))} is next`, doors.find(({ way }) => way === 'out'));
   }
   if (facts.season?.contracts.length > 0 && stations.length > 0) return say('sign', 'Rest and shop, then pick a door');
   if (facts.season?.contracts.length > 0) return say('sign', 'Pick a door and sign for it'); // Which one is nobody's to point at.

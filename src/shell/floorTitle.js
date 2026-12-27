@@ -6,6 +6,7 @@ import { el } from './dom.js';
 
 const SECONDS = 3.4;
 const ROOM_SECONDS = 1.6;
+const ARRIVAL_SECONDS = 2.6;
 const FEET = Object.freeze({
   1: 'Attendance is mandatory. Survival is a stretch goal.',
   2: 'All inclusive. That includes you.',
@@ -40,9 +41,10 @@ export function createFloorTitle(parent) {
       const floor = FLOORS[number];
       if (floor) put(seconds, `Floor ${number}`, floor.place ?? floor.name, FEET[number] ?? '', SECONDS, floor.place ? floor.name : null);
     },
-    /** A room of a season: `stop` of `stops`, and what it pays. Shorter, as the room is live already. */
-    showRoom({ stop, stops }, name, pays, seconds) {
-      put(seconds, `Room ${stop} of ${stops}`, name, pays, ROOM_SECONDS);
+    /** A room of a season: `place` of `places` on its floor, and what it pays. Shorter, as the room is live already. The first of a floor names the floor. */
+    showRoom({ place, places, floor }, name, pays, seconds) {
+      if (place === 1) put(seconds, `Floor ${floor}: ${FLOORS[floor].name}`, name, pays, ARRIVAL_SECONDS);
+      else put(seconds, `Floor ${floor}, room ${place} of ${places}`, name, pays, ROOM_SECONDS);
     },
     showBackstage(foot, seconds) {
       put(seconds, 'The Season', 'Backstage', foot, ROOM_SECONDS);

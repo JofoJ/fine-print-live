@@ -9,6 +9,7 @@ import { ARROWS, moveFocus } from '../moveFocus.js';
 /** How far a contestant may stand from a station before its panel shuts, in metres. */
 const STATION_REACH = 2.5;
 const MOVES = Object.freeze(['up', 'left', 'down', 'right']);
+const WAYS = Object.freeze({ up: ARROWS.ArrowUp, left: ARROWS.ArrowLeft, down: ARROWS.ArrowDown, right: ARROWS.ArrowRight });
 const AIMS = Object.freeze([...MOVES, 'attack', 'interact', 'dodge']);
 
 const isTyping = (node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
@@ -20,6 +21,7 @@ const isTyping = (node) => node instanceof HTMLInputElement || node instanceof H
  *   draw(data)      the nodes inside it
  *   first           optional selector of what has the focus when it opens
  *   modal           true to hold every key and cover the floor
+ *   holds           true to hold every key with the floor in view: the ones for walking move in it
  *   escape()        optional: true if it had something of its own to back out of
  *   key(event)      optional: true if it used the key
  *   aiming()        optional: true while the controls aim something over the floor (see InputController.aimWith)
@@ -75,9 +77,9 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     body.replaceChildren(...panel.draw(data), el('p', { className: 'message', role: 'alert', data: { ui: 'message' } }, refused ?? ''));
     for (const node of body.querySelectorAll('[data-scroll]')) node.scrollTop = scrolled[node.dataset.scroll] ?? 0;
     if (!focused) return;
-    const same = body.querySelector(`[data-key="${CSS.escape(focused)}"]`);
-    // In a season E presses what has the focus, so once that is used up the focus goes on to what is next.
-    (same ?? (game.season ? firstIn(panel, body) : null))?.focus({ preventScroll: true });
+    const again = body.querySelector(`[data-key="${CSS.escape(focused)}"]`);
+    // What had it may be gone. A panel that has every key goes back to its start then, and in a season, where E presses what has the focus, any does.
+    (again ?? (panel.holds || game.season ? firstIn(panel, body) : null))?.focus({ preventScroll: true });
   }
 
   /** Open a panel in place of any other; `false`, and why on the HUD, when it may not be. */
@@ -120,7 +122,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     }
     const typing = isTyping(event.target);
     if (open.panel.aiming?.() && AIMS.includes(action)) return;
-    if (!open.panel.modal && !typing && !ARROWS[code] && MOVES.includes(action)) return;
+    if (!open.panel.modal && !open.panel.holds && !typing && !ARROWS[code] && MOVES.includes(action)) return;
     event.stopPropagation();
     if (open.panel.key?.(event)) {
       event.preventDefault();
@@ -139,9 +141,10 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
       return;
     }
     if (code === 'Tab') event.preventDefault();
-    if (ARROWS[code] && !typing) {
+    const way = ARROWS[code] ?? (open.panel.holds && WAYS[action]);
+    if (way && !typing) {
       event.preventDefault();
-      moveFocus(open.body, ARROWS[code]);
+      moveFocus(open.body, way);
     }
   }
   function onKeyUp(event) {
@@ -162,7 +165,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   game.events.on('gearGained', waits);
   game.events.on('gearAdvice', waits);
 
-  // A skill without a key is in hand at the next look, before any gear: a number puts it on one.
+  // A skill without a key is in hand at the next look, before any gear: a skill key puts it on one.
   const keyed = ({ loadout, spare }, id) => loadout.includes(id) || spare.includes(id);
   game.events.on('skillLearned', ({ id, skillId }) => {
     if (id === game.localId && !keyed(me().sheet, skillId)) skillNews = skillId;

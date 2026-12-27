@@ -18,6 +18,7 @@ import { paceOf, strikePaceOf } from './pace.js';
 import { hasStatus } from './statuses.js';
 import { canReach, inArc, inCircle, travel } from './shapes.js';
 import { healthFactor } from './party.js';
+import { mightOf } from './season.js';
 import { installRiders, ridersOf, updateRider } from './riders.js';
 import { fetchStrays } from './strays.js';
 import { pickTarget } from './targeting.js';
@@ -308,8 +309,9 @@ export class EnemySystem {
     const cfg = live ?? bossCfg
       ?? (enemyKind === 'rat' ? RAT_CONFIG : enemyKind === 'slime' ? SLIME_CONFIG[slimeSize] : SKELETON_CONFIG);
     const hasHp = hp !== null && hp !== undefined && Number.isFinite(Number(hp));
+    const might = mightOf(this.game?.season, isBossKind);
     const maxHp = Math.max(1, hasHp ? Number(hp)
-      : Math.round(Math.round(cfg.hp * (rider ? RIDER_TUNING.health : 1)) * healthFactor(this.contestants.length, enemyKind)));
+      : Math.round(Math.round(cfg.hp * (rider ? RIDER_TUNING.health : 1)) * healthFactor(this.contestants.length, enemyKind) * might.health));
     const id = `${enemyKind}-${this.nextId}`;
     this.nextId += 1;
     // Never spawn inside a prop or wall: resolve the spawn point first.
@@ -322,6 +324,7 @@ export class EnemySystem {
       kind: enemyKind,
       isEnemy: true,
       side: 'monster',
+      might: might.hits,
       x: spawn.x,
       z: spawn.z,
       radius: cfg.radius,

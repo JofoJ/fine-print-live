@@ -8,6 +8,11 @@ export class TextRoom {
     this.taken = []; // { left, right, top, bottom }
   }
 
+  /** Something that stays where it is, whatever lies there. */
+  reserve({ left, top, width, height }) {
+    this.taken.push({ left, right: left + width, top, bottom: top + height });
+  }
+
   /** The top of a text of this size that would like to start at `top`, once it is clear of the rest. Null if that is over `most` pixels up. */
   place({ x, top, width, height, most = Infinity }) {
     const [left, right] = [x - width / 2, x + width / 2];

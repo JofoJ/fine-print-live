@@ -1,9 +1,9 @@
 // The Term: the clock on a run of The Season, for whoever asked for one Backstage. It runs in
-// every room but the safe one. Once it is up, everyone still standing loses a share of
+// every room but the safe ones. Once it is up, everyone still standing loses a share of
 // their Health each second until the run is over.
 
-/** Seconds a run is given. A bot that wins needs 5 minutes at the median and 10 at most, and reads nothing. */
-export const TERM_SECONDS = 720;
+/** Seconds a run is given: 26 minutes. A bot that wins needs 11 minutes at the median and 24 at most, and reads nothing. */
+export const TERM_SECONDS = 1560;
 /** Seconds left at which it is said. */
 const WARNED_AT = Object.freeze([120, 30]);
 /** The share of maximum Health that each second costs from then on. */

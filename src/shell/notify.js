@@ -57,10 +57,10 @@ export function listenForNews({ game, notices, isMe }) {
   // The ceremony has shown the class's first two skills already.
   on('classSigned', () => { notices.drop('skill'); });
   on('milestoneReached', ({ at }) => ({
-    kind: 'milestone', title: `${at.toLocaleString('en-US')} subscribers`, text: game.season ? 'Pick a perk in the Break Room.' : 'Pick a perk at a cot.',
+    kind: 'milestone', title: `${at.toLocaleString('en-US')} subscribers`, text: game.season ? 'Pick a perk in the next safe room.' : 'Pick a perk at a cot.',
   }));
   on('parcelGranted', ({ tier }) => ({
-    kind: 'parcel', title: 'A Parcel for you', icon: () => parcelIcon(tier), text: game.season ? 'Open it in the Break Room.' : 'Open it at a mail slot.',
+    kind: 'parcel', title: 'A Parcel for you', icon: () => parcelIcon(tier), text: game.season ? 'Open it in the next safe room.' : 'Open it at a mail slot.',
     join: ({ title }) => ({ title: title === 'A Parcel for you' ? 'Two Parcels for you' : 'A pile of Parcels' }),
   }));
   on('sponsorOffer', () => ({ kind: 'offer', title: 'Sponsors want you', text: 'Three contracts wait at a mail slot.', join: () => ({}) }));

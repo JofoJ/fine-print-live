@@ -1,5 +1,5 @@
 // Backstage, the room a run of The Season is begun from. It is the show's own place and on no floor: the boards of a
-// stage, with a mark for each class, a desk, a clock and four doors, and past the edge of it the dark.
+// stage, with a mark for each class, a desk, a clock and a door for each sponsor, and past the edge of it the dark.
 //
 //   1-8  a class's mark    F  the desk Your File is on    K  the clock
 //
@@ -10,17 +10,18 @@ import { deepFreeze } from '../../core/freeze.js';
 import { STAGE_THEME } from '../themes.js';
 
 const ROWS = [
-  'h................h',
-  '..................',
-  '..................',
-  '..................',
-  '....1..2..3..4....',
-  'K.................',
-  '..................',
-  '..................',
-  'F..5..6....7..8...',
-  '..................',
-  'v................h',
+  '........................h',
+  '.........................',
+  '.........................',
+  '.........................',
+  '......1...2...3...4......',
+  '.........................',
+  '.........................',
+  '.........................',
+  '......5...6...7...8......',
+  '.........................',
+  '.........................',
+  'v..F................K...h',
 ];
 
 /** Facing the camera, a little to the middle of the stage. */

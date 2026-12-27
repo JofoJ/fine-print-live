@@ -57,7 +57,7 @@ test('the second bar is filled in the panel, and R changes the places of the two
   }
   const first = { bar: 0, loadout: four, spare: four.toReversed() };
   await expect.poll(() => bars(page)).toEqual(first);
-  await expect(prep.locator(`[data-skill="${four[0]}"] .on-bars`)).toHaveText('First 1, Second 4');
+  await expect(prep.locator(`[data-skill="${four[0]}"] .on-bars`)).toHaveText('First K, Second I');
   expect(await outOfPlace(prep)).toEqual([]);
   await saveScreenshot(page, 'skill-bars.png');
   await page.keyboard.press('Escape');

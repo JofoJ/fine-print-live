@@ -247,7 +247,7 @@ test('one signs for a second contract while the other fights with two, and both 
     const glows = new Set();
     const fight = (async () => {
       while (fighting) {
-        for (const key of ['Digit1', 'KeyJ', 'KeyR', 'Digit2', 'KeyJ', 'KeyR']) {
+        for (const key of ['KeyK', 'KeyJ', 'KeyR', 'KeyL', 'KeyJ', 'KeyR']) {
           await ana.keyboard.press(key, { delay: 60 });
           await ana.waitForTimeout(250);
           // As Ben's screen has it.
@@ -276,7 +276,7 @@ test('one signs for a second contract while the other fights with two, and both 
       await saveScreenshot(page, `second-duo-${i ? 'ben' : 'ana'}.png`);
       expect((await stateOf(page)).contestants.map(({ cls, second }) => Boolean(cls && second))).toEqual([true, true]);
     }
-    await Promise.all(pages.map((page) => page.keyboard.press('Digit1')));
+    await Promise.all(pages.map((page) => page.keyboard.press('KeyK')));
     for (const page of pages) await expect.poll(async () => (await stateOf(page)).contestants.map(({ countersign }) => countersign?.cls)).toEqual(['lifeguard', 'bouncer']);
     for (const [i, page] of pages.entries()) await saveScreenshot(page, `second-duo-glow-${i ? 'ben' : 'ana'}.png`);
     const { tick } = await duoOf(ana);

@@ -4,14 +4,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CLASSES } from '../game/content/index.js';
-import { SPONSORS } from '../game/content/live/sponsors.js';
 import { derive } from '../game/derive.js';
 import { seasonContestant } from '../game/season.js';
 import { sheetAtLevel } from '../game/sheet.js';
 import { ContestantRig } from './contestantRig.js';
-import { drawCrest } from './crests.js';
-import { pictureOf } from './offerView.js';
 import { solidMaterial } from './paint.js';
+import { rewardSprite } from './rewardPictures.js';
 
 export const DAIS = 0.16; // how high a mark is
 const CREST = Object.freeze({ y: 3.05, size: 0.95 });
@@ -55,8 +53,7 @@ export class CastView {
       this.rings.push({ cls, ring });
     }
     for (const { x, z, contract } of doors) {
-      const crest = pictureOf((ctx, cell) => drawCrest(ctx, SPONSORS[contracts[contract].reward.sponsor], cell));
-      crest.scale.setScalar(CREST.size);
+      const crest = rewardSprite(contracts[contract].reward, CREST.size);
       crest.position.set(x, CREST.y, z + 0.45);
       this.group.add(crest);
     }

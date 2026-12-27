@@ -65,6 +65,11 @@ const PREP_COMMANDS = {
   },
 };
 
+const DESK_COMMANDS = {
+  /** One of the things laid out for a cleared room of a season, by the id of its offer. */
+  takeOffer: ({ rooms }, contestant, { offerId }) => rooms.interactables?.takeFromDesk(contestant, offerId) ?? null,
+};
+
 /** By type. One line for each system that has any. */
 export const COMMANDS = Object.freeze({
   ...PREP_COMMANDS,
@@ -72,6 +77,7 @@ export const COMMANDS = Object.freeze({
   ...LOB_COMMANDS,
   ...SHOW_COMMANDS,
   ...CAREER_COMMANDS,
+  ...DESK_COMMANDS,
   ...PEOPLE_COMMANDS,
   ...BACKSTAGE_COMMANDS,
 });

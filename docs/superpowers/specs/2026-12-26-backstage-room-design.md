@@ -89,7 +89,14 @@ Either way the rule of `2026-12-26-after-the-run-design.md` holds: a choice, not
 - **Leave the building**, on the pause card, goes to the first screen. In a run it is Leave the run, and goes Backstage.
 - **The numbers by class** are at the desk, and those of one class on the card at its mark.
 
+- **There is a door for each of the eight sponsors.** The live game went from four to eight while this was being built, all of
+  them to be picked Backstage. The stage is 25 metres wide for it: six doors upstage and two in the wing. The desk and the clock
+  are down by the footlights, away from all of them.
+
 ## Balance
+
+These are from when a run was eleven rooms on one floor. The section after this has the three-floor run.
+
 
 Runs won by the bot that plays like a person. The first three win 84 to 92 in 100 as measured the same way, so the limit
 of 10 either way is met by all five. The other weapons were run on the first 150 of the same seeds, and the limit is 5.

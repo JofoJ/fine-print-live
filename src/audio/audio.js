@@ -189,7 +189,7 @@ export class AudioSystem {
       'footstep', 'dodge', 'blocked', 'guardBroken', 'enemyWindup', 'enemySwing', 'slimeHop', 'slimeSplit',
       'coinCollected', 'itemPicked', 'itemStarted', 'chestOpened', 'keyCollected', 'keySpawned', 'doorOpened', 'doorUnlocked',
       'doorLocked', 'stairsReached', 'trapTriggered', 'torchRecoil', 'torchSweep', 'bossWindup', 'bossPhase',
-      'roomLive', 'roomCleared', 'shortcutOpened', 'floorCleared', 'liveDrop', 'liveDropLanded',
+      'roomLive', 'roomCleared', 'shortcutOpened', 'floorCleared', 'liveDrop', 'liveDropLanded', 'crateLeft',
       'blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost',
       'revolveWarned', 'revolveTurning', 'revolveSet', 'tideTurning', 'bossEbbed', 'bossReturned',
       'bossWilted', 'bossStirs', 'bossRegrown',

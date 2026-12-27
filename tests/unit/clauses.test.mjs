@@ -8,11 +8,11 @@ import { changeSheet } from '../../src/game/contestants.js';
 import { pickDoor } from '../../src/game/botSeason.js';
 import { houseOf } from '../../src/game/house.js';
 import { fullLook } from '../../src/game/looks.js';
-import { SEASON_STOPS, STOPS, drawSeason, nextRoom, seasonContestant } from '../../src/game/season.js';
+import { SEASON_STOPS, STOPS, drawSeason, floorOf, nextRoom, seasonContestant } from '../../src/game/season.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
-import { arenasFor, buildChamber } from '../../src/world/floors/chambers.js';
+import { arenasFor, buildChamber, isDark } from '../../src/world/floors/chambers.js';
 import { clearIntent } from '../../src/core/intent.js';
 import { killMonsters, local, monstersIn, press, stepFor } from './helpers.mjs';
 
@@ -67,7 +67,7 @@ test('one door of every set is clean, each other has fine print, a price or a ra
       assert.ok(run.contract.clause === null || !clauses.includes(run.contract.clause));
       for (const { clause, monsters, later, reward, inside, premium, price, rated, goal } of contracts) {
         assert.equal(premium, clause || rated ? 1 : price ? (price.kind === 'addendum' ? 2 : 1) : 0);
-        const star = GOALS[goal]?.brings ?? null;
+        const star = GOALS[goal]?.brings?.[floorOf(stop + 1)] ?? null;
         const drawn = inside.split(',').length + (star ? 1 : 0);
         assert.ok(!GOALS[goal]?.clashes.includes(clause), `${goal} with ${clause}`);
         if (clause === null) {
@@ -79,7 +79,7 @@ test('one door of every set is clean, each other has fine print, a price or a ra
         assert.ok(!clashes.includes(reward.kind), `${clause} with ${reward.kind}`);
         assert.equal(monsters.length, drawn + (room.guests ?? 0) + (room.rated ? 1 : 0));
         assert.equal(later.length, room.later ?? 0);
-        assert.ok(!(room.dark && stops[stop + 1] === 'records'), 'that one is dark already');
+        assert.ok(!(room.dark && isDark(stops[stop + 1])), 'that one is dark already');
         if (reward.kind === 'gold') assert.equal(reward.amount % 5, 0);
       }
       run = nextRoom(seed, { ...run, leaving: { seconds: 0, contract: i % contracts.length } });

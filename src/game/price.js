@@ -2,12 +2,12 @@
 // contract as { kind, share } or { kind, amount }, and everyone still standing pays it.
 
 import { changeSheet } from './contestants.js';
-import { ADDENDUM_SLOTS, addendumById } from './content/live/addenda.js';
+import { OWN_PLACES, addendumById } from './content/live/addenda.js';
 import { changeGold } from './pack.js';
 
 /** The Addendum that would be given up: the least rare, and of those the one whose slot comes first. Null with none. */
 export function givenUp({ addenda = {} }) {
-  const held = Object.keys(ADDENDUM_SLOTS).filter((slot) => addenda[slot]).map((slot) => ({ slot, ...addenda[slot] }));
+  const held = Object.keys(OWN_PLACES).filter((slot) => addenda[slot]).map((slot) => ({ slot, ...addenda[slot] }));
   return held.reduce((least, each) => (least && least.rarity <= each.rarity ? least : each), null);
 }
 

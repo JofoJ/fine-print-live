@@ -16,7 +16,7 @@ import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { cardLine, roomLine } from '../../src/shell/fileLines.js';
 import { createSeasonFileStore } from '../../src/shell/seasonFileStore.js';
-import { killMonsters, monstersIn, press } from './helpers.mjs';
+import { killMonsters, monstersIn, press, takeOffer } from './helpers.mjs';
 
 const START = Object.freeze({ cls: 'bouncer', subscribers: 0, skills: { halt_mortal: 0, ward_of_warding: 0 }, addenda: {} });
 const ended = (more = {}) => ({ won: false, stop: 3, arena: 'somewhere', by: 'chair', mayMeet: true, sheet: START, settled: null, ...more });
@@ -36,11 +36,7 @@ function fall(sim, by = monstersIn(sim, 0)[0]) {
   for (let i = 0; i < 900 && sim.game.gameState !== 'results'; i += 1) sim.game.step();
   assert.equal(sim.game.gameState, 'results');
 }
-const taking = (sim, offer) => {
-  Object.assign(sim.me.body, { x: offer.x, z: offer.z, vx: 0, vz: 0 });
-  press(sim, 'interactPressed');
-  sim.game.step();
-};
+const taking = (sim, offer) => takeOffer(sim, offer);
 
 test('a run pays by its subscribers, more for a finish and a Rematch, and the first loss never less than buys something', () => {
   const pay = (file, more) => settle(file, ended(more)).earned.royalties;
@@ -183,6 +179,7 @@ test('a Second Reading swaps what is laid out for another sponsor’s, once', ()
   assert.equal(interactables.offers.length, 4);
   taking(sim, swap);
   assert.equal(interactables.offers.length, 3, 'and there is no second swap');
+  assert.ok(interactables.offers.every(({ x, z, from }) => x === swap.x && z === swap.z && from === swap.redraw.sponsor), 'on the same desk');
   assert.ok(sponsorsOf().every((id) => id === swap.redraw.sponsor && id !== first));
   assert.ok(shut(), 'the doors wait for a choice');
   assert.deepEqual(sim.heard.map(([type]) => type), ['offersRedrawn']);
@@ -267,10 +264,10 @@ test('one door in a run leads to a Rematch, at the first set that can, and nothi
     assert.deepEqual(taken, [1], 'taking it brings no second one');
   }
   assert.deepEqual([...new Set(offered.chair)], [1]);
-  assert.ok(offered.auditor.every((stop) => stop >= 8));
+  assert.ok(offered.auditor.every((stop) => stop === 6));
   assert.deepEqual([...new Set(offered.performance_review)], [STOPS.indexOf('keeper')]);
   assert.deepEqual([...new Set(offered.regional_manager)], [STOPS.indexOf('boss')]);
-  assert.ok(ENCOUNTERS.late.flat().every(mayMeet) && !mayMeet('courier') && !mayMeet(null));
+  assert.ok([1, 2, 3].every((floor) => ENCOUNTERS[floor].late.flat().every(mayMeet)) && !mayMeet('courier') && !mayMeet(null));
 });
 
 test('winning a Rematch pays at the end of the run and closes it', () => {

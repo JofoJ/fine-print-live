@@ -41,6 +41,8 @@ export const MADE_OF = Object.freeze({
   side_order: ['cloth', 'party'],
   mall_cop: ['cloth', 'water'],
   combo_meal: ['cloth', 'party'],
+  cabin_courier: ['cloth', 'paper'],
+  captains_portrait: ['paper', 'wood'],
   // Floor 3, The Fairgrounds
   ticket_taker: ['paper', 'metal'],
   prize_plush: ['plush', 'party'],
@@ -51,6 +53,8 @@ export const MADE_OF = Object.freeze({
   stilt_walker: ['wood', 'cloth'],
   ride_operator: ['machine', 'metal'],
   ringmaster: ['party', 'cloth'],
+  midway_courier: ['cloth', 'tickets'],
+  grand_prize: ['paper', 'plush'],
   // Floor 4, The Archive
   loose_page: ['paper'],
   grimoire: ['paper', 'fire'],

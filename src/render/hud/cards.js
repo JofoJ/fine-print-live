@@ -36,7 +36,7 @@ export function deathLines({ deathCard: { slain, goldLost, roomId }, floorNumber
   if (season) {
     return [
       'YOU HAVE BEEN DOWNED', ...(by ? [byWhom(by)] : []),
-      `ROOM ${season.stop} OF ${season.stops}`, `SLAIN ${slain}`,
+      `FLOOR ${floorNumber}, ROOM ${season.place} OF ${season.places}`, `SLAIN ${slain}`,
     ];
   }
   return [

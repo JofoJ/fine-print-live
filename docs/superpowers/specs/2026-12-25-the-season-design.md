@@ -1,5 +1,8 @@
 # The Season: design
 
+**Changed since:** a run is three floors, with eight sponsors, Endorsements and one desk for each choice. See
+`2026-12-26-three-floors-and-sponsors-design.md`, which wins where the two differ.
+
 Agreed 2026-12-25. A second mode beside the show as it is today, which keeps working unchanged.
 
 A season is a run in the manner of a traditional roguelite: one room at a time, a choice of doors after each,
@@ -232,9 +235,9 @@ rooms and has its own button. With no Encore Addendum it is a plain shockwave th
 | Move | WASD or arrows | Left stick |
 | Attack | J or F | A |
 | Dodge | Space | B |
-| Skills 1 to 4 | K, L, U, I or 1 to 4 | LB, RB, LT, RT |
+| Skills 1 to 4 | K, L, U, I | LB, RB, LT, RT |
 | Potion | Q | X |
-| Gadget | 5 or O | D-pad up |
+| Gadget | O | D-pad up |
 | Interact | E | Y |
 | Encore | R | Y, during a fight |
 | Menus | Arrows, E or Enter, Escape | D-pad or stick, A, B |

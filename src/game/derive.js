@@ -52,7 +52,7 @@ function countedStats(sheet, gear) {
   }));
 }
 
-/** The skill of a One-Trick Contract: key 1 of the first bar, whichever bar is at hand. */
+/** The skill of a One-Trick Contract: the first key of the first bar, whichever bar is at hand. */
 export const trickOf = ({ bar, loadout, spare }) => (bar === 0 ? loadout : spare)[0];
 
 /** Race and classes counted, gear not. */
@@ -192,6 +192,8 @@ export function derive(sheet) {
     odd,
     triggers: listed('triggers'), // what gearPowers.js sets off
     burstType: records.find((perk) => perk.burstType)?.burstType ?? null, // the type of all that goes off, whatever its own
+    burstLeaves: records.find((perk) => perk.burstLeaves)?.burstLeaves ?? null, // the status all that goes off leaves
+    shellMult: product('shellMult'),
     encore: records.findLast((perk) => perk.encore)?.encore ?? PLAIN_ENCORE, // what encore.js does
     // What perkRules.js, the body and the show act on.
     startGauge: added('startGauge'),
@@ -211,6 +213,9 @@ export function derive(sheet) {
     previewRooms: records.some((perk) => perk.previewRooms),
     rollMult: product('rollMult'),
     startEncore: added('startEncore'),
+    encoreRate: product('encoreRate'),
+    interestRate: added('interestRate'),
+    killGold: added('killGold'),
     redraws: added('redraws'),
     standUp: most('standUp'),
     mods: {
@@ -256,6 +261,12 @@ export function derive(sheet) {
       variety: has('loadout'),
       freeRoll: added('freeRoll'),
       pullMult: product('pullMult'),
+      perFoe: added('perFoe'),
+      richDealt: added('richDealt'),
+      foreclose: added('foreclose'),
+      steam: added('steam'),
+      critLeaves: records.find((perk) => perk.critLeaves)?.critLeaves ?? null,
+      shieldHeal: added('shieldHeal'),
     },
     attack,
     perks,

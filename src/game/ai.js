@@ -598,7 +598,7 @@ export class AIController {
         goal: 'loot',
         reason: 'offer',
         key: `offer:${offer.id}`,
-        target: { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.5, interact: true },
+        target: { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.5, interact: !offer.desk, desk: offer.desk },
       };
     }
 
@@ -1730,7 +1730,8 @@ export class AIController {
       this.lastBranch = `nav:${target.kind}`;
       // A press goes to whatever is nearest: with a sign beside what it came for, it has to come nearer.
       const nearer = target.interact && !target.unlock ? floor.interactables?.thingInReach?.(body) : null;
-      if (nearer && Math.hypot(nearer.x - target.x, nearer.z - target.z) > 0.1 && dist > 0.1) {
+      if (target.desk) intent.command = { type: 'takeOffer', offerId: target.id };
+      else if (nearer && Math.hypot(nearer.x - target.x, nearer.z - target.z) > 0.1 && dist > 0.1) {
         moveX = dx / dist;
         moveZ = dz / dist;
       } else if (target.interact || target.unlock) wantInteract = true;

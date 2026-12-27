@@ -11,7 +11,7 @@ import { musicScene, placeScene } from './audio/scene.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
-import { nextRoom } from './game/season.js';
+import { floorOf, nextRoom } from './game/season.js';
 import { laidOver } from './game/readyMade.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
@@ -353,9 +353,9 @@ const CARD_FROM = 0.67;
 /** The labels over the combatants and the machines, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
   const reading = atHand()?.way === 'out'; // The contract's card is up, and covers the right of the screen.
-  return [...addRiderNames(partnerView.addNames(combatLabels(combat)), sim.floor.enemies.enemies), ...addSignName(signs(), sim.floor.interactables.sign, game.localId)].filter((label) => !isHidden(label)).map(({ x, y, z, lines, kept }) => {
+  return [...addRiderNames(partnerView.addNames(combatLabels(combat)), sim.floor.enemies.enemies), ...addSignName(signs(), sim.floor.interactables.sign, game.localId)].filter((label) => !isHidden(label)).map(({ x, y, z, lines, kept, pays }) => {
     const point = projectPoint(x, y, z);
-    const label = { x: point.x, y: 1 - point.y, lines };
+    const label = { x: point.x, y: 1 - point.y, lines, ...(pays ? { pays } : {}) };
     return kept ? { ...keptInView(label), kept } : label;
   }).filter(({ x, kept }) => !(reading && kept && x > CARD_FROM));
 }
@@ -551,7 +551,6 @@ function showHour(isNew = false) {
 
 /** Swap everything drawn for the floor the sim has just loaded. */
 function showFloor() {
-  const sameLook = Boolean(game.season) && floor?.dungeon?.theme.look === sim.floor.dungeon.theme.look;
   clearFloorView();
   floor = sim.floor;
   floorView = floor.fixture ? buildFixtureView(floor) : buildDungeonView(floor);
@@ -615,8 +614,13 @@ function showFloor() {
   poseHeroRig(0, 0);
   cameraFollow.snapTo(body.x, body.z);
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
-  darkReady = sameLook && darkReady; // Every room of a season has the same theme, once out of Backstage.
-  fightReady = sameLook && fightReady;
+  // Every room on a floor of a season has the same theme, and what was made ready for one does for the next.
+  const theme = game.season && floor.dungeon?.theme;
+  if (!theme || theme !== readyFor) {
+    darkReady = false;
+    fightReady = false;
+  }
+  readyFor = theme;
   // A season can be dark in any room of it, whether or not this one is.
   pipeline.shelf.floorUp(game.season || floor.dungeon?.rooms.some(({ dark }) => dark) ? (fn) => lighting.inTheDark(fn) : null);
   updateActiveLighting();
@@ -637,6 +641,7 @@ function showSeenRooms({ snap = false } = {}) {
  * somebody was quicker, they are asked for all at once when a dark room is near. Not before, as it is
  * slow work where there is no graphics card.
  */
+let readyFor = null; // the theme the two below are of, in a season
 let darkReady = false;
 let fightReady = false;
 const DARK_NEAR = 10;
@@ -943,6 +948,7 @@ game.registerAction('testStop', ({ stop = 1 } = {}) => {
   while (game.season.stop + 1 < Math.min(stop, game.season.stops.length)) {
     game.season = nextRoom(game.runSeed, { ...game.season, leaving: { seconds: 0, contract: 0 } });
   }
+  game.floorNumber = floorOf(game.season.stop);
   return sim.restartFloor();
 });
 /** The clock on a season's run, begun if there is none, with so many seconds `left`. */
