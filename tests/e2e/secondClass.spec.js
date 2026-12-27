@@ -67,7 +67,7 @@ for (const [width, height, text] of [[375, 812, 'large'], [1280, 720, 'normal'],
     await expect(page.locator('.list h3')).toHaveCount(4);
     await expect(page.locator('.list h3').first()).toContainText('Just learned');
     const taught = (await focused(page)).replace('skill-', '');
-    await page.keyboard.press('Digit2');
+    await page.keyboard.press('KeyL');
     await expect.poll(async () => (await me(page)).spare[1]).toBe(taught);
 
     // From the second bar the way down leads to laying it all out.

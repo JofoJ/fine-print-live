@@ -180,7 +180,7 @@ test('the practice room casts from the keys', async ({ page }) => {
   const diag = await openTestRoom(page, { seed: 'practice' });
   const bar = ['BUDGET FIREBALL', 'LOCALIZED WEATHER', 'SECONDHAND LIGHTNING', 'POINTY END'];
   expect((await skillBar(page)).map(({ name }) => name)).toEqual(bar);
-  expect((await skillBar(page)).map(({ key }) => key)).toEqual(['1', '2', '3', '4']);
+  expect((await skillBar(page)).map(({ key }) => key)).toEqual(['K', 'L', 'U', 'I']);
 
   const shockDummy = () => page.evaluate(() => window.__game.telemetry().combat.targets
     .find(({ name }) => name === 'WEAK TO SHOCK'));
@@ -189,7 +189,7 @@ test('the practice room casts from the keys', async ({ page }) => {
   await page.evaluate(({ x, z }) => window.__game.act('testPlaceHero', { x: x - 2, z, facing: Math.PI / 2 }), before);
 
   // A press waits for the next step, which `advance` takes at once.
-  await page.keyboard.press('Digit2');
+  await page.keyboard.press('KeyL');
   const rain = await page.evaluate(() => {
     window.__game.act('advance', { seconds: 0.6 });
     return window.__game.telemetry();
@@ -200,7 +200,7 @@ test('the practice room casts from the keys', async ({ page }) => {
   expect(rain.hud.skills.map(({ cooldown }) => cooldown)).toEqual([null, expect.stringMatching(/^\d\.\d$/), null, null]);
   expect(rain.hud.visibleText).toContain(rain.hud.skills[1].cooldown);
 
-  await page.keyboard.press('Digit3');
+  await page.keyboard.press('KeyU');
   const text = await page.evaluate(() => {
     window.__game.act('advance', { seconds: 0.5 });
     return window.__game.telemetry().hud.visibleText;
@@ -319,7 +319,7 @@ test('the practice room opens as the race, class, level, gear and monsters in th
     .find(({ name }) => name === 'WEAK TO SHOCK'));
   const before = await shockDummy();
   await page.evaluate(({ x, z }) => window.__game.act('testPlaceHero', { x: x - 2, z, facing: Math.PI / 2 }), before);
-  await page.keyboard.press('Digit1');
+  await page.keyboard.press('KeyK');
   await page.evaluate(() => window.__game.act('advance', { seconds: 1 }));
   expect((await shockDummy()).hp).toBeLessThan(before.hp);
   assertClean(diag);

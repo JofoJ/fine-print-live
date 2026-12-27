@@ -52,7 +52,7 @@ function countedStats(sheet, gear) {
   }));
 }
 
-/** The skill of a One-Trick Contract: key 1 of the first bar, whichever bar is at hand. */
+/** The skill of a One-Trick Contract: the first key of the first bar, whichever bar is at hand. */
 export const trickOf = ({ bar, loadout, spare }) => (bar === 0 ? loadout : spare)[0];
 
 /** Race and classes counted, gear not. */

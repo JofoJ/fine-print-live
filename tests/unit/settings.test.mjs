@@ -38,6 +38,24 @@ test('what is stored and makes no sense is passed over', () => {
   assert.equal(new Set(codesOf(keys)).size, codesOf(DEFAULT_KEYS).length, 'a key stored twice does one thing');
 });
 
+test('keys kept from when the skills were on the digits move with them, but for what the player had moved', () => {
+  const old = { ...DEFAULT_KEYS, skill1: ['Digit1'], skill2: ['Digit2'], skill3: ['Digit3'], skill4: ['Digit4'], gadget: ['Digit5'] };
+  const kept = (keys) => storageOf(JSON.stringify({ keys }));
+  const now = (storage) => createSettings({ storage }).now.keys;
+  assert.deepEqual(now(kept({ ...old, map: ['KeyG'] })), { ...DEFAULT_KEYS, map: ['KeyG'] });
+  // Where the new key is in use already, or the skill was somewhere else, all is as they left it.
+  assert.deepEqual(now(kept({ ...old, dodge: ['KeyL'], skill3: ['KeyZ'] })), { ...DEFAULT_KEYS, dodge: ['KeyL'], skill2: ['Digit2'], skill3: ['KeyZ'] });
+  assert.deepEqual(now(kept({ ...old, skill1: ['Digit2'], skill2: ['Digit1'] })).skill1, ['Digit2']);
+  // Whoever puts a skill on a digit from here on finds it there next time, whatever else they had kept.
+  for (const storage of [storageOf(), kept(old)]) {
+    const settings = createSettings({ storage });
+    settings.set({ keys: rebind(settings.now.keys, 'skill1', 0, 'Digit1') });
+    assert.deepEqual(now(storage).skill1, ['Digit1']);
+    createSettings({ storage }).set({ text: 'large' });
+    assert.deepEqual(now(storage).skill1, ['Digit1']);
+  }
+});
+
 test('a taken key swaps the two, and no action is ever left without one', () => {
   const keys = rebind(DEFAULT_KEYS, 'dodge', 0, 'KeyE');
   assert.deepEqual([keys.dodge, keys.interact], [['KeyE'], ['Space']]);
@@ -59,9 +77,9 @@ test('the keys the browser and the menus need are nobody\'s', () => {
 
 test('what shows a key shows the one in use', (t) => {
   t.after(() => useKeys(DEFAULT_KEYS));
-  assert.deepEqual([namesFor('moves'), namesFor('attacks'), namesFor('skills')], [['W', 'A', 'S', 'D'], ['J', 'Click'], ['1', '2', '3', '4']]);
+  assert.deepEqual([namesFor('moves'), namesFor('attacks'), namesFor('skills')], [['W', 'A', 'S', 'D'], ['J', 'Click'], ['K', 'L', 'U', 'I']]);
   useKeys(rebind(rebind(DEFAULT_KEYS, 'interact', 0, 'Space'), 'skill3', 0, 'ShiftLeft'));
-  assert.deepEqual([actionOf('Space'), actionOf('KeyE'), actionOf('Digit3')], ['interact', 'dodge', undefined]);
+  assert.deepEqual([actionOf('Space'), actionOf('KeyE'), actionOf('KeyU')], ['interact', 'dodge', undefined]);
   assert.deepEqual([nameFor('interact'), nameFor('skill3'), shortNameFor('skill3')], ['Space', 'Shift', 'SHF']);
 });
 

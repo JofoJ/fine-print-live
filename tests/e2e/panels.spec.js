@@ -53,7 +53,7 @@ test('Tab opens the sheet, a click and a key fill slots, and Esc shuts it', asyn
   await expect(prep.locator(`[data-skill="${spare[0]}"]`)).toHaveAttribute('aria-pressed', 'true');
 
   await prep.locator(`[data-skill="${spare[1]}"]`).focus();
-  await page.keyboard.press('Digit1');
+  await page.keyboard.press('KeyK');
   await expect.poll(async () => (await me(page)).loadout[0]).toBe(spare[1]);
 
   await page.keyboard.press('Escape');

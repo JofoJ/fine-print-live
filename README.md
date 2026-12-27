@@ -73,11 +73,11 @@ You have control as soon as the floor starts. Adding `?ai=1` to the address lets
 | Move (screen-relative) | `WASD` or arrow keys | Left stick or D-pad |
 | Attack the way you face (3-hit combo) | `J`, `F` or left mouse button | Button 0 (A / Cross) |
 | Dodge roll | `Space` | Button 1 (B / Circle) |
-| Cast a skill the way you face, onto the nearest foe ahead | `1` to `4`; in The Season also `K`, `L`, `U`, `I` | Buttons 4 to 7 (the shoulders and triggers) |
+| Cast a skill the way you face, onto the nearest foe ahead | `K`, `L`, `U`, `I` | Buttons 4 to 7 (the shoulders and triggers) |
 | Swap to your other four skills, in a fight too | `R` | Button 11 (press the right stick) |
 | Drink potion | `Q` | Button 2 (X / Square) |
 | Interact: open a door or a crate | `E` | Button 3 (Y / Triangle) |
-| Use the gadget on the belt | `5`; in The Season also `O` | Button 10 (press the left stick); in The Season also D-pad up |
+| Use the gadget on the belt | `O` | Button 10 (press the left stick); in The Season also D-pad up |
 | Encore, in a fight of The Season | `R` | Button 3 (Y / Triangle) |
 | Skills, gear and belt | `Tab` | Button 8 (Select / Create) |
 | Pause | `Escape` | Button 9 (Start / Options) |
@@ -91,13 +91,13 @@ A controller has to be plugged in and one button pressed before a browser tells 
 
 A door opens only when you press `E` at it. The Curtain then hangs in the doorway of a room with monsters in it: you can walk in through it, but not back out. Walking in starts the fight, and the doors stay barred until the room is clear. One door is locked, and a monster on the floor has the key.
 
-Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. Hold the mouse over a skill on the bar to read its name, and its level from 2 on. A new contestant knows Pointy End on `1` and Walk It Off on `2`. Some races start with a third skill on `3`, which the race screen names. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
+Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. Hold the mouse over a skill on the bar to read its name, and its level from 2 on. A new contestant knows Pointy End on `K` and Walk It Off on `L`. Some races start with a third skill on `U`, which the race screen names. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
 
 ## Practice room
 
 Add `?fixture=test-room` to the address for a closed room with five dummies, two of them with a weakness and one with a resistance. There MP refills by itself, every skill is available unless the address says who you are (below), and a dead dummy stands up again after 3 seconds. It skips the screens as `?guest=1` does, so it also works from disk.
 
-`&loadout=a,b,c,d` picks the skills on `1` to `4` by id, for example:
+`&loadout=a,b,c,d` picks the skills on `K`, `L`, `U` and `I` by id, for example:
 
 ```
 fine-print-live.html?fixture=test-room&loadout=bolt_from_the_blue,sudden_floor,gravity_assist,phase_step

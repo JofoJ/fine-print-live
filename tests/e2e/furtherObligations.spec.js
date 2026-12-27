@@ -30,13 +30,15 @@ async function sign(page) {
   }).toPass();
 }
 
+const SKILL_KEYS = ['KeyK', 'KeyL', 'KeyU', 'KeyI'];
+
 /** A skill of each contract by turns, each from the bar it is on, until the page has seen the glow of both. */
 async function countersign(page, i, { cls, second }) {
   const glows = new Set();
   await page.bringToFront();
   const [mine, taught] = (({ loadout, spare }) => [loadout.findIndex((id) => SKILLS[id]?.cls === cls), spare.findIndex((id) => SKILLS[id]?.cls === second)])((await stateOf(page)).contestants[i]);
   await expect(async () => {
-    for (const key of [`Digit${mine + 1}`, 'KeyR', `Digit${taught + 1}`, 'KeyR']) {
+    for (const key of [SKILL_KEYS[mine], 'KeyR', SKILL_KEYS[taught], 'KeyR']) {
       await page.keyboard.press(key, { delay: 60 });
       await page.waitForTimeout(350);
       const glow = (await stateOf(page)).contestants[i].countersign;

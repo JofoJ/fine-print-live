@@ -66,7 +66,7 @@ for (let part = 0; part < PARTS; part += 1) {
   test(`every skill can be used and drawn, part ${part + 1} of ${PARTS}`, async ({ page }) => {
     const diag = await openReady(page);
     const { unused, drawing, built } = await useAll(page, skills.filter((_, index) => index % PARTS === part).map((id) => ({
-      id, code: 'Digit1', health: 30, command: { type: 'setLoadout', slots: [id, null, null, null] },
+      id, code: 'KeyK', health: 30, command: { type: 'setLoadout', slots: [id, null, null, null] },
     })));
     expect(drawing).toBe(true);
     expect(unused).toEqual([]);
@@ -79,7 +79,7 @@ test('every item on the belt can be used and drawn', async ({ page }) => {
   const diag = await openReady(page);
   // One that would change nothing, such as a cure with nothing to cure, is rightly refused.
   const { unused, drawing, built } = await useAll(page, belt.map(({ id, use }) => ({
-    id, code: use === 'gadget' ? 'Digit5' : 'KeyQ', health: 30,
+    id, code: use === 'gadget' ? 'KeyO' : 'KeyQ', health: 30,
     command: { type: 'setBelt', restorative: use === 'gadget' ? 'stale_bagel' : id, gadget: use === 'gadget' ? id : null },
   })));
   expect(drawing).toBe(true);
