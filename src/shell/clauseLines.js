@@ -198,6 +198,17 @@ export const CLAUSE_LINES = Object.freeze({
   'bossLive.the_perennial': ['{monster} is in flower, {name}. It has five beds and only needs one. The lamps are over there.'],
   bossWilted: ['{monster} has died, {name}, as it does each year. It has reserved another bed. It cannot use one with a light on.'],
   bossRegrown: ['{monster} is back. This is what the word means, {name}. Clause did look it up.'],
+  // Floor 14, whose Cook looks in, the first time of each: cookLines.js.
+  cookLooks: ['That was the Cook. She is not with the show. What she sees, she puts back on the board. She does not look under things.'],
+  'cookLooks.back': ['{name} was in the open, and has been put back. No harm was meant. There is room for two under most of the crockery.'],
+  'cookLooks.served': ['She saw them, {name}, and did not see you. They are served, and will be soft until they wake. Grace is optional.'],
+  pieceOff: ['A piece of {monster} is on the cloth. Any blow will clear it. Do see to it before somebody tidier does.'],
+  piecesBack: ['The Cook has tidied up. What was on the cloth is back on {monster}, which feels a good deal better.'],
+  secondHelping: ['{monster} is up. This is what the name was for. It cannot be sent back, {name}, and there is no third.'],
+  'bossLive.resident_mouse': ['{monster} wants to know who let you in, {name}. He has been a tenant for years. We have yet to see a lease.'],
+  'bossCleared.resident_mouse': ['{monster} has vacated the Dresser. His deposit was a piece of cheese. There are some deductions.'],
+  'bossLive.second_helping': ['Dinner is {monster}, {name}. It has been looked forward to. Whatever comes off it, do not leave it lying about.'],
+  'bossCleared.second_helping': ['The table is clear, {name}. Clause has looked under the cloth. Somebody will be in shortly to sit down.'],
   noticeServed: [
     'Notice of Possession: {green} and {other}. Objections are made in person, and so in one place at a time.',
     'Possession is sought of {green} and {other}. Objections are heard standing up, on the grass.',
@@ -245,6 +256,7 @@ export const CLAUSE_LINES = Object.freeze({
   pass_door: ['The Pass Door is open. Art may now mingle with the public, at its own risk.'],
   sluice: ['The Sluice is open, and will stay open. The Oracle saw it coming and still did not duck.'],
   tool_room: ['The Tool Room is open. The Head Gardener was going to come out and thank you, and has thought better of it.'],
+  dresser: ['The Dresser is open. Four courses have been served, and nobody has said a word about the washing-up.'],
   crew_stairs: ['The Crew Stairs are open. They are quicker, and were never mentioned.'],
   inner_hatch: ['The Inner Hatch is open. It is the shortest way back, and the only thing up here that is straight.'],
   floorHalfWon: [

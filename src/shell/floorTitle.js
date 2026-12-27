@@ -20,6 +20,7 @@ const FEET = Object.freeze({
   11: 'Down is at your discretion. So is the landing.',
   12: 'The lease has ended. Nobody has left.',
   13: 'Please keep to the path. There was a path.',
+  14: 'Dinner is at eight. You are early.',
 });
 
 export function createFloorTitle(parent) {

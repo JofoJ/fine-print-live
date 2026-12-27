@@ -94,6 +94,14 @@ const DOORS = {
     ]),
     glow: leaves(width, (x, w) => faces((z) => box(0x9cf0b8, [w - 0.4, 0.03, 0.02], [x, 1.94, z * 1.06]))),
   }),
+  // Two crackers, on hinges of string. They are changed when they are eaten.
+  kitchen: (width) => ({
+    solid: leaves(width, (x, w) => [
+      box(0xe4bc78, [w - 0.02, 2, THICK * 0.8], [x, 1, 0]), ...[0.02, 1.98].map((y) => box(0xc08a48, [w - 0.02, 0.08, THICK], [x, y, 0])), ...[-0.5, 0.5].map((by) => box(0xc08a48, [0.08, 2, THICK], [x + by * (w - 0.1), 1, 0])),
+      ...[0.4, 0.8, 1.2, 1.6].flatMap((y) => [-0.24, 0, 0.24].flatMap((by) => faces((z) => box(0x9a6a34, [0.07, 0.07, 0.02], [x + by * w, y, z * 0.86])))), ...faces((z) => box(0x2f5fa8, [0.06, 0.28, 0.05], [x - Math.sign(x || 1) * w * 0.38, 1, z * 1.05])),
+    ]),
+    glow: leaves(width, (x, w) => faces((z) => box(0xffd890, [w - 0.4, 0.03, 0.02], [x, 1.86, z * 0.95]))),
+  }),
   // Scenery, like the rest: a door that was painted on, and then cut out.
   backstage: (width) => ({
     solid: leaves(width, (x, w) => [
@@ -258,6 +266,14 @@ const STAIRS = {
       box(0x3f6a52, [2.0, 0.12, 0.14], [0, 2.2, -0.95]), ...[-0.8, -0.4, 0, 0.4, 0.8].flatMap((x, i) => [ball(i % 2 ? 0x4c8a48 : 0x2f6238, 0.2, [x, 2.26 + (i % 2) * 0.06, -0.93], [1.2, 0.7, 0.9]), ball([0xf2708a, 0xf4c84c, 0xe8e4f4][i % 3], 0.06, [x + 0.08, 2.32, -0.78])]), box(0xeee6cc, [0.66, 0.24, 0.02], [0, 1.9, -0.88]),
     ],
     glow: [box(0x9cf0b8, [1.5, 0.03, 0.02], [0, 0.62, -0.9]), box(0x2f8a58, [0.05, 0.14, 0.02], [0, 1.93, -0.865]), ...[-0.7, 0.7].map((turn) => box(0x2f8a58, [0.05, 0.1, 0.02], [-Math.sign(turn) * 0.035, 1.87, -0.865], [0, 0, turn])), ...[-0.92, 0.92].map((x) => ball(0xffd48a, 0.08, [x, 0.98, 0.85]))],
+  }),
+  // Under the edge of the plate: a hole in the cloth, hemmed, by somebody who is an inch high and neat.
+  kitchen: () => ({
+    solid: [
+      ...well(0xe8e2d4, 0xc8c0b0), ...[-0.92, 0.92].flatMap((x) => [box(0xc4ccd2, [0.16, 2.2, 0.1], [x, 1.1, -0.95]), ...[-0.055, 0, 0.055].map((by) => box(0xc4ccd2, [0.035, 0.5, 0.05], [x + by, 2.4, -0.95])), box(0xe8cc98, [0.07, 0.9, 0.07], [x, 0.45, 0.85]), ball(0xc8402e, 0.1, [x, 0.95, 0.85]), rod(0xf0e2bc, 0.025, 1.8, [x, 0.86, -0.05], [Math.PI / 2, 0, 0])]),
+      box(0xf4ecd6, [1.6, 0.5, 0.04], [0, 1.9, -0.94]), box(0x2f5fa8, [1.44, 0.03, 0.01], [0, 2.08, -0.915]),
+    ],
+    glow: [box(0xffd890, [1.5, 0.03, 0.02], [0, 0.62, -0.9]), box(0x3a64a0, [0.05, 0.2, 0.02], [0, 1.92, -0.915]), ...[-0.7, 0.7].map((turn) => box(0x3a64a0, [0.05, 0.13, 0.02], [-Math.sign(turn) * 0.04, 1.84, -0.915], [0, 0, turn])), ...[-0.92, 0.92].map((x) => ball(0xffd48a, 0.07, [x, 1.09, 0.85]))],
   }),
   // Behind the throne, where there was always a draught. The lease comes up out of it.
   eviction: () => ({

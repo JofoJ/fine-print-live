@@ -38,7 +38,9 @@ test('every piece of furniture is drawn, on the tiles it covers', () => {
         const [halfX, halfZ] = [(prop.width ?? 1) / 2 + 0.35, (prop.depth ?? 1) / 2 + 0.35]; // Leaves and lids may hang over.
         // A sideways tree leans over the floor beside it, higher than anybody's head.
         if (prop.type !== 'sidewaysTree') assert.ok(min.x >= -halfX && max.x <= halfX && min.z >= -halfZ && max.z <= halfZ, `${prop.type} is too big`);
-        assert.ok(min.y >= -0.1 && max.y < 3.4, `${prop.type} height`);
+        // Two things on the Dinner Table are a giant's. Where they may stand, kitchenFloor.test.mjs says.
+        const tallest = ['tableCandle', 'waterGlass'].includes(prop.type) ? 5.4 : 3.4;
+        assert.ok(min.y >= -0.1 && max.y < tallest, `${prop.type} height`);
       }
     }
   }
@@ -167,7 +169,7 @@ test('every look and every style of room is made of materials that there are', (
       if (room?.style) assert.ok(look.styles[room.style], room.style);
       const { wall, upper, cap, floor, edge, every } = styleOf(look, room);
       [wall, upper, cap, floor].forEach(known);
-      assert.ok(['wall', 'rail', 'fence', 'glassRail', 'hedgeRow', 'battlement', 'parapet'].includes(edge) && every >= 1);
+      assert.ok(['wall', 'rail', 'fence', 'glassRail', 'hedgeRow', 'battlement', 'parapet', 'cocktailSticks', 'clothHem'].includes(edge) && every >= 1);
     }
     known(look.corridor);
     if (look.around) known(look.around.material);

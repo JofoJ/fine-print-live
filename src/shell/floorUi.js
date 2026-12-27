@@ -26,6 +26,7 @@ import { milestoneOf, tallyOf } from '../render/boardView.js';
 import { createBossHint, hintFor } from './bossHint.js';
 import { CLAUSE_LINES } from './clauseLines.js';
 import { createClauseStrip } from './clauseStrip.js';
+import { COOK_EVENTS, cookLines } from './cookLines.js';
 import { el } from './dom.js';
 import { contractDue, deskFloor } from '../game/careers.js';
 import { roomLine } from './fileLines.js';
@@ -195,6 +196,12 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   for (const type of GROWTH_EVENTS) {
     game.events.on(type, (event) => {
       const line = growthLine(type, event, game.contestants);
+      if (line) sayOnce(line.event, line.vars);
+    });
+  }
+  for (const type of COOK_EVENTS) {
+    game.events.on(type, (event) => {
+      const line = cookLines(type, event, game.contestants).find(({ event: about }) => !heard.has(about));
       if (line) sayOnce(line.event, line.vars);
     });
   }

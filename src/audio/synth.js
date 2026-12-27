@@ -51,6 +51,21 @@ export const VOICES = Object.freeze({
   }],
   // A wet finger, round and round the rim.
   glass: [{ partials: [1, 0.05, 0.22, 0, 0.05], attack: 0.07, decay: 1.2, sustain: 0.75, release: 0.5, detune: [-3, 3], tremolo: { rate: 3.1, depth: 0.3 } }],
+  // A kitchen: somebody with her mouth shut, a string plucked on a box, a copper pan, a spoon on a glass, and a kettle.
+  hum: [{ partials: [1, 0.42, 0.1, 0.03], attack: 0.07, decay: 1, sustain: 0.85, release: 0.14, drift: 9, vibrato: { rate: 5, cents: 14 } }],
+  pluck: [
+    { partials: [1, 0.6, 0.35, 0.2, 0.1], attack: 0.003, decay: 0.24, sustain: 0.05, release: 0.08 },
+    { partials: [0, 0, 0, 0, 0.25, 0.2], attack: 0.001, decay: 0.03, sustain: 0, release: 0.02 },
+  ],
+  copper: [
+    { partials: [1, 0.2, 0.3, 0, 0.14], attack: 0.002, decay: 0.26, sustain: 0.04, release: 0.12, detune: [-4, 5] },
+    { partials: [0, 0, 0, 0, 0, 0.2, 0, 0.25], attack: 0.001, decay: 0.05, sustain: 0, release: 0.03 },
+  ],
+  spoon: [
+    { partials: [1, 0, 0, 0.12], attack: 0.001, decay: 0.42, sustain: 0, release: 0.25, detune: [-2, 3] },
+    { partials: [0, 0, 0, 0, 0.35], attack: 0.001, decay: 0.03, sustain: 0, release: 0.02 },
+  ],
+  kettle: [{ partials: [1, 0.06, 0.12], attack: 0.3, decay: 1, sustain: 0.9, release: 0.3, detune: [-9, 6], vibrato: { rate: 7.3, cents: 12 } }],
   horn: [{ partials: [1, 0.9, 0.75, 0.6, 0.45, 0.35, 0.25, 0.2, 0.12], attack: 0.09, decay: 1, sustain: 0.9, release: 0.3, detune: [-8, 7] }],
 });
 
@@ -67,6 +82,10 @@ export const DRUMS = Object.freeze({
   conga: { seconds: 0.18, from: 255, to: 205, tone: 1, noise: 0.08, low: 3000, high: 500, decay: 0.05 },
   tumba: { seconds: 0.22, from: 178, to: 145, tone: 1, noise: 0.06, low: 2500, high: 400, decay: 0.07 },
   drip: { seconds: 0.11, from: 760, to: 1500, tone: 0.9, noise: 0.02, low: 6000, high: 600, decay: 0.028 },
+  // A copper pot and a wooden spoon, a knife on a board, and a lid put down.
+  pot: { seconds: 0.26, from: 262, to: 186, tone: 1, noise: 0.12, low: 3200, high: 400, decay: 0.075 },
+  board: { seconds: 0.07, from: 690, to: 450, tone: 0.9, noise: 0.4, low: 5200, high: 900, decay: 0.015 },
+  lid: { seconds: 1.1, from: 1330, to: 1310, tone: 0.22, noise: 0.6, low: 8500, high: 2600, decay: 0.3, square: true },
   crash: { seconds: 1.3, from: 0, to: 0, tone: 0, noise: 0.8, low: 9500, high: 3200, decay: 0.38 },
 });
 

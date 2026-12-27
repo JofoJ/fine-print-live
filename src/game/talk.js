@@ -107,6 +107,13 @@ export function answersOf(group, facts) {
   return (group?.answers ?? []).flatMap((answer, choice) => (mayGive(answer, facts) ? [{ choice, text: answer.text }] : []));
 }
 
+/**
+ * What a sign says that tells how things stand, as lines: each is a list of parts, a text or { when, line, else },
+ * which is `line` while its condition holds. For the menu of Floor 14, whose courses are crossed off it.
+ */
+export const wordsNow = (now, facts) => now.map((parts) => (
+  parts.map((part) => (typeof part === 'string' ? part : holds(part.when, facts) ? part.line : part.else)).join(' ')));
+
 /** A line with the listener's name in it, where it asks for one. */
 export const spoken = (line, name) => line.replaceAll('{name}', name ?? 'contestant');
 

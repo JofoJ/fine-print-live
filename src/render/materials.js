@@ -294,6 +294,32 @@ export const MESH_DEFINITIONS = Object.freeze({
   gardenHull: { mapKey: 'stationHull', color: 0x7ca890, roughness: 0.7, metalness: 0.1 },
   /** The sky, which is on every side of a ship, and so is under this one too. */
   shipStars: { mapKey: 'starfield', emissiveMapKey: 'starfield', emissive: 0xc8d8e8, roughness: 1, metalness: 0 },
+  // The Giant's Kitchen. The floors are pale and even: monsters there are strong in colour, and a warning is red.
+  worktopBoards: { mapKey: 'kitchenBoards', color: 0xb8a68e, roughness: 0.85, metalness: 0 },
+  binBoards: { mapKey: 'kitchenBoards', color: 0xc4ac88, roughness: 0.85, metalness: 0 },
+  rackBoards: { mapKey: 'kitchenBoards', color: 0xb49c84, roughness: 0.85, metalness: 0 },
+  drawerBaize: { mapKey: 'kitchenLinen', color: 0x8ca49a, roughness: 1, metalness: 0 },
+  recipePage: { mapKey: 'kitchenRecipe', color: 0xb8b0a0, roughness: 1, metalness: 0 },
+  drainingGrooves: { mapKey: 'kitchenGrooves', color: 0xa8b4b4, roughness: 0.4, metalness: 0.05 },
+  hobEnamel: { mapKey: 'kitchenGlaze', color: 0xa4a2a0, roughness: 0.4, metalness: 0 },
+  bowlGlaze: { mapKey: 'kitchenGlaze', color: 0xb0b8bc, roughness: 0.4, metalness: 0 },
+  coldGlass: { mapKey: 'kitchenGlaze', color: 0x9cb4bc, roughness: 0.4, metalness: 0 },
+  caddyFoil: { mapKey: 'kitchenLinen', color: 0xb8a884, roughness: 0.5, metalness: 0.1 },
+  dresserBoards: { mapKey: 'kitchenBoards', color: 0x9cacac, roughness: 0.8, metalness: 0 },
+  tableCloth: { mapKey: 'kitchenDamask', color: 0xb8b4ac, roughness: 1, metalness: 0 },
+  binWall: { mapKey: 'kitchenEnamel', color: 0xe0d4b4, roughness: 0.4, metalness: 0 },
+  rackWall: { mapKey: 'kitchenBoards', color: 0xb07c4c, roughness: 0.85, metalness: 0 },
+  drawerSide: { mapKey: 'kitchenBoards', color: 0xb8926a, roughness: 0.85, metalness: 0 },
+  spineWall: { mapKey: 'kitchenSpines', roughness: 0.85, metalness: 0 },
+  sinkWall: { mapKey: 'kitchenEnamel', color: 0xd8e0e0, roughness: 0.4, metalness: 0 },
+  hobWall: { mapKey: 'kitchenEnamel', color: 0x707078, roughness: 0.4, metalness: 0.05 },
+  willowWall: { mapKey: 'kitchenWillow', roughness: 0.4, metalness: 0 },
+  coldWall: { mapKey: 'kitchenEnamel', color: 0xb4d4e0, roughness: 0.4, metalness: 0 },
+  caddyWall: { mapKey: 'kitchenTin', roughness: 0.4, metalness: 0.1 },
+  dresserWall: { mapKey: 'kitchenBoards', color: 0x6c98b0, roughness: 0.8, metalness: 0 },
+  chinaTrim: { color: 0xdcd6c6, roughness: 0.4, metalness: 0 },
+  copperTrim: { color: 0xb8683a, roughness: 0.45, metalness: 0.2 },
+  quarryTiles: { mapKey: 'kitchenQuarry', color: 0x8c7c70, roughness: 0.9, metalness: 0 },
   weedTrim: { color: 0x5e7c66, roughness: 0.6, metalness: 0 },
   saltTrim: { color: 0xe2e8dc, roughness: 0.9, metalness: 0 },
   leafTrim: { color: 0x8a6c38, roughness: 0.45, metalness: 0.2 },
@@ -329,6 +355,10 @@ export const BASIC_DEFINITIONS = Object.freeze({
   /** What a pod gives, and what a spore does. */
   podGlow: {
     mapKey: 'lampGlow', color: 0x58d088, transparent: true, opacity: 0.36, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  },
+  /** The sun, through the window over the sink, wherever on the floor it gets to. */
+  sunPatch: {
+    mapKey: 'kitchenSun', color: 0xffc070, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   },
   sporeGlow: {
     mapKey: 'lampGlow', color: 0x5ab0f0, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,

@@ -156,6 +156,16 @@ export const MADE_OF = Object.freeze({
   the_dimmer: ['cloth', 'glass'],
   head_gardener: ['machine', 'clay'],
   the_perennial: ['leaves', 'party'],
+  // Floor 14, The Giant's Kitchen
+  knighted_silverfish: ['metal', 'wood'],
+  larder_moth: ['cloth', 'plush'],
+  loose_peppercorn: ['stone', 'fire'],
+  unset_jelly: ['food', 'glass'],
+  unattached_lid: ['metal'],
+  bitter_gingerbread: ['food', 'party'],
+  overworked_whisk: ['metal', 'plush'],
+  resident_mouse: ['plush', 'metal'],
+  second_helping: ['food', 'clay'],
 });
 
 const slugOf = (name) => name.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, '_');

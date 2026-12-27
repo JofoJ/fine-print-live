@@ -206,6 +206,31 @@ test('every layer of a sound is heard, and a crowded fight is not a wall of nois
   assert.ok(!(soundCounts.footstep > 0), 'nobody hears a footstep in that');
 });
 
+test('the Cook is heard however much else is going on, and the music goes down with each of her steps', () => {
+  const { audio, game, wait } = listen();
+  for (let i = 0; i < 40; i += 1) {
+    wait(0.1);
+    game.events.emit('kill', { type: 'fire', kind: 'intern', x: 0, z: 0 });
+  }
+  const ducks = [];
+  audio.music = { duck: (share, seconds) => ducks.push([share, seconds]) };
+  const steps = [4, 3.35, 2.7, 2.05, 1.4, 0.75];
+  steps.forEach((seconds, i) => {
+    wait(0.65);
+    game.events.emit('cookSteps', { roomId: 1, step: i + 1, of: 6, seconds });
+  });
+  wait(0.75);
+  game.events.emit('cookLooks', { roomId: 1, caught: [], moved: [] });
+  audio.music = null;
+  const { soundCounts } = audio.getInfo();
+  assert.deepEqual([soundCounts.cookSteps, soundCounts.cookLooks], [6, 1]);
+  const shares = ducks.map(([share]) => share);
+  assert.equal(ducks.length, 7);
+  assert.deepEqual(shares, shares.toSorted((a, b) => b - a), 'lower each time');
+  // The next step comes before the music is asked up again, or it would come up under her.
+  assert.ok(ducks.slice(0, 6).every(([, seconds]) => seconds < steps[0] - steps[1]));
+});
+
 test('the panels ask for sounds by name, and one nobody made is silent', () => {
   const { audio, wait } = listen();
   for (const name of ['press', 'open', 'close', 'refused', 'slot', 'stamp', 'coins', 'pen', 'cheer', 'parcel', 'prize', 'jackpot']) {

@@ -25,6 +25,10 @@ function hazardAreas({ path, radius }, { fit }, aim) {
     const at = from + dir * 0.8;
     return [{ kind: 'strip', ...(alongX ? { x: at, z: least, facing: 0 } : { x: least, z: at, facing: Math.PI / 2 }), length: most - least, width: 1.6 }];
   }
+  if (path === 'lanes') {
+    const { alongX, from, dir, span, spots: [row] = [[0]] } = fit;
+    return row.map((across) => ({ kind: 'strip', ...(alongX ? { x: from, z: across, facing: (dir * Math.PI) / 2 } : { x: across, z: from, facing: dir > 0 ? 0 : Math.PI }), length: span, width: radius * 2 }));
+  }
   return [{ kind: 'disc', ...aim, radius: path === 'train' ? radius * 1.6 : radius }];
 }
 
@@ -45,6 +49,8 @@ function areasOf(move, enemy) {
       const { radius, ...centre } = loopOf(shape, enemy, aim);
       return [{ kind: 'donut', band: true, ...centre, inner: radius - shape.width / 2, radius: radius + shape.width / 2 }];
     }
+    case 'whirl':
+      return [{ kind: 'disc', x, z, radius: shape.most + shape.width / 2 }];
     case 'projectile':
       return (shape.angles ?? [0]).map((angle) => ({
         kind: 'strip', x, z, facing: facing + angle, length: shape.range, width: shape.radius * 2,
@@ -89,8 +95,10 @@ export function risingOf({ fallen = [] }) {
   return fallen.map(({ x, z, left, of }) => ({ kind: 'disc', helps: true, x, z, radius: 0.6, progress: 1 - left / of }));
 }
 
-/** The strips that are turning round a monster now, which hurt whoever they reach. */
+/** The strips that are turning round a monster now, which hurt whoever they reach, or the ground under one that whirls. */
 export function sweepsOf(enemy) {
+  const whirl = enemy.state === 'swing' && enemy.charge?.round !== undefined ? moveNow(enemy) : null;
+  if (whirl) return [{ kind: 'disc', x: enemy.x, z: enemy.z, radius: whirl.shape.width / 2 }];
   const move = enemy.state === 'swing' && enemy.sweep ? moveNow(enemy) : null;
   return move ? areasOf(move, enemy) : [];
 }

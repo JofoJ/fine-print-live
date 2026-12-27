@@ -317,6 +317,36 @@ export const SOUNDS = Object.freeze({
   lampOut: () => [{ type: 'triangle', freq: 330, endFreq: 165, duration: 0.35, gain: 0.09 }, ...[0.1, 0.24, 0.45].map((delay) => noise('bandpass', 3000, { q: 4, duration: 0.025, gain: 0.08, delay }))],
   growthCut: () => [0, 0.05, 0.12, 0.17, 0.26].map((delay, i) => noise('bandpass', 1700 + (i % 3) * 600, { q: 1.4, duration: 0.05, gain: 0.1, delay })),
   hallGrown: () => [0, 0.3, 0.55].map((delay) => noise('bandpass', 900, { endFreq: 1700, q: 0.8, duration: 0.45, gain: 0.07, attack: 0.15, delay })),
+  // The food of the Giant's Kitchen. A crust gives, and a piece lands; it is swept up; and what nobody swept goes back in.
+  pieceOff: () => [noise('bandpass', 1900, { endFreq: 800, q: 1.2, duration: 0.09, gain: 0.17 }), noise('lowpass', 420, { endFreq: 120, duration: 0.13, gain: 0.24, delay: 0.38 })],
+  pieceCleared: () => [0, 0.05, 0.09].map((delay, i) => noise('bandpass', 2300 - i * 500, { q: 1.3, duration: 0.05, gain: 0.15, delay })).concat({ type: 'triangle', freq: 660, endFreq: 880, duration: 0.12, gain: 0.07, delay: 0.03 }),
+  piecesBack: ({ count = 1 } = {}) => [...Array.from({ length: Math.min(5, count) }, (_, i) => ({ type: 'sine', freq: 210 + i * 45, endFreq: 420 + i * 60, duration: 0.13, gain: 0.16, delay: i * 0.08 })), noise('lowpass', 600, { endFreq: 180, duration: 0.25, gain: 0.18, delay: 0.1 })],
+  // It falls in with a sigh. Then the dish begins to rattle.
+  pieFell: () => [noise('lowpass', 900, { endFreq: 90, duration: 0.9, gain: 0.36 }), { type: 'triangle', freq: 220, endFreq: 82, duration: 1.1, gain: 0.16 }, ...[2.1, 2.5, 2.8, 3.05, 3.25, 3.42, 3.56, 3.68, 3.79, 3.88].map((delay, i) => noise('bandpass', 2600, { q: 5, duration: 0.03, gain: 0.07 + i * 0.012, delay }))],
+  secondHelping: () => [noise('lowpass', 1300, { endFreq: 160, duration: 0.35, gain: 0.4 }), ...[131, 165, 196, 262].map((freq, i) => ({ type: 'sawtooth', freq, duration: 0.55, gain: 0.07, delay: 0.05 + i * 0.07 }))],
+  // One peppercorn, struck hard. Something wet goes firm, and is wet again. A biscuit, snapped.
+  sentOn: () => [noise('highpass', 2600, { duration: 0.035, gain: 0.2 }), { type: 'triangle', freq: 520, endFreq: 1180, duration: 0.18, gain: 0.12 }],
+  jellySet: () => [noise('highpass', 3800, { duration: 0.18, gain: 0.1, attack: 0.06 }), ...[1319, 1760].map((freq, i) => ({ type: 'sine', freq, duration: 0.35, gain: 0.06, delay: 0.05 + i * 0.07 }))],
+  jellyLoose: () => [0, 0.12, 0.22].map((delay, i) => ({ type: 'sine', freq: 190 - i * 20, endFreq: 260 - i * 30, duration: 0.11, gain: 0.13, delay })),
+  cameOff: () => [noise('bandpass', 1500, { endFreq: 700, q: 1.5, duration: 0.06, gain: 0.28 }), noise('highpass', 3000, { duration: 0.03, gain: 0.12 })],
+  // The Giant's Kitchen. A slipper as big as a room comes down in another one: the weight of it, the boards, and
+  // what is on the shelves. Each is louder than the last, and nearer. The knock of the boards is for whoever has small
+  // speakers, which have none of the rest of it, and the china is between two notes, so that it is in no key.
+  cookSteps: ({ step = 1, of = 6 } = {}) => {
+    const near = step / of;
+    return [
+      { pan: 0, type: 'sine', freq: 62 + 14 * near, endFreq: 30, duration: 0.34 + 0.1 * near, gain: 0.14 + 0.36 * near },
+      noise('lowpass', 170 + 330 * near, { pan: 0, endFreq: 70, duration: 0.2, gain: 0.08 + 0.3 * near }),
+      { pan: 0, type: 'triangle', freq: 330 + 50 * near, endFreq: 190, duration: 0.13 + 0.06 * near, gain: 0.06 + 0.28 * near },
+      ...(step > 2 ? [2280, 3045].map((freq, i) => ({ pan: 0, type: 'triangle', freq, duration: 0.09, gain: 0.05 * near, delay: 0.07 + i * 0.045 })) : []),
+    ];
+  },
+  // The latch, a door as tall as a church, the light, and it is shut again.
+  cookLooks: () => [
+    noise('bandpass', 1500, { pan: 0, q: 2, duration: 0.05, gain: 0.3 }), noise('lowpass', 900, { pan: 0, endFreq: 200, duration: 0.14, gain: 0.32, delay: 0.03 }),
+    { pan: 0, type: 'sawtooth', freq: 88, endFreq: 176, duration: 0.42, gain: 0.09, attack: 0.08, delay: 0.06 }, ...[392, 494, 587].map((freq) => ({ pan: 0, type: 'triangle', freq, duration: 0.5, gain: 0.07, attack: 0.04, delay: 0.1 })),
+    noise('lowpass', 420, { pan: 0, endFreq: 60, duration: 0.3, gain: 0.42, delay: 0.82 }), { pan: 0, type: 'sine', freq: 70, endFreq: 34, duration: 0.36, gain: 0.34, delay: 0.82 },
+  ],
   // Holding Over. A Notice of Possession is served: three knocks, which are polite, and a page.
   noticeServed: () => [
     ...[0, 0.24, 0.48].flatMap((delay) => [noise('lowpass', 620, { pan: 0, endFreq: 130, duration: 0.11, gain: 0.34, delay }), { pan: 0, type: 'sine', freq: 176, endFreq: 128, duration: 0.12, gain: 0.2, delay }]),
