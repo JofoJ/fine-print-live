@@ -539,7 +539,7 @@ test('two sims of one save count alike', () => {
 /** `saved` goes in the record, `rebuilt` is made again from it or from the seed, `let go` starts afresh. */
 const SIM = {
   game: 'saved', rooms: 'saved', pickups: 'saved', placed: 'saved', sponsors: 'saved', checkpoints: 'rebuilt', gearDrops: 'let go', // `advised`, so advice may be given again
-  segments: 'saved', oddPerks: 'let go', neighbours: 'let go', // which is of one fight, and nothing is saved in the middle of one
+  segments: 'saved', oddPerks: 'let go', fullHouse: 'let go', neighbours: 'let go', // which is of one fight, and nothing is saved in the middle of one
   people: 'rebuilt', shortcuts: 'rebuilt', // from which rooms are cleared, and who has heard what is on the sheets
   loot: 'rebuilt', floor: 'rebuilt', combat: 'let go', fields: 'let go', perks: 'let go', gearPowers: 'let go', ai: 'let go',
 };
@@ -602,12 +602,14 @@ const OPEN_GROUND = {
 };
 const PERKS = {
   stood: 'let go', // after coming back, a perk that is good once a floor is good again: accepted
+  beaten: 'let go', // nine kills at most towards Tenth Caller: accepted
   stoodHere: 'let go', // begun afresh in each room that goes live
   picked: 'let go', // pockets of this floor's monsters: those of an unfinished room are new ones
 };
 const each = (how, ...fields) => Object.fromEntries(fields.map((name) => [name, how]));
 /** What a body has left of a fight. Between fights it is as on a new one, but for `sprout`. */
 const OF_A_FIGHT = {
+  waived: 'let go', surfs: 'let go', // of a room that is live, and set as the next one is
   hide: 'let go', bare: 'let go', // put off as a room is cleared, and `bare` set as the next goes live
   sprout: 'let go', // part of one point of Health, for whom full bars are waiting
   dodge: 'let go', // with who has been `passed`: a roll is over in a moment
@@ -720,7 +722,7 @@ test('whoever comes back between fights has nothing of the last one on them', ()
     return Object.fromEntries(Object.keys(OF_A_FIGHT).map((name) => [name, body[name]]));
   };
   const fresh = bodyOf(sim);
-  assert.deepEqual(fresh, { hide: null, bare: 1, sprout: 0, dodge: null });
+  assert.deepEqual(fresh, { waived: false, surfs: false, hide: null, bare: 1, sprout: 0, dodge: null });
   enterRoom(sim, 1);
   assert.ok(local(sim).body.bare > 1);
   for (let i = 0; i < 5 && sim.rooms.byId(1).state !== 'cleared'; i += 1) {

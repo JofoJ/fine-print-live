@@ -33,7 +33,10 @@ export class PerkRules {
     for (const type of ['roomLive', 'waveArrived']) events.on(type, ({ roomId }) => this.#onLive(roomId));
     for (const over of ['roomCleared', 'roomReset', 'segmentOver', 'floorChanged', 'chamberChanged']) events.on(over, () => this.#undress());
     events.on('roomLive', ({ roomId }) => {
-      for (const { body, derived } of this.game.contestants) body.waived = derived.waiver && this.rooms.roomAt(body)?.id === roomId;
+      // For whoever is on the way in, too, but not for somebody in the middle of another fight.
+      for (const { body, derived } of this.game.contestants) {
+        if (this.rooms.roomAt(body)?.id === roomId || !this.rooms.countsAsLive(body)) body.waived = derived.waiver;
+      }
     });
     events.on('roomWon', ({ id }) => this.#gatePay(this.#byId(id)));
     events.on('hit', (hit) => this.#onHit(hit));
@@ -67,7 +70,7 @@ export class PerkRules {
 
   /** A fight is over: nobody wears a hide, or misses one. */
   #undress() {
-    for (const { body } of this.game.contestants) Object.assign(body, { hide: null, bare: 1, waived: false });
+    for (const { body } of this.game.contestants) Object.assign(body, { hide: null, bare: 1, waived: false, surfs: false });
   }
 
   /** Gold for whoever was watching as a room was won. */

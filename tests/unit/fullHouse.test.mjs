@@ -15,7 +15,7 @@ import { slotsOf } from '../../src/game/sponsors.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { MILESTONES, milestonesOf } from '../../src/game/subscriberPerks.js';
 import { perkFact } from '../../src/shell/panels/words.js';
-import { enterRoom, killMonsters, local, monstersIn, settle, stepFor } from './helpers.mjs';
+import { enterRoom, joinAt, killMonsters, local, monstersIn, settle, stepFor } from './helpers.mjs';
 
 const near = (a, b, by = 0.02) => assert.ok(Math.abs(a - b) <= by * Math.max(1, Math.abs(b)), `${a}, not ${b}`);
 const heardBy = (sim, type) => {
@@ -308,4 +308,13 @@ test('a fight with every late perk replays to the same state', () => {
     return hashSim(sim);
   };
   assert.equal(play(), play());
+});
+
+test('Stunt Insurance is for whoever comes into the fight after a friend began it, too', () => {
+  const { sim, id } = inFight(['stunt_insurance']);
+  const friend = joinAt(sim, 'c2', 0, 0);
+  changeSheet(friend.body.ctx, friend, { ...friend.sheet, subscriberPerks: ['stunt_insurance'] });
+  assert.equal(friend.body.waived, false, 'it was not there as this one began');
+  sim.game.events.emit('roomLive', { roomId: id });
+  assert.equal(friend.body.waived, true);
 });

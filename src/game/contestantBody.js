@@ -102,6 +102,8 @@ export class ContestantBody {
     this.grudge = false; // it holds a hit against somebody, for the next skill that strikes to carry
     this.grudgeSkill = null; // the skill that carries one now
     this.charged = null; // the damage type of its next hit, whatever that is made with
+    this.waived = false; // the next hit does nothing: Stunt Insurance
+    this.surfs = false; // its rolls cost nothing while the house is full
     this.freeRoll = 0; // its next roll costs nothing, and goes this many times as far
     this.cheated = false; // the once-a-fight perk that keeps it up is spent
     this.vow = null; // { share, time }: what someone has promised to stand it up at

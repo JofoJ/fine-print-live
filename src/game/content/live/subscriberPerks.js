@@ -87,7 +87,7 @@ export const SUBSCRIBER_PERKS = {
   roar_of_the_crowd: {
     id: 'roar_of_the_crowd',
     name: 'Roar of the Crowd',
-    text: 'In a Full House you deal 15% more. The front rows have been issued with earplugs.',
+    text: 'In a Full House you deal 15% more. The front stalls have been issued with earplugs.',
     full: { dealt: 0.15 },
   },
   merch_golem: {

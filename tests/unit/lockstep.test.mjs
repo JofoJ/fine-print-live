@@ -6,6 +6,8 @@ import { AIController } from '../../src/game/ai.js';
 import { createSim } from '../../src/game/sim.js';
 import { newWorld, saveOf } from '../../src/game/worldSave.js';
 import { firstDifference, sharedState } from '../../src/net/digest.js';
+import { changeSheet } from '../../src/game/contestants.js';
+import { MILESTONES } from '../../src/game/subscriberPerks.js';
 import { LOCKSTEP, Lockstep } from '../../src/net/lockstep.js';
 import { createWorldKeeper } from '../../src/shell/worldKeeper.js';
 import { MEMBERS, killMonsters } from './helpers.mjs';
@@ -131,6 +133,28 @@ test('two pages stay in one state through a minute of Floor 1, a cleared room an
   assertOneGame(two);
   assert.ok(seen.cleared > 0 && seen.died > 0, JSON.stringify(seen));
   for (const { sim } of two.pages) assert.ok(sim.game.tick > 58 * 60, `it kept its pace: ${sim.game.tick}`);
+});
+
+test('two pages stay in one state with every late perk between the two of them, and a Full House for each', () => {
+  const [first, second] = [0, 1].map((of) => MILESTONES.slice(5).map(({ perks }, i) => perks[(i + of) % perks.length]));
+  const two = twoPages();
+  const full = new Set();
+  two.pages[0].sim.game.events.on('fullHouse', ({ id, on }) => { if (on) full.add(id); });
+  for (const { sim } of two.pages) {
+    sim.game.contestants.forEach((each, seat) => {
+      const held = new Set(['sold_out', 'flash_photography', 'lightning_round', ...[first, second][seat]]);
+      changeSheet(each.body.ctx, each, { ...each.sheet, subscribers: 900_000, subscriberPerks: [...held] });
+    });
+    sim.onBeforeStep(() => {
+      for (const { body, audience } of sim.game.contestants) {
+        body.hp = Math.max(body.hp, body.maxHp / 2);
+        if (audience.roomId !== null && sim.game.tick % 600 < 400) audience.excitement = 30;
+      }
+    });
+  }
+  two.run(45);
+  assertOneGame(two);
+  assert.equal(full.size, 2);
 });
 
 const walk = (moveX, moveZ) => (sim, seat) => () => Object.assign(sim.game.contestants[seat].intent, { moveX, moveZ });

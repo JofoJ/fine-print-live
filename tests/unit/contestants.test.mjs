@@ -113,7 +113,7 @@ test('state lists every contestant as plain data', () => {
     gold: 0, banked: 0, items: { stale_bagel: 2, smelling_salts: 1, stasis_plate: 1 }, locker: {},
     belt: { restorative: 'stale_bagel', gadget: null }, gear: {}, equipped: {}, known: ['stapler', 'walk_it_off'],
     skillLevels: { attack: 1, stapler: 1, walk_it_off: 1 },
-    audience: { viewers: 200, resting: 200, subscribers: 0, pending: 0, peak: 200 },
+    audience: { viewers: 200, resting: 200, subscribers: 0, pending: 0, peak: 200, full: false, fill: 0, perks: false },
   });
   assert.equal('hero' in state, false);
 });
