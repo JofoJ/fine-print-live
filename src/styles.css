@@ -1239,3 +1239,25 @@ body {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* The cut from one room of a season to the next */
+
+#cut {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  background: #050409;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease-out;
+}
+
+#cut.shut {
+  opacity: 1;
+  transition: opacity 0.3s ease-in;
+}
+
+/* A season has one room at a time: there is nothing to map. */
+#guide.no-map .map {
+  display: none;
+}

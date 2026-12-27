@@ -305,18 +305,7 @@ export class PickupSystem {
 
       if (taker && Math.hypot(taker.x - coin.x, taker.z - coin.z) < 0.5) {
         this.coins.splice(i, 1);
-        this.coinsCollected += 1;
-        this.goldCollected += coin.value;
-        const contestant = contestants.find(({ body }) => body === taker);
-        changeSheet(this.ctx, contestant, changeGold(contestant.sheet, coin.value));
-        this.events?.emit('coinCollected', {
-          id: contestant.id,
-          coinId: coin.id,
-          value: coin.value,
-          x: coin.x,
-          z: coin.z,
-          gold: contestant.sheet.gold,
-        });
+        this.#takeCoin(contestants.find(({ body }) => body === taker), coin);
       }
     }
 
@@ -353,7 +342,6 @@ export class PickupSystem {
 
       if (taker && Math.hypot(taker.x - item.x, taker.z - item.z) < 0.55) {
         this.items.splice(i, 1);
-        this.itemsCollected += 1;
         this.#give(contestants.find(({ body }) => body === taker), item);
       }
     }
@@ -361,8 +349,36 @@ export class PickupSystem {
     return this.getInfo();
   }
 
+  #takeCoin(contestant, coin) {
+    this.coinsCollected += 1;
+    this.goldCollected += coin.value;
+    changeSheet(this.ctx, contestant, changeGold(contestant.sheet, coin.value));
+    this.events?.emit('coinCollected', {
+      id: contestant.id,
+      coinId: coin.id,
+      value: coin.value,
+      x: coin.x,
+      z: coin.z,
+      gold: contestant.sheet.gold,
+    });
+  }
+
+  /** Put all that lies about in somebody's hands at once, as they leave it behind: whoever is nearest. */
+  takeAll(contestants) {
+    const takerOf = (thing, among) => among.find(({ body }) => body === pickTarget(thing, among));
+    for (const coin of this.coins.splice(0)) {
+      const taker = takerOf(coin, coin.ownerId === null ? contestants : contestants.filter(({ id }) => id === coin.ownerId));
+      if (taker) this.#takeCoin(taker, coin);
+    }
+    for (const item of this.items.splice(0)) {
+      const taker = takerOf(item, contestants);
+      if (taker) this.#give(taker, item);
+    }
+  }
+
   /** Put an item in a contestant's pack, or in its locker when the pack is full of them. */
   #give(contestant, { itemId, x, z }) {
+    this.itemsCollected += 1;
     const { id } = contestant;
     const { sheet, to } = addItem(contestant.sheet, itemId);
     changeSheet(this.ctx, contestant, sheet);

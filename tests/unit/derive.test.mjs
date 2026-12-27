@@ -66,8 +66,12 @@ test('everything a guest has', () => {
     parcelItems: 0,
     steady: false,
     triggers: [],
+    burstType: null,
+    encore: { act: 'wave', type: 'blunt', power: 2 },
     previewRooms: false,
     rollMult: 1,
+    startEncore: 0,
+    redraws: 0,
     standUp: 0,
     mods: {
       dealt: {},

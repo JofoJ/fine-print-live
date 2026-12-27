@@ -137,6 +137,13 @@ export class RenderPipeline {
     this.renderer.setRenderTarget(null);
   }
 
+  /** Draw the scene once where nobody sees it: some of a shader is only made as it is first drawn with. */
+  drawUnseen() {
+    this.renderer.setRenderTarget(this.sceneTarget);
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+  }
+
   /** The same for what is thrown in a fight, whose material is made as it is thrown. */
   warmForAFight() {
     this.thrown ??= new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ flatShading: true }));

@@ -60,6 +60,7 @@
 #ui [data-rarity='common'] { color: #d8d1c2; }
 #ui [data-rarity='uncommon'] { color: #8fe06a; }
 #ui [data-rarity='rare'] { color: #74b6ff; }
+#ui [data-rarity='joint'] { color: #ffcf5c; }
 #ui [data-rarity='epic'] { color: #d49aff; }
 
 /* ---- Clause, and what people say, over the skill bar */
@@ -118,6 +119,44 @@
 #room-card .hazards { padding-top: 0.55em; border-top: 1px dashed var(--line); font-size: var(--small); }
 #room-card .placed { margin-top: 0.6em; color: var(--arc); font-size: var(--small); }
 #room-card .no-escape { margin-top: 0.6em; color: var(--bad); font-size: var(--small); }
+#room-card .small { text-wrap: pretty; }
+/* A contract has the most to say, and has to say it above the skills. */
+#room-card.terms { width: 21em; }
+#room-card.terms .facts { flex-flow: row wrap; column-gap: 0.9em; }
+#room-card.terms ul { gap: 0.35em; }
+@media (max-height: 760px) {
+  /* With a goal or a price to read as well, the rest is put more shortly, and what the sponsor likes can wait. */
+  #room-card.terms:has(.goal, .price) .likes { display: none; }
+  #room-card.terms:has(.goal, .price) ul { display: flex; flex-wrap: wrap; column-gap: 1em; }
+  #room-card.terms:has(.goal, .price) .foe { display: flex; gap: 0.4em; font-size: var(--small); }
+  #room-card.terms:has(.goal, .price) .facts { display: none; }
+}
+@media (max-height: 640px) {
+  #room-card.terms { top: 8.2em; padding-block: 0.5em; }
+  #room-card.terms .facts { display: none; }
+}
+@media (max-height: 480px) {
+  #room-card .goal:is(.help, .trouble) { display: none; } /* The panel over it has the name. */
+}
+#room-card .likes { color: var(--arc); }
+#room-card .venture { margin-top: 0.3em; color: #ffcf5c; }
+#room-card .goal { margin-top: 0.4em; }
+#room-card .goal b { color: #ffc23a; }
+#room-card .goal.help b { color: #9adf8a; }
+#room-card .goal.trouble b { color: #ff8f7a; }
+#room-card .price { margin-top: 0.4em; }
+#room-card .price b { color: var(--bad); }
+#room-card .price.short { color: var(--bad); }
+#room-card .fine-print { margin-top: 0.6em; color: var(--muted); font-size: var(--small); font-style: italic; }
+#room-card .fine-print.signed { padding: 0.5em 0.6em; border-left: 3px solid var(--bad); background: rgb(0 0 0 / 0.28); }
+#room-card .fine-print .does { margin: 0.25em 0; color: var(--ink); font-size: 1rem; font-style: normal; }
+/* A class's mark, Backstage */
+#room-card.part-card { width: 26em; }
+#room-card .plays { margin-top: 0.3em; text-wrap: pretty; }
+#room-card .part li { display: grid; grid-template-columns: 1.8em 2.4em 1fr; gap: 0.6em; align-items: start; }
+#room-card .part .icon { width: 2.4em; height: 2.4em; border: 1px solid #000; image-rendering: pixelated; }
+#room-card .part small { display: block; color: var(--muted); font-size: var(--small); }
+#room-card .career { margin-top: 0.6em; padding-top: 0.5em; border-top: 1px dashed var(--line); }
 #room-card .tip { margin-top: 0.7em; color: var(--muted); }
 
 /* It may be long, so the small map steps aside for it. What to do next stays. */
@@ -178,6 +217,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .panel-frame .up { color: var(--good); }
 .panel-frame .down { color: var(--bad); }
 
+.panel-frame .row.held { padding: 0.6em 0.7em; border: 1px solid var(--line); background: var(--well); }
 .panel-frame .row { position: relative; display: flex; gap: 0.7em; align-items: flex-start; width: 100%; }
 /* A name wraps before the badge in its corner. */
 .panel-frame :has(> .worn) .words > strong { display: block; padding-right: 4.6em; }
@@ -224,6 +264,23 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 /* A lob in hand: the panel gets out of the way of the doorway. */
 .panel-frame:has(.lobbing) { width: auto; height: auto; }
 .panel-frame .lobbing { display: flex; gap: 0.9em; align-items: center; }
+
+/* Your File, at the desk Backstage */
+.panel-frame.file { width: 62em; }
+.panel-frame.file .panel-body { flex-direction: column; gap: 0.7em; overflow: hidden auto; }
+.panel-frame .purse { color: var(--gold); font-size: 1.2em; white-space: nowrap; }
+.panel-frame dl.record { display: flex; flex-wrap: wrap; gap: 0.2em 2em; padding: 0; border: 0; }
+.panel-frame dl.record div { display: flex; gap: 0.5em; }
+.panel-frame .file-halves { flex: none; grid-template-columns: 1fr 1fr; gap: 1.4em; }
+.panel-frame .file-halves > .choices { align-content: start; }
+.panel-frame .ware { display: flex; gap: 0.7em; align-items: center; }
+.panel-frame .ware .does { font-size: var(--small); }
+.panel-frame .ware .state { flex: none; color: var(--gold); font-size: var(--small); }
+.panel-frame .ware.short .state { color: var(--muted); }
+.panel-frame .careers-kept { margin: 0.3em 0; line-height: 1.25; border-collapse: collapse; font-size: var(--small); }
+.panel-frame .careers-kept :is(th, td) { padding: 0.1em 0.6em 0.1em 0; color: var(--muted); font-weight: 400; text-align: left; }
+.panel-frame .careers-kept .own :is(th, td) { color: var(--gold); font-weight: 700; }
+.panel-frame .said { position: sticky; bottom: -1.3em; flex: none; min-height: 1.5em; margin: auto 0 0; padding: 0.3em 0; background: #100e15; box-shadow: 0 1.3em #100e15; color: var(--arc); }
 
 /* The cot */
 .panel-frame.cot { width: 60em; }
@@ -443,6 +500,16 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #crests .icon { display: block; width: 2.5em; height: 2.5em; border: 1px solid #000; image-rendering: pixelated; }
 #crests .track { display: block; height: 0.4em; margin-top: 2px; border: 1px solid #000; background: var(--well); }
 #crests .track i { display: block; height: 100%; background: linear-gradient(#ffd98f, #e0a548); }
+#crests .addendum { display: grid; justify-items: center; width: 3.2em; }
+#term { position: absolute; top: 0.7em; left: 50%; display: flex; gap: 0.6em; align-items: baseline; padding: 0.2em 0.8em; border: 1px solid #000; background: rgba(8, 10, 16, 0.85); color: var(--ink); transform: translateX(-50%); }
+#term[hidden] { display: none; }
+#term small { color: var(--muted); }
+#term b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+#term.stopped b { color: var(--muted); }
+#term.short:not(.stopped) b { color: var(--bad); animation: pleased 1s ease-out infinite; }
+#crests:has(.addendum) { gap: 0; }
+#crests .addendum .icon { border: 2px solid currentColor; }
+#crests .addendum small { margin-top: 2px; padding: 0 0.2em; font-size: 0.72rem; letter-spacing: -0.03em; background: rgba(8, 10, 16, 0.85); color: var(--ink); line-height: 1.25; }
 #crests .pleased { animation: pleased 0.6s ease-out; }
 @keyframes pleased { 30% { transform: translateY(-0.4em) scale(1.18); filter: brightness(1.5); } }
 #held .sealed-held { position: relative; display: block; }
@@ -451,7 +518,23 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #held .parcel-art { border: 0; background: none; }
 #held b, #belt .count { position: absolute; right: -0.15em; bottom: -0.15em; padding: 0 0.3em; background: rgba(8, 10, 16, 0.9); color: var(--gold); font-size: var(--small); line-height: 1.25; }
 
-#belt { position: absolute; bottom: 16px; left: calc(var(--bar-right) + 0.8em); display: flex; gap: 0.45em; }
+#right-of-bar { position: absolute; bottom: 16px; left: calc(var(--bar-right) + 0.8em); display: flex; gap: 0.9em; align-items: end; }
+#belt { display: flex; gap: 0.45em; }
+#belt[hidden], #encore[hidden] { display: none; }
+#encore { position: relative; display: grid; justify-items: center; width: 3.4em; }
+#encore .well { position: relative; display: block; width: 3.1em; height: 3.1em; overflow: hidden; border: 2px solid var(--brass); border-radius: 50%; background: var(--well); }
+#encore .well i { position: absolute; right: 0; bottom: 0; left: 0; background: linear-gradient(#ffd98f, #c9791f); transition: height 0.25s ease-out; }
+#encore .picture { position: absolute; inset: 0; display: grid; place-items: center; }
+#encore .picture .icon { display: block; width: 1.9em; height: 1.9em; border: 0; background: none; image-rendering: pixelated; }
+#encore .picture b { color: #fff6dc; font-size: 1.5em; line-height: 1; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+#encore small { margin-top: 2px; padding: 0 0.3em; background: rgba(8, 10, 16, 0.85); color: var(--ink); line-height: 1.25; }
+#encore kbd { position: absolute; top: -0.35em; left: -0.1em; min-width: 0; padding: 0 0.3em; border-bottom-width: 2px; line-height: 1.2; }
+#encore em { position: absolute; bottom: calc(100% + 0.4em); left: 50%; padding: 0.1em 0.5em; background: rgba(8, 10, 16, 0.9); color: var(--bad); font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
+#encore em[hidden] { display: none; }
+#encore.ready .well { border-color: #fff3b0; animation: encore-ready 1.1s ease-in-out infinite; }
+#encore.playing .well { border-color: #ffffff; }
+#encore.refused { animation: refuse 0.28s linear; }
+@keyframes encore-ready { 50% { box-shadow: 0 0 0 0.2em rgba(255, 216, 74, 0.45), 0 0 1.3em 0.35em rgba(255, 190, 60, 0.85); } }
 #belt .place { position: relative; display: block; }
 #belt .icon { display: block; width: 2.9em; height: 2.9em; border: 2px solid var(--brass); background-color: var(--well); }
 #belt .out .icon { border-color: #4a4640; opacity: 0.55; }
@@ -484,7 +567,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #notice .icon { width: 2.7em; height: 2.7em; }
 #notice.level { border-color: var(--arc); }
 #notice.level strong { color: var(--arc); font-size: 1.5em; }
-#notice.paid { border-color: var(--good); }
+#notice.paid, #notice.reward { border-color: var(--good); }
 #notice.milestone, #notice.offer { border-color: #ff8f7a; }
 #notice.leaving, #floor-title.leaving { opacity: 0; transition: opacity 0.22s; }
 
@@ -496,7 +579,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 
 /* ---- The card at the foot of the stairs */
 
-#results { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(6, 5, 10, 0.74); pointer-events: auto; }
+#results { position: absolute; inset: 0; display: grid; place-items: safe center; overflow-y: auto; background: rgba(6, 5, 10, 0.74); pointer-events: auto; }
 #results section {
   position: relative;
   display: grid;
@@ -520,6 +603,24 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #results .actions { display: flex; gap: 0.7em; }
 #results button { flex: 1; min-height: 3em; padding: 0 1em; border: 2px solid #221a14; background: transparent; color: #221a14; font: 700 1em var(--mono); cursor: pointer; }
 #results button.primary { flex: 2; background: #221a14; color: var(--gold); }
+#results .signed { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em 1em; }
+#results .signed li { display: grid; grid-template-columns: 2.2em 1fr; gap: 0 0.7em; align-items: center; text-align: left; }
+#results .signed img { grid-row: span 2; width: 2.2em; height: 2.2em; image-rendering: pixelated; }
+#results .signed span { color: #6b4a2c; font-size: var(--small); }
+#results .run { gap: 0.6em; width: 46em; padding: 1.4em 2.2em; }
+#results .run h2 { font-size: 2.4em; }
+#results .run dl { grid-template-columns: repeat(auto-fit, minmax(6em, 1fr)); padding: 0.5em 0; }
+#results .run dd { font-size: 1.35em; }
+#results .run .verdict { font-size: 1.15em; }
+#results .run :is(.who, .next) { font-size: 1em; }
+#results .reruns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em 0.7em; }
+#results .reruns button { display: grid; grid-template-columns: 2.2em 1fr; gap: 0 0.7em; align-items: center; min-height: 0; padding: 0.35em 0.6em; text-align: left; }
+#results .reruns img { grid-row: span 2; width: 2.2em; height: 2.2em; image-rendering: pixelated; }
+#results .reruns span { color: #6b4a2c; font-size: var(--small); }
+#results .reruns button:focus { background: #221a14; color: var(--gold); }
+#results .reruns button:focus span { color: #d8cbb0; }
+#results .reruns button:not(:focus) kbd { visibility: hidden; }
+#results .actions small { display: block; letter-spacing: 0; text-transform: none; }
 #results button:is(:hover, :focus-visible) { outline: 3px solid #b83a2c; outline-offset: 2px; }
 #results .stamp-mark {
   position: absolute;

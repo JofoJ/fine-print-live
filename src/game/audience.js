@@ -5,6 +5,8 @@
 
 import { VIEWS } from './content/index.js';
 import { changeSheet } from './contestants.js';
+import { houseOf } from './house.js';
+import { SAFE_STOP } from './season.js';
 import { milestonesBetween } from './subscriberPerks.js';
 
 const RESTING_VIEWERS = 200;
@@ -93,13 +95,15 @@ export class AudienceSystem {
     events.on('evaded', ({ id }) => this.#excite(this.#byId(id), EXCITES.dodge));
     events.on('contestantDied', ({ id }) => this.#onDeath(this.#byId(id)));
     events.on('roomCleared', ({ roomId }) => this.#onCleared(roomId));
-    // Rooms are numbered afresh on each floor.
-    events.on('floorChanged', () => {
-      for (const { audience } of game.contestants) {
-        endFight(audience);
-        audience.diedIn = [];
-      }
-    });
+    // Rooms are numbered afresh on each floor, and in each chamber of a season.
+    for (const type of ['floorChanged', 'chamberChanged']) {
+      events.on(type, () => {
+        for (const { audience } of game.contestants) {
+          endFight(audience);
+          audience.diedIn = [];
+        }
+      });
+    }
   }
 
   #byId(id) {
@@ -126,7 +130,7 @@ export class AudienceSystem {
 
   /** Turn viewers into subscribers the room will pay. */
   #highlight({ id, body, audience }, kind) {
-    const gained = WEIGHTS[kind] * (audience.viewers / VIEWERS_PER_WEIGHT) * charmFactor(body.stats.charm);
+    const gained = WEIGHTS[kind] * (audience.viewers / VIEWERS_PER_WEIGHT) * charmFactor(body.stats.charm) * houseOf(this.game).watched;
     audience.pending += gained;
     this.events.emit('highlight', { id, kind, gained });
   }
@@ -200,6 +204,7 @@ export class AudienceSystem {
     const total = sheet.subscribers + gained;
     changeSheet(this.ctx, contestant, { ...sheet, subscribers: total });
     this.events.emit('subscribersGained', { id, roomId, gained, total });
+    if (this.game.season?.stop > SAFE_STOP) return; // A perk is picked at a cot, and a season has one.
     for (const at of milestonesBetween(sheet.subscribers, total)) this.events.emit('milestoneReached', { id, at });
   }
 

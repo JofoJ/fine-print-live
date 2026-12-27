@@ -10,7 +10,7 @@ import { itemDoes, plural } from './words.js';
 
 /** After the lid is off: before the first thing, between things, and before the last, in milliseconds. */
 const REVEAL = Object.freeze({ lid: 380, each: 330, last: 750 });
-const GIVERS = Object.freeze({ mini_boss: 'For beating a mini-boss', boss: 'For beating a boss', rated: 'For good television' });
+const GIVERS = Object.freeze({ mini_boss: 'For beating a mini-boss', boss: 'For beating a boss', rated: 'For good television', contract: 'As signed for' });
 const TIERS = Object.keys(PARCELS);
 
 const giver = (from) => (Object.hasOwn(SPONSORS, from) ? `From ${SPONSORS[from].name}` : GIVERS[from] ?? 'From the Show');
@@ -18,7 +18,7 @@ const giver = (from) => (Object.hasOwn(SPONSORS, from) ? `From ${SPONSORS[from].
 /** What came out, as a card. */
 function prize(entry, className) {
   const inside = entry.kind === 'gold'
-    ? [el('span', { className: 'icon coins' }, String(entry.amount)), el('span', { className: 'words' }, el('strong', {}, `${entry.amount} gold`), el('span', { className: 'does' }, 'The bank is safer.'))]
+    ? [el('span', { className: 'icon coins' }, String(entry.amount)), el('span', { className: 'words' }, el('strong', {}, `${entry.amount} gold`), el('span', { className: 'does' }, 'It spends.'))]
     : entry.kind === 'gear' ? gearBlock(entry.gearId)
       : [itemIcon(entry.itemId), el('span', { className: 'words' }, el('strong', {}, nameOf(entry.itemId), ...(entry.to === 'locker' ? [el('em', {}, ' to your locker')] : [])),
         el('span', { className: 'does' }, itemDoes(entry.itemId)))];
@@ -26,7 +26,7 @@ function prize(entry, className) {
 }
 
 /** `lastOpened()` gives the last `parcelOpened` event. */
-export function mailPanel({ me, send, close, refresh, play, lastOpened }) {
+export function mailPanel({ me, game, send, close, refresh, play, lastOpened }) {
   const start = me().sheet;
   let tab = start.parcels.length === 0 && start.offers.length + start.sponsors.length > 0 ? 'sponsors' : 'parcels';
   let opening = null; // the id of the Parcel that is asked for
@@ -89,7 +89,7 @@ export function mailPanel({ me, send, close, refresh, play, lastOpened }) {
             ? opened.contents.slice(0, opened.shown).map((entry, i) => prize(entry, i === opened.shown - 1 ? (i === opened.contents.length - 1 ? 'fresh best' : 'fresh') : ''))
             : [el('p', { className: 'sealed' }, PARCELS[tier].name), el('p', { className: 'does' }, next ? giver(next.from) : '')])),
           button('open-parcel', act[0], { className: 'primary', data: { ui: 'open-parcel', key: 'open-parcel' }, onclick: act[1] }))
-        : el('p', { className: 'empty' }, 'No Parcels. Bosses drop them, sponsors send them, and good television earns them.'));
+        : el('p', { className: 'empty' }, game.season ? 'No Parcels. Some doors pay in them.' : 'No Parcels. Bosses drop them, sponsors send them, and good television earns them.'));
   }
 
   // ---- Sponsors ------------------------------------------------------------------
@@ -140,7 +140,7 @@ export function mailPanel({ me, send, close, refresh, play, lastOpened }) {
     },
     draw: (data) => [
       panelHead({ title: 'The mail slot', line: 'Everything here was addressed to you. Some of it on purpose.', close, out: 'Leave' }),
-      el('div', { className: 'tabs', role: 'tablist' }, ...[['parcels', `Parcels ${data.parcels.length}`], ['sponsors', `Sponsors ${data.sponsors.length}`]].map(([id, text]) => el('button', {
+      el('div', { className: 'tabs', role: 'tablist' }, ...[['parcels', `Parcels ${data.parcels.length}`], ...(game.season ? [] : [['sponsors', `Sponsors ${data.sponsors.length}`]])].map(([id, text]) => el('button', {
         type: 'button', role: 'tab', 'aria-selected': String(id === tab), data: { tab: id, key: `tab-${id}` }, onclick: show(id),
       }, text, ...(id === 'sponsors' && data.offers.length && data.slots > data.sponsors.length ? [el('i', { className: 'dot' })] : [])))),
       tab === 'parcels' ? parcelsTab(data) : sponsorsTab(data),

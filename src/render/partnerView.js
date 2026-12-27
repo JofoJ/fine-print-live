@@ -1,6 +1,7 @@
 // The other contestants on the floor: their models, the name over each head, and a small
 // bar for each under the HUD's own. Reads state and changes none.
 
+import { isVanished } from '../game/encore.js';
 import { ContestantRig } from './contestantRig.js';
 import { requireIsHidden } from './hidden.js';
 import { drawPixelText, pixelTextHeight, pixelTextWidth } from './pixelFont.js';
@@ -32,7 +33,7 @@ export class PartnerView {
         this.rigs.set(id, view);
         this.scene.add(view.rig.group);
       }
-      view.rig.group.visible = !this.isHidden(body);
+      view.rig.group.visible = !this.isHidden(body) && !isVanished(contestant);
       if (view.seq === body.poseSeq) continue;
       view.seq = body.poseSeq;
       view.rig.group.position.set(body.x, 0, body.z);

@@ -20,9 +20,10 @@ export function contestantOf(game, body) {
  * those mean. A cast that dashes has `dash`: { dirX, dirZ, left, castId, struck }
  * while it moves; one that leaps has `leap`: { fromX, fromZ, x, z, share } while
  * it is in the air; one with strikes counts those landed in `strikes`.
- * `audience` is who watches it: see `audience.js`. `firstSheet` is the sheet it began the run with.
+ * `audience` is who watches it: see `audience.js`. `encore` is what it has charged up: see `encore.js`. `firstSheet` is the sheet it began the run with.
+ * `file` is what its runs of The Season have left it, or null on the show: see `seasonFile.js`.
  */
-export function createContestant({ id, body, name = null, look = null, sheet = newSheet() }) {
+export function createContestant({ id, body, name = null, look = null, sheet = newSheet(), file = null }) {
   const derived = derive(sheet);
   body.applyDerived(derived, sheet.level, { fill: true });
   return {
@@ -39,6 +40,9 @@ export function createContestant({ id, body, name = null, look = null, sheet = n
     held: null, // a press that came too early: see heldPress.js
     downTime: 0, // seconds down with nobody fighting: see downed.js
     audience: createAudience(),
+    encore: { charge: derived.startEncore, act: null },
+    file,
+    downedBy: null, // the kind of monster that last did
   };
 }
 
@@ -72,12 +76,12 @@ export function applySheet(ctx, contestant, sheet, { learned = [], always = fals
   for (const skillId of learned) ctx.events.emit('skillLearned', { id: contestant.id, skillId });
 }
 
-/** Give XP, raised by the sheet's perks. A level fills all three bars and teaches what it earns. */
+/** Give XP, raised by the sheet's perks. A level teaches what it earns and fills all three bars, but in a season none. */
 export function awardXp(ctx, contestant, amount) {
   const { sheet, levelsGained, learned } = grantXp(contestant.sheet, Math.round(amount * contestant.derived.xpMult));
   const { id } = contestant;
   const before = contestant.sheet.loadout;
-  changeSheet(ctx, contestant, sheet, { fill: levelsGained > 0 });
+  changeSheet(ctx, contestant, sheet, { fill: levelsGained > 0 && !ctx.game.season });
   reportLoadout(ctx, contestant, before); // A skill learned takes an empty slot.
   if (levelsGained > 0) ctx.events.emit('levelUp', { id, level: sheet.level });
   for (const skillId of learned) ctx.events.emit('skillLearned', { id, skillId });

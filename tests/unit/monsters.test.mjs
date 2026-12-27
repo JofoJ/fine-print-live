@@ -39,23 +39,25 @@ function finish(sim, enemy, seconds = 4) {
 }
 
 test('every monster of the three floors is live, with the copied numbers and its Health tuned', () => {
-  assert.deepEqual([1, 2, 3].map((floor) => monstersOfFloor(floor).length), [14, 9, 9]);
+  assert.deepEqual([1, 2, 3].map((floor) => monstersOfFloor(floor).length), [16, 9, 9]);
   for (const kind of KINDS) {
     const live = LIVE_MONSTERS[kind];
-    const copied = MONSTERS[kind];
-    for (const key of ['name', 'level', 'stats', 'xp', 'gold', 'weak', 'resist']) assert.deepEqual(live[key], copied[key], `${kind}.${key}`);
+    const copied = MONSTERS[live.like];
+    if (live.like === kind) assert.equal(live.name, copied.name);
+    else assert.ok(live.name !== copied.name && live.name.length <= 26, kind);
+    for (const key of ['level', 'stats', 'xp', 'gold', 'weak', 'resist']) assert.deepEqual(live[key], copied[key], `${kind}.${key}`);
     const { enemy } = duel(kind);
     assert.equal(enemy.maxHp, Math.round(copied.hp * tuningOf(kind, live.floor, live.boss).health));
     assert.deepEqual(enemy.weak, copied.weak);
     assert.deepEqual(enemy.resist, copied.resist);
-    assert.equal(enemy.name, copied.name);
+    assert.equal(enemy.name, live.name);
   }
 });
 
 test('every move is a copied skill or has a name of its own, and warns for 0.4 seconds or more', () => {
   for (const kind of KINDS) {
     for (const move of LIVE_MONSTERS[kind].moves) {
-      const copied = MONSTERS[kind].skills.includes(move.id);
+      const copied = MONSTERS[LIVE_MONSTERS[kind].like].skills.includes(move.id);
       assert.equal(copied, Object.hasOwn(SKILLS, move.id), `${kind}: ${move.id}`);
       if (copied) assert.equal(move.name, SKILLS[move.id].name);
       assert.ok(move.name.length > 0 && move.name.length <= 26, `${kind}: ${move.name}`);

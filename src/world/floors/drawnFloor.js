@@ -14,6 +14,8 @@ import { RNG, deriveSeed, normalizeSeed } from '../../core/rng.js';
 import { buildWalls, computeBounds, tileKey } from '../dungeon.js';
 import { STATION_SIZE, WAKE_AHEAD } from '../templates.js';
 
+/** A mark is a low round, so it blocks as much from every side. */
+const MARK_SIZE = Object.freeze({ width: 0.8, depth: 0.8 });
 const HAZARDS = Object.freeze({ B: 'blade', S: 'spikes' });
 const SIDES = Object.freeze({
   west: { x: -1, z: 0 }, east: { x: 1, z: 0 }, north: { x: 0, z: -1 }, south: { x: 0, z: 1 },
@@ -157,8 +159,12 @@ function joinRooms(rooms, corridors, doors, floorMap) {
   }
 }
 
-/** Where a station stands on its tile: with its back to the first wall found, facing away from it. */
-function placeStation({ markAt }, station, x, z) {
+/**
+ * Where a station stands on its tile: with its back to the first wall found, facing away from it. A class's mark stands
+ * in the middle of its tile, facing where it is told.
+ */
+function placeStation({ markAt }, { station, cls, facing }, x, z) {
+  if (station === 'mark') return { kind: station, cls, x: x + 0.5, z: z + 0.5, facing, size: MARK_SIZE };
   const back = STATION_SIZE.depth / 2;
   const [side] = Object.entries({ north: SIDES.north, west: SIDES.west, east: SIDES.east, south: SIDES.south })
     .find(([, step]) => markAt(x + step.x, z + step.z) === '#');
@@ -211,7 +217,7 @@ function planRoom(drawing, room, doors, seed) {
       else if (mark === '*') plan.spawnSlots.push(at);
       else if (mark === 'X') plan.chestSlots.push({ ...at, rotation: 0, loot: structuredClone(rooms[room.id].loot) });
       else if (HAZARDS[mark]) plan.trapSlots.push({ ...at, type: HAZARDS[mark], rotation: 0, damageType: 'sharp' });
-      else if (objects[mark]?.kind === 'station') plan.stations.push(placeStation(drawing, objects[mark].station, x, z));
+      else if (objects[mark]?.kind === 'station') plan.stations.push(placeStation(drawing, objects[mark], x, z));
       else if (objects[mark]?.kind === 'stairs') plan.stairsSlot = at;
       else if (!objects[mark] && !'._#'.includes(mark)) throw new Error(`${room.name}: nothing is drawn as ${mark}`);
     }
@@ -253,7 +259,7 @@ export function drawnFloor({ number, theme, map = null, rooms: drawn, halls = []
     const doors = buildDoors(rooms, corridors, floorMap);
     joinRooms(rooms, corridors, doors, floorMap);
     const { wallSet, walls } = buildWalls(floorMap);
-    const idOf = (role) => rooms.find((room) => room.role === role).id;
+    const idOf = (role) => rooms.find((room) => room.role === role)?.id ?? null; // A chamber has none of the four.
     return {
       seed: baseSeed,
       depth: number,

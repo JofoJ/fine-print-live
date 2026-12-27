@@ -1,25 +1,31 @@
-// Gear that goes off at a moment: a burst where its wearer dodged from, where something
-// died or as its wearer is healed, and bolts beside a skill. A perk's `triggers`
-// (content/live/buildGear.js) say which, and `derive` passes them on, so nothing here
-// asks what gear anyone has. What goes off never counts as the skill's own hit: it sets
-// off no combo and no crit, and its hits are `proc`, which nobody is healed for.
+// Gear and Addenda that go off at a moment: a burst where their wearer dodged from, where
+// something died, where a third swing struck or as the wearer is healed, bolts beside a
+// skill, and what meets a room as it goes live. A perk's `triggers` (content/live/buildGear.js
+// and addenda.js) say which, and `derive` passes them on, so nothing here asks what anyone
+// has. What goes off never counts as the skill's own hit: it sets off no combo and no crit,
+// and its hits are `proc`, which nobody is healed for. `derived.burstType` makes all of it
+// one type, which does set off combos.
 
 import { foesOf } from './attacks.js';
+import { applyEffects } from './effects.js';
 import { CLASSES, SKILLS } from './content/index.js';
-import { gritFactor } from './power.js';
+import { gritFactor, worthOf } from './power.js';
 import { canReach, inCircle } from './shapes.js';
-import { STAT_NAMES } from './stats.js';
 
 /** Seconds between the moment and what it sets off, so that one is seen to follow from the other. */
-const DELAY = Object.freeze({ dodge: 0.08, kill: 0.16, cast: 0.14, heal: 0 });
+const DELAY = Object.freeze({ dodge: 0.08, evaded: 0, kill: 0.16, cast: 0.14, heal: 0, third: 0.06, live: 0.7 });
+/** Shells come down one after another. */
+const SHELL_GAP = 0.12;
 /** How many bursts may follow from one kill, each from the kill of the one before. */
 const MOST_IN_A_ROW = 5;
 /** Only a burst the wearer meant to set off pushes and staggers. One a second would hold a room still. */
-const PUSH = Object.freeze({ dodge: 2.5, kill: 2.5, cast: 0, heal: 0 });
+const PUSH = Object.freeze({ dodge: 2.5, kill: 2.5, cast: 0, heal: 0, third: 2.5, live: 2.5 });
+/** Which of a combo's swings, from 0, is the third. */
+const THIRD = 2;
 const PLAIN_TYPE = 'blunt';
 
 /** The first damage type a class deals. */
-function typeOfClass(cls) {
+export function typeOfClass(cls) {
   const effects = (cls ? CLASSES[cls].skills : []).flatMap((id) => SKILLS[id].effects ?? []);
   return effects.find(({ kind, type }) => kind === 'damage' && type !== 'random')?.type ?? PLAIN_TYPE;
 }
@@ -32,10 +38,18 @@ export class GearPowers {
     this.row = 0; // while a burst lands, which in a row it is
     const { events } = ctx;
     events.on('dodge', ({ id, x, z }) => this.#set('dodge', id, { x, z }));
+    events.on('evaded', ({ id, x, z }) => this.#set('evaded', id, { x, z }));
     events.on('kill', ({ sourceId, x, z }) => this.#set('kill', sourceId, { x, z }));
     events.on('skillCast', ({ id, x, z }) => this.#set('cast', id, { x, z }));
     events.on('heal', ({ targetId, amount }) => this.#set('heal', targetId, { healed: amount }));
+    events.on('hit', ({ sourceId, comboStep, x, z }) => { if (comboStep === THIRD) this.#set('third', sourceId, { x, z }); });
+    for (const type of ['roomLive', 'waveArrived']) {
+      events.on(type, ({ roomId }) => {
+        for (const { id, body } of ctx.game.contestants) if (ctx.rooms.roomAt(body)?.id === roomId) this.#set('live', id, {});
+      });
+    }
     events.on('floorChanged', () => { this.pending = []; this.waits = {}; });
+    events.on('chamberChanged', () => { this.pending = []; });
   }
 
   #contestant(id) {
@@ -56,18 +70,58 @@ export class GearPowers {
     });
   }
 
-  #land({ id, trigger, x, z, healed, row }) {
+  /**
+   * What a trigger does to everyone awake: a status on them all, or on those within its `radius` if it has
+   * one, or a shell on each of the nearest. `charge` makes the wearer's next hit one of its type.
+   */
+  #greet({ id, trigger, row }, { body }) {
+    const { combat, events } = this.ctx;
+    const { on, type, status, shield, shells, radius = null, charge } = trigger;
+    const awake = foesOf(combat, body.side).filter((foe) => !foe.held && (shells || radius === null || inCircle(body, radius, foe)));
+    if (charge) {
+      body.charged = type;
+      events.emit('gearWentOff', { id, on, type, x: body.x, z: body.z, radius, points: null });
+    }
+    if (status) for (const foe of awake) combat.applyStatus(foe, status.id, status.seconds, { source: body });
+    if (shield) combat.applyStatus(body, 'shielded', shield, { source: body });
+    if (!shells) return;
+    awake.sort((a, b) => Math.hypot(a.x - body.x, a.z - body.z) - Math.hypot(b.x - body.x, b.z - body.z));
+    awake.slice(0, shells).forEach(({ x, z }, i) => {
+      this.pending.push({ time: SHELL_GAP * i, id, trigger: { ...trigger, shells: 0 }, x, z, healed: 0, row });
+    });
+  }
+
+  /** Drag everyone near a contestant to it, hurting nobody. */
+  #pull({ on, type, pull: reach, radius }, { id, body }) {
+    const { combat, collision, events } = this.ctx;
+    const from = { x: body.x, z: body.z };
+    const record = { id: 'pull', effects: [{ kind: 'pull', reach }] };
+    for (const foe of foesOf(combat, body.side)) {
+      if (!foe.held && inCircle(from, radius, foe) && canReach(collision, from, foe)) applyEffects(this.ctx, { source: body, target: foe, record, from });
+    }
+    events.emit('gearWentOff', { id, on, type, ...from, radius, points: null });
+  }
+
+  #land(due) {
+    const { id, trigger, x, z, healed, row } = due;
     const contestant = this.#contestant(id);
     if (!contestant?.body.alive) return;
+    if (trigger.status || trigger.shells) {
+      this.#greet(due, contestant);
+      return;
+    }
+    if (trigger.pull) {
+      this.#pull(trigger, contestant);
+      return;
+    }
     const { combat, collision, events } = this.ctx;
-    const { body, derived, sheet } = contestant;
+    const { body, sheet } = contestant;
     // A burst stays where its moment was. Bolts and what follows a heal go out from the wearer.
     const from = x === null || trigger.bolts ? { x: body.x, z: body.z } : { x, z };
     const { radius, bolts = null } = trigger;
-    const type = trigger.type ?? typeOfClass(sheet.cls);
-    const best = Math.max(...STAT_NAMES.map((name) => derived.stats[name]));
-    const amount = trigger.share ? healed * trigger.share
-      : trigger.power * (6 + 2 * best + sheet.level) * (derived.mods.dealt[type] ?? 1);
+    const { burstType } = contestant.derived;
+    const type = burstType ?? trigger.type ?? typeOfClass(sheet.cls);
+    const amount = trigger.share ? healed * trigger.share : worthOf(contestant, { power: trigger.power, type });
     const gap = (foe) => Math.hypot(foe.x - from.x, foe.z - from.z);
     let struck = foesOf(combat, body.side)
       .filter((foe) => !foe.held && inCircle(from, radius, foe) && canReach(collision, from, foe));
@@ -80,7 +134,7 @@ export class GearPowers {
     for (const foe of struck) {
       combat.hurt(foe, {
         amount: amount * gritFactor(foe), type, source: body, ...from, knockback: PUSH[trigger.on],
-        bypassGuard: true, spread: true, proc: true, soft: PUSH[trigger.on] === 0,
+        bypassGuard: true, spread: !trigger.combos && !burstType, proc: true, soft: PUSH[trigger.on] === 0,
       });
     }
     this.row = 0;

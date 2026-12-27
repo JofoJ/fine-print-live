@@ -3,11 +3,12 @@
 // slimes, and bosses on the same target/combat contract.
 
 import { RNG, deriveSeed } from '../core/rng.js';
+import { GUEST_HEALTH } from './content/live/clauses.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { decoysOf } from './decoyTargets.js';
 import { updateMonster } from './monsterBrain.js';
 import { installTraits } from './monsterTraits.js';
-import { paceOf } from './pace.js';
+import { paceOf, strikePaceOf } from './pace.js';
 import { hasStatus } from './statuses.js';
 import { canReach, inArc, inCircle, travel } from './shapes.js';
 import { healthFactor } from './party.js';
@@ -211,6 +212,8 @@ export class EnemySystem {
       lastSkills: this.lastSkills,
       moveToward: (...args) => this.#moveToward(...args),
       sendIn: (enemy, kind, side) => this.#sendIn(enemy, kind, side),
+      sendBack: (enemy, fallen) => this.#sendBack(enemy, fallen),
+      leave: (enemy) => this.#leave(enemy),
     };
     this.eventCounts = {
       enemyAggro: 0,
@@ -407,6 +410,10 @@ export class EnemySystem {
         borrowed: null, // The shape of somebody else's skill, for the move it is making.
         fit: null,
         breakAt: null,
+        errand: null, // The stops it has left to make: see #giveErrand.
+        fallen: [], // Whom it is about to have back on their feet, as { kind, x, z, left }.
+        rematch: false, // Whether it is the one a contestant has a Rematch with.
+        favorite: 0, // The gold that the crowd has put on it.
         hushed: 0, // Seconds in which it can make no move.
         hastened: 0,
         watched: false,
@@ -439,13 +446,17 @@ export class EnemySystem {
     const room = this.dungeon?.rooms[roomId];
     const slots = this.plans?.get(roomId)?.spawnSlots;
     if (room?.kind !== 'sealed' || !slots?.length) return [];
-    const rng = new RNG(deriveSeed(this.game.runSeed, 'posts', roomId));
+    const { season } = this.game;
+    const rng = new RNG(deriveSeed(this.game.runSeed, 'posts', ...(season ? ['season', season.run, season.stop] : [roomId])));
     if (room.monsters) {
       return room.monsters.map((kind, i) => {
         const info = this.spawnEnemy(kind, { ...slots[i], roomId, attackCooldown: rng.float(0.5, 1.6), rng });
         const enemy = this.enemies.get(info.id);
         enemy.held = true;
+        enemy.rematch = Boolean(season?.contract.rematch) && kind === season.rematch && room.monsters.indexOf(kind) === i;
         enemy.keyGuardian = room.role === 'key' && i === 0; // The first on its list has the key.
+        this.#giveErrand(enemy);
+        if (kind === room.guest) enemy.hp = enemy.maxHp = Math.round(enemy.maxHp * GUEST_HEALTH);
         return info;
       });
     }
@@ -528,6 +539,12 @@ export class EnemySystem {
       radius, collision: this.collision, as: 'monster',
     });
     return blocked ? { x, z } : { x: enemy.x + dx, z: enemy.z + dz };
+  }
+
+  /** Stand one that fell up again where it lies, by way of whoever would not let it quit. */
+  #sendBack({ roomId, facing }, { kind, x, z, share }) {
+    this.pendingSpawns.push({ kind, opts: { x, z, roomId, facing, share, unpaid: true, attackCooldown: this.rng.float(0.6, 1.2) } });
+    this.events?.emit('monsterRose', { kind, x, z, roomId });
   }
 
   /** Send another monster in beside this one, on its left or its right. It is worth nothing. */
@@ -1458,6 +1475,57 @@ export class EnemySystem {
     }
   }
 
+  /**
+   * Whoever runs an errand gets its round: `stops`, some of its room's posts, with the way out after them. `pause` is
+   * the seconds left at the one it is standing at, or null on its way.
+   */
+  #giveErrand(enemy) {
+    const { errand } = LIVE_MONSTERS[enemy.kind] ?? {};
+    const way = errand && this.dungeon.doors.find((door) => door.way === 'out');
+    if (!way) return;
+    const posts = this.rng.shuffle(this.plans.get(enemy.roomId).spawnSlots).slice(0, errand.stops);
+    const [dx, dz] = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }[way.side];
+    enemy.errand = { stops: [...posts, { x: way.x + dx * 0.9, z: way.z + dz * 0.9 }].map(({ x, z }) => ({ x, z })), pause: null };
+  }
+
+  /** It has done what it came for, and is gone without a fight. */
+  #leave(enemy) {
+    this.enemies.delete(enemy.id);
+    this.combat.targets.delete(enemy.id);
+    this.events?.emit('courierLeft', { enemyId: enemy.id, kind: enemy.kind, x: enemy.x, z: enemy.z, roomId: enemy.roomId });
+  }
+
+  /** How many of a room's monsters are standing. */
+  countIn(roomId) {
+    return [...this.enemies.values()].filter((enemy) => enemy.alive && enemy.roomId === roomId).length;
+  }
+
+  /** So many of these kinds come into a live room. */
+  admitGuests(roomId, kinds, count, options) {
+    this.admit(roomId, Array.from({ length: count }, () => this.rng.pick(kinds)), options);
+  }
+
+  /** Everyone in a room goes down at once. Nobody killed them, so nobody is paid. */
+  dismiss(roomId) {
+    this.pendingSpawns = this.pendingSpawns.filter(({ opts }) => opts.roomId !== roomId);
+    for (const enemy of this.enemies.values()) {
+      if (enemy.roomId !== roomId || !enemy.alive) continue;
+      this.combat.clearStatuses(enemy);
+      Object.assign(enemy, { alive: false, hp: 0, deadTimer: 0, fallen: [], charge: null, sweep: null, attack: null });
+    }
+  }
+
+  /** Bring these kinds of monster into a live room, awake, at the posts furthest from anyone. */
+  admit(roomId, kinds, { unpaid = false } = {}) {
+    const bodies = this.contestants.filter(({ body }) => body.alive).map(({ body }) => body);
+    const room = ({ x, z }) => Math.min(...bodies.map((body) => Math.hypot(body.x - x, body.z - z)));
+    const posts = [...this.plans.get(roomId).spawnSlots].sort((a, b) => room(b) - room(a));
+    kinds.forEach((kind, i) => {
+      const { id } = this.spawnEnemy(kind, { ...posts[i], roomId, unpaid, attackCooldown: this.rng.float(0.5, 1.6) });
+      this.#notice(this.enemies.get(id));
+    });
+  }
+
   update(dt, time) {
     const step = clampStep(dt);
     this.time = time;
@@ -1471,6 +1539,7 @@ export class EnemySystem {
         const info = this.spawnEnemy(request.kind, request.opts);
         const child = this.enemies.get(info.id);
         if (child) {
+          if (request.opts.share) child.hp = Math.max(1, Math.round(child.maxHp * request.opts.share));
           child.aggro = true;
           child.state = 'chase';
           child.stateTime = 0;
@@ -1496,7 +1565,7 @@ export class EnemySystem {
         continue;
       }
 
-      enemy.attackCooldown = Math.max(0, enemy.attackCooldown - step);
+      enemy.attackCooldown = Math.max(0, enemy.attackCooldown - step * strikePaceOf(enemy));
       enemy.guardBrokenTimer = Math.max(0, enemy.guardBrokenTimer - step);
       if (enemy.cowerTimer > 0) enemy.cowerTimer = Math.max(0, enemy.cowerTimer - step);
       if (enemy.boss || LIVE_MONSTERS[enemy.kind]?.poise) enemy.stagger = 0;

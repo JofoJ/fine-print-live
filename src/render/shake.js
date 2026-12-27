@@ -14,7 +14,7 @@ export class CameraShake {
     events.on('blocked', ({ sourceId, shake = 0 }) => { if (isLocal(sourceId)) this.add(shake * 0.5); });
     events.on('contestantHit', ({ id, shake = 0 }) => { if (isLocal(id)) this.add(shake * TAKEN); });
     events.on('bossPhase', () => this.add(0.8));
-    events.on('floorChanged', () => { this.level = 0; });
+    for (const type of ['floorChanged', 'chamberChanged']) events.on(type, () => { this.level = 0; });
   }
 
   /** Shakes do not add up: the bigger one is what is felt. */

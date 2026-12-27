@@ -16,7 +16,7 @@ function field({ label, hint, ...input }) {
 }
 
 /** What there is to press before anybody is asked for a password. */
-function playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend }) {
+function playPanel({ last, portrait, onAgain, onPlay, onSeason, onReel, onFriend }) {
   const again = last && button('play-again', '', { className: 'primary play' });
   if (again) {
     const picture = portrait(last);
@@ -30,6 +30,7 @@ function playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend }) {
     el('small', {}, again ? 'A new race, a new face. No account.' : 'No account, no password. Pick a race and walk on.')));
   play.addEventListener('click', onPlay);
   const more = [
+    onSeason && button('season', 'The Season', { onclick: onSeason, title: 'Eight rooms in a row, one class, no cot' }),
     onReel && button('reel', 'The Highlight Reel', { onclick: onReel, title: 'Start at any boss with a finished build' }),
     onFriend && button('play-friend', 'Play with a friend', { onclick: onFriend }),
   ].filter(Boolean);
@@ -42,10 +43,10 @@ function playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend }) {
 
 /**
  * `onSubmit('login' | 'register', username, password)` gives a promise of the message to show, or null.
- * `last` is the walk-on this browser remembers, or null. `onReel` and `onFriend` are null where there is no such thing.
+ * `last` is the walk-on this browser remembers, or null. `onSeason`, `onReel` and `onFriend` are null where there is no such thing.
  */
-export function signInScreen({ message, onSubmit, last = null, portrait = () => null, onAgain, onPlay, onReel = null, onFriend = null }) {
-  const play = playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend });
+export function signInScreen({ message, onSubmit, last = null, portrait = () => null, onAgain, onPlay, onSeason = null, onReel = null, onFriend = null }) {
+  const play = playPanel({ last, portrait, onAgain, onPlay, onSeason, onReel, onFriend });
   const username = field({
     label: 'Username', name: 'username', autocomplete: 'username', autocapitalize: 'none',
     hint: '3–20 letters, digits or underscores',

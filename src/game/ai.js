@@ -5,13 +5,14 @@
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
 import { PLAYERS, PersonHabits } from './botPerson.js';
+import { errandCommand, errandGoal } from './botErrands.js';
+import { insideOf, pickAddendum, pickDoor, starOf, wantsEncore } from './botSeason.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { suitsRace } from './gearDrops.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
-import { dodgeCost } from './stats.js';
 import { covers, telegraphOf } from './telegraph.js';
 
 export const AI_CONFIG = Object.freeze({
@@ -50,6 +51,7 @@ const PROGRESS_EVENTS = [
   'doorUnlocked',
   'stairsReached',
   'floorChanged',
+  'chamberChanged',
   'runStarted',
   'enemySwing',
   'torchRecoil',
@@ -65,6 +67,7 @@ function heals({ derived }, itemId) {
 /** Whether the belt has something on it that would. */
 function canHeal(contestant) {
   const { belt, items } = contestant.sheet;
+  if (contestant.body.house?.healing === false) return false;
   return countOf(items, belt.restorative) > 0 && heals(contestant, belt.restorative);
 }
 
@@ -93,6 +96,9 @@ function rotateDir(dir, angle) {
   const s = Math.sin(angle);
   return { x: dir.x * c - dir.z * s, z: dir.x * s + dir.z * c };
 }
+
+/** Whether a fight has the doors barred. The way in to a season's room is shut behind whoever came by it, for good, and says nothing. */
+const isShutIn = ({ interactables }) => Boolean(interactables?.doors?.some(({ barred, way }) => barred && way !== 'in'));
 
 export class AIController {
   constructor({
@@ -215,7 +221,7 @@ export class AIController {
       for (const type of PROGRESS_EVENTS) {
         game.events.on(type, () => this._onProgress(type));
       }
-      game.events.on('floorChanged', (payload) => this._onFloorChanged({ type: 'floorChanged', ...payload }));
+      for (const type of ['floorChanged', 'chamberChanged']) game.events.on(type, (payload) => this._onFloorChanged({ type, ...payload }));
       game.events.on('runStarted', (payload) => this._onRunStarted({ type: 'runStarted', ...payload }));
       game.events.on('guardBroken', () => this._onGuardBroken());
     }
@@ -466,6 +472,7 @@ export class AIController {
         const locked = candidates.find((candidate) => candidate.id === this.target.enemyId);
         if (locked) enemy = locked;
       }
+      if (game.season) enemy = starOf(candidates) ?? enemy;
       if (!enemy) enemy = this.#pickEnemy(candidates, body);
       if (enemy) {
         this.targetLockUntil = time + AI_CONFIG.targetLockSeconds;
@@ -492,7 +499,7 @@ export class AIController {
 
     if (!dungeon) return { goal: 'idle', reason: 'no-dungeon', key: 'idle', target: null };
 
-    if (this.person) {
+    if (this.person && !(game.season && inter.stations.length > 0)) { // What a season's safe room is for is below.
       const goal = this.person.nextGoal({
         contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed,
       });
@@ -504,7 +511,7 @@ export class AIController {
     // A weapon to choose comes before anything else that does not bite.
     const open = (inter?.offers ?? []).filter((offer) => !inter.hasChosen(offer.roomId, body.id) && !this.#isBlacklisted(`offer:${offer.id}`, time));
     if (open.length > 0) {
-      const offer = open.find(({ gearId }) => suitsRace(gearId, game.local().sheet.race)) ?? open[0];
+      const offer = pickAddendum(open, game.local().sheet) ?? open.find(({ gearId }) => gearId && suitsRace(gearId, game.local().sheet.race)) ?? open[0];
       return {
         goal: 'loot',
         reason: 'offer',
@@ -640,6 +647,19 @@ export class AIController {
       }
     }
 
+    // ---- The way out of a season's chamber ----------------------------------
+    const errand = game.season && errandGoal(game, inter.stations, game.local(), (key) => this.#isBlacklisted(key, time));
+    if (errand) return errand;
+    const wayOut = game.season && pickDoor(inter.doors, game.season, game.local());
+    if (wayOut) {
+      return {
+        goal: 'exit',
+        reason: 'way-out',
+        key: `door:${wayOut.id}`,
+        target: { kind: 'door', id: wayOut.id, ...insideOf(wayOut), stop: 0.5, interact: true },
+      };
+    }
+
     // ---- Exit flow once the key is held ------------------------------------
     if (game.hasKey) {
       const chestRooms = new Set(game.beats?.chest !== undefined
@@ -758,7 +778,7 @@ export class AIController {
 
   #canDodge(body) {
     if (this.dodgeCooldown > 0 || body.dodgeCooldown > 0) return false;
-    if (body.stamina < dodgeCost(body.stats, body.dodgeDiscount)) return false;
+    if (body.stamina < body.dodgePrice()) return false;
     if (body.dead || body.action === 'dodge' || body.action === 'flinch') return false;
     if (typeof body.isInvulnerable === 'function' && body.isInvulnerable()) return false;
     if (body.action === 'attack' && body.attack) {
@@ -1025,11 +1045,13 @@ export class AIController {
       this.path = null;
       return;
     }
-    const result = nav.findPath(
+    let result = nav.findPath(
       { x: body.x, z: body.z },
       { x: target.x, z: target.z },
       { allowPartial: true, smooth: true },
     );
+    // A body fits where the grid says none does, and may have been knocked there.
+    if (!result.reached && target.kind !== 'enemy') result = nav.pathOutOf(body, target, body.radius) ?? result;
     this.repaths += 1;
     this.path = result.points ?? [];
     this.pathIndex = 0;
@@ -1086,15 +1108,19 @@ export class AIController {
   /** With nothing on the belt to heal with, put on what the pack has. No belt changes in a fight. */
   #fillBelt(floor, contestant) {
     const { body, sheet, cast, intent } = contestant;
-    if (body.dead || cast || canHeal(contestant) || floor.interactables?.doors?.some(({ barred }) => barred)) return;
+    if (body.dead || cast || canHeal(contestant) || isShutIn(floor)) return;
     const itemId = Object.keys(sheet.items).find((id) => heals(contestant, id));
     if (itemId) intent.command = { type: 'setBelt', restorative: itemId, gadget: sheet.belt.gadget };
   }
 
-  /** Between fights, a person sees to its gear, its points and its shopping. */
+  /** Between fights, a person sees to its gear, its points and its shopping, and in a season so does a bot. */
   #prepare(floor, contestant) {
-    if (contestant.intent.command || contestant.cast || floor.interactables?.doors?.some(({ barred }) => barred)) return;
-    contestant.intent.command = this.person.prepare(contestant, { stations: floor.interactables?.stations ?? [], floorNumber: this.game.floorNumber, runSeed: this.game.runSeed });
+    if (contestant.intent.command || contestant.cast || isShutIn(floor)) return;
+    const { game } = this;
+    const stations = floor.interactables?.stations ?? [];
+    const errand = game.season ? errandCommand(game, stations, contestant) : null;
+    // In a season the shop and the mail slot are the errand's.
+    contestant.intent.command = errand ?? this.person?.prepare(contestant, { stations: game.season ? [] : stations, floorNumber: game.floorNumber, runSeed: game.runSeed }) ?? null;
   }
 
   update(dt, time) {
@@ -1118,7 +1144,7 @@ export class AIController {
     if (!contestant.cast) intent.hasAim = false; // It aims skills only; a swing goes where it walks.
 
     this.#fillBelt(floor, contestant);
-    if (this.person && !body.dead) this.#prepare(floor, contestant);
+    if ((this.person || this.game.season) && !body.dead) this.#prepare(floor, contestant);
 
     if (body.dead) {
       this.#recordGoal('idle', 'dead', 'idle', time);
@@ -1423,6 +1449,14 @@ export class AIController {
         }
       }
 
+      // A shot goes the way it is begun, so it is begun at the target and not along the way to it.
+      const { shape } = body.swings[0];
+      // One it cannot see is no target at any distance: a swing holds the feet, and it would never walk round.
+      if (shape.kind === 'projectile' && allowAttack) {
+        allowAttack = hasLos;
+        if (hasLos && enemyDist <= shape.range) [moveX, moveZ] = [toEnemy.x, toEnemy.z];
+      }
+
       this.lastCombatDebug = {
         hasLos,
         enemyDist: Number(enemyDist.toFixed(3)),
@@ -1566,6 +1600,7 @@ export class AIController {
       }
     }
     if (wantAttack) intent.attackPressed = true;
+    if (floor.enemies && wantsEncore(contestant, enemies)) intent.encorePressed = true;
     if (wantInteract || this.#atShutDoor(floor, body)) intent.interactPressed = true;
     this.lastIntent = {
       moveX: Number(intent.moveX.toFixed(3)),
@@ -1575,9 +1610,9 @@ export class AIController {
     };
   }
 
-  /** Whether a door that would open is in the way, or beside it. */
+  /** Whether a door that would open is in the way, or beside it. A contract is only signed on purpose. */
   #atShutDoor(floor, body) {
-    return Boolean(floor.interactables?.doors?.some((door) => door.collider && !door.barred
+    return Boolean(floor.interactables?.doors?.some((door) => door.collider && !door.barred && door.way !== 'out'
       && (!door.locked || this.game.hasKey)
       && distance(body.x, body.z, door.x, door.z) < AI_CONFIG.doorReach));
   }

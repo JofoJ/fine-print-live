@@ -14,6 +14,9 @@ const RUSH_RECHARGE = 2;
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
 
+/** One of the rules of the room a body is in, which house.js lays on it. */
+export const houseMult = (target, rule) => target.house?.[rule] ?? 1;
+
 export function hasten(contestant, seconds) {
   for (const [id, left] of Object.entries(contestant.cooldowns)) {
     contestant.cooldowns[id] = Math.max(0, left - seconds);
@@ -28,8 +31,11 @@ export function slow(target, seconds) {
 /** The share of its pace a combatant moves at, and a monster winds up at. */
 export function paceOf(target) {
   return (target.slowed > 0 ? SLOW_PACE : 1) * (target.rush > 0 ? RUSH_PACE : 1)
-    * modsOf(target).speedMult;
+    * modsOf(target).speedMult * houseMult(target, 'pace');
 }
+
+/** How much faster than drawn everyone in the room strikes. A monster's winding up has it in its pace. */
+export const strikePaceOf = (target) => houseMult(target, 'pace');
 
 /** How many seconds of cooldown a second takes off. */
 export function rechargeOf(target) {

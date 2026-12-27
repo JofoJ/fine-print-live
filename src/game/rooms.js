@@ -5,6 +5,7 @@
 
 import { roomAtWorld } from '../world/dungeon.js';
 import { cancelCast } from './castState.js';
+import { GOALS } from './content/live/goals.js';
 import { doorBox } from './interactables.js';
 import { createPay } from './roomPay.js';
 
@@ -17,6 +18,8 @@ const GATHER_SECONDS = 5;
 const BROUGHT_IN = Object.freeze({ depth: 1.2, apart: 0.7, safe: 1 });
 const BACKED_OUT = 1; // How far outside the door a way out leaves everyone.
 const EPSILON = 1e-6;
+/** While a room is to be held: seconds between one more coming in and the next, and the fewest there may be at once. */
+const ARRIVALS = Object.freeze({ every: 3.5, crowd: 3 });
 /** The way into the room, by which end of its corridor a door is on. */
 const INWARD = Object.freeze({
   west: Object.freeze({ x: -1, z: 0 }),
@@ -27,12 +30,24 @@ const INWARD = Object.freeze({
 
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+/**
+ * A chamber's goal as its room keeps it: { id }, and for one with a clock { left, next, crowd }, the seconds it
+ * has to run, those until somebody else comes in, and how many may be in there at once.
+ */
+function goalOf({ goal = null, rooms } = {}) {
+  if (!goal) return null;
+  const { seconds } = GOALS[goal];
+  return { id: goal, ...(seconds && { left: seconds, next: ARRIVALS.every, crowd: Math.max(ARRIVALS.crowd, rooms[0].monsters.length) }) };
+}
+
 export class RoomSystem {
-  constructor({ game, combat, collision, events }) {
+  /** `guests` are the kinds that come in while a room is held. */
+  constructor({ game, combat, collision, events, guests = [] }) {
     this.game = game;
     this.combat = combat;
     this.collision = collision;
     this.events = events;
+    this.guests = guests;
     this.dungeon = null;
     this.interactables = null;
     this.enemies = null;
@@ -46,19 +61,27 @@ export class RoomSystem {
   load({ dungeon, interactables, enemies }) {
     Object.assign(this, { dungeon, interactables, enemies });
     this.curtains.clear();
+    const chamber = Boolean(dungeon?.chamber); // Its way in stands open, so its room is on hold already.
     this.rooms = (dungeon?.rooms ?? []).map(({ id, kind }) => ({
       id,
       kind,
-      state: kind === 'safe' ? 'safe' : 'unseen',
-      seen: id === dungeon.startRoomId,
-      noEscape: id === dungeon.exitRoomId, // It stands in for the boss's room.
+      state: kind === 'safe' ? 'safe' : chamber ? 'hold' : 'unseen',
+      seen: chamber || id === dungeon.startRoomId,
+      noEscape: chamber || id === dungeon.exitRoomId, // It stands in for the boss's room.
       entryDoorId: null,
       barred: false, // Live, with everyone who lives inside.
       gathering: null, // Seconds left until those outside a live room are brought in.
+      later: [...(dungeon.later ?? [])], // The kinds of monster that come in once the rest are down.
+      goal: goalOf(dungeon), // What it asks for besides that, or null.
       pay: createPay(), // What it holds for whoever clears it.
       revived: [], // The contestants who have been stood up in it once.
     }));
     this.game.rooms = this.rooms;
+    if (!chamber) return;
+    if (this.rooms[0].kind === 'safe') { // Nothing to clear: the way in shuts, and the ways out can be had at once.
+      interactables.barRoom(0);
+      interactables.barWaysOut(false);
+    } else for (const door of interactables.doors) if (door.way === 'in') this.#hangCurtain(door);
   }
 
   byId(roomId) {
@@ -279,10 +302,17 @@ export class RoomSystem {
   /**
    * Clear every live room with nothing left to fight. Runs after everything in the
    * step that can kill, and only while someone lives: a trade of last blows clears nothing.
+   * A room with more to come lets them in instead.
    */
-  updateClears(contestants) {
+  updateClears(contestants, dt = 0) {
     for (const room of this.rooms) {
-      if (room.state !== 'live' || this.#isOccupied(room.id)) continue;
+      if (room.state !== 'live' || this.#isHeld(room, dt) || this.#isOccupied(room.id)) continue;
+      if (room.later.length > 0) {
+        this.enemies.admit(room.id, room.later);
+        room.later = [];
+        this.events.emit('waveArrived', { roomId: room.id });
+        continue;
+      }
       Object.assign(room, { state: 'cleared', barred: false, gathering: null });
       this.#dropCurtains(room.id);
       this.interactables.openRoom(room.id);
@@ -291,6 +321,25 @@ export class RoomSystem {
       }
       this.events.emit('roomCleared', { roomId: room.id });
     }
+  }
+
+  /** Whether a room is still to be held, which lets more in for as long as it is. Whoever is left at the end goes. */
+  #isHeld(room, dt) {
+    const { goal } = room;
+    if (!goal?.left || !room.barred) return false;
+    goal.left = Math.max(0, goal.left - dt);
+    if (goal.left <= EPSILON) {
+      goal.left = 0;
+      this.enemies.dismiss(room.id);
+      this.events.emit('groundHeld', { roomId: room.id });
+      return false;
+    }
+    goal.next -= dt;
+    if (goal.next <= 0) {
+      goal.next = ARRIVALS.every;
+      if (this.enemies.countIn(room.id) < goal.crowd) this.enemies.admitGuests(room.id, this.guests, 1, { unpaid: true });
+    }
+    return true;
   }
 
   /** Whether a room has a living monster, or one about to appear. */

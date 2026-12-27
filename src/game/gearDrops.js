@@ -9,14 +9,11 @@ import { FLOOR_GEAR, RACE_WEAPONS } from './content/live/floorGear.js';
 import {
   atLeastUncommon, betterThanWorn, firstBuildPiece, freshPiece, leaningPiece, needsBuild, piecesOf,
 } from './gearFit.js';
+import { layOut } from './offers.js';
 import { addGear, wearNew } from './sheet.js';
 
 /** Every how many cleared rooms, after the first, give a piece. */
 const EVERY = 2;
-/** How the offers of a room lie: so far apart, and each with so much floor to itself. */
-const OFFERS = Object.freeze({ apart: 2.2, least: 1.7, free: 0.5, step: 0.5, reach: 4 });
-
-const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const owns = ({ gear }, id) => (gear[id] ?? 0) > 0;
 
 /**
@@ -58,34 +55,13 @@ export function suitsRace(gearId, race) {
 
 /** Listens for cleared rooms. What is offered lies with the floor's interactables. */
 export function installGearDrops(ctx, { isDrawn }) {
-  const { game, rooms, events, collision } = ctx;
+  const { game, rooms, events } = ctx;
   const advised = []; // "contestant piece" for each that was said to be better than what is worn
   const tableOf = () => (isDrawn() ? FLOOR_GEAR[game.floorNumber] ?? null : null);
 
-  /** The free spot nearest a point of a room, clear of the offers so far; or the point. */
-  function spotNear(want, roomId, taken) {
-    const { step, reach, free, least } = OFFERS;
-    const steps = Math.round(reach / step);
-    let best = null;
-    for (let i = -steps; i <= steps; i += 1) {
-      for (let j = -steps; j <= steps; j += 1) {
-        const spot = { x: want.x + i * step, z: want.z + j * step };
-        if (best && gapBetween(spot, want) >= gapBetween(best, want)) continue;
-        if (rooms.roomAt(spot)?.id !== roomId || taken.some((other) => gapBetween(other, spot) < least)) continue;
-        if (collision.isFree(spot.x, spot.z, free, { as: 'contestant' })) best = spot;
-      }
-    }
-    return best ?? want;
-  }
-
   function offer(roomId, gearIds) {
     const { cx, cz } = rooms.dungeon.rooms[roomId];
-    const spots = [];
-    gearIds.forEach((gearId, i) => {
-      const want = { x: cx + (i - (gearIds.length - 1) / 2) * OFFERS.apart, z: cz };
-      spots.push({ gearId, ...spotNear(want, roomId, spots) });
-    });
-    rooms.interactables.offer(roomId, spots);
+    rooms.interactables.offer(roomId, layOut(ctx, roomId, { x: cx, z: cz }, gearIds.map((gearId) => ({ gearId }))));
     events.emit('gearOffered', { roomId, gearIds: [...gearIds] });
   }
 
@@ -121,8 +97,9 @@ export function installGearDrops(ctx, { isDrawn }) {
   });
 
   /** Take the offers of every room away in which everyone has chosen. */
-  const tidy = () => rooms.interactables?.dropOffers((takenBy) => game.contestants.every(({ id }) => takenBy.includes(id)));
+  const tidy = () => !game.season && rooms.interactables?.dropOffers((takenBy) => game.contestants.every(({ id }) => takenBy.includes(id)));
   events.on('offerTaken', ({ id, gearId }) => {
+    if (!gearId) return; // An Addendum: see seasonRewards.js.
     gainGear(ctx, game.contestants.find((contestant) => contestant.id === id), gearId, { from: 'choice', wear: true });
     tidy();
   });

@@ -35,7 +35,7 @@ export class CombatNumbers {
     this.#on('heal', ({ targetId, amount }) => this.#onHeal(targetId, amount));
     this.#on('blocked', (hit) => this.#add(hit, { text: 'BLOCKED', color: COLORS.word }));
     this.#on('evaded', (at) => this.#add(at, { text: 'DODGED', color: COLORS.word }));
-    for (const type of ['runStarted', 'floorChanged']) this.#on(type, () => this.clear());
+    for (const type of ['runStarted', 'floorChanged', 'chamberChanged']) this.#on(type, () => this.clear());
   }
 
   #on(type, handler) {

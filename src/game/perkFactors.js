@@ -12,6 +12,8 @@ const EXECUTE_BELOW = 0.3;
 const FINISH_BELOW = 0.35;
 /** Seconds without a hit from someone before their next one counts as a first hit again. */
 const FORGET_SECONDS = 5;
+/** Seconds that a pull is remembered. */
+const PULLED_SECONDS = 4;
 /** What a volatile hit is worth, at worst and at best. */
 const SWING = Object.freeze([0.6, 1.7]);
 
@@ -21,12 +23,26 @@ export function ailmentsOf(target) {
   return Math.min(MOST_AILMENTS, count);
 }
 
+/** Someone has pulled a target in: their next blast or skill on it may be worth more. */
+export function markPulled(combat, source, target) {
+  if (modsOf(source).pullMult > 1) combat.pulled[`${source.id} ${target.id}`] = combat.time;
+}
+
+/** What that is worth to a hit, which uses it up. */
+export function pullOf({ pulled, time }, source, target) {
+  const { pullMult } = modsOf(source);
+  const key = `${source?.id} ${target.id}`;
+  if (!(pullMult > 1) || !(time - pulled[key] < PULLED_SECONDS)) return 1;
+  delete pulled[key];
+  return pullMult;
+}
+
 /**
  * What the striker's perks make of a hit on this target, as { factor, crit }. `crit` in
  * says that it is critical whatever the dice say. `combat` holds the dice and the time
- * of everyone's last hit on everyone.
+ * of everyone's last hit on everyone. A hit that is `swung` is no blast or skill.
  */
-export function strikeOf(combat, source, target, { crit = false } = {}) {
+export function strikeOf(combat, source, target, { crit = false, swung = false } = {}) {
   const {
     crit: chance = 0, critMult = 1.5, perStatus = 0, opener = 1, execute = 1, swing = false,
   } = modsOf(source);
@@ -40,6 +56,7 @@ export function strikeOf(combat, source, target, { crit = false } = {}) {
     openings[key] = time;
   }
   if (execute !== 1 && target.hp < target.maxHp * EXECUTE_BELOW) factor *= execute;
+  if (!swung) factor *= pullOf(combat, source, target);
   if (swing && rng) factor *= rng.float(...SWING);
   return { factor, crit: critical };
 }

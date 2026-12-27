@@ -12,10 +12,13 @@ import { createSoundSettings } from './audio/settings.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
+import { nextRoom } from './game/season.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView, combatLabels } from './render/combatView.js';
 import { CurtainView } from './render/curtainView.js';
+import { isVanished } from './game/encore.js';
+import { houseOf } from './game/house.js';
 import { ContestantRig } from './render/contestantRig.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
@@ -33,7 +36,8 @@ import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
 import { OfferView } from './render/offerView.js';
 import { PartnerView } from './render/partnerView.js';
-import { pressHint, stationSigns } from './render/hud/stationSigns.js';
+import { backerSigns, backstageHint, backstageSigns, contractSigns, favoriteSigns, goalSigns, keptInView, offerSigns, pressHint, rematchSigns, stationSigns } from './render/hud/stationSigns.js';
+import { CastView } from './render/castView.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
@@ -69,6 +73,7 @@ function initialSeed() {
 
 /** `?floor=2` starts there. `?floor=generated` is a floor made from the seed, with nothing below it. */
 function whichFloor() {
+  if (boot.season) return { map: 'season', backstage: true, term: boot.term };
   if (boot.two) return { floor: 1 }; // Both must start on the same one.
   if (boot.start) return boot.start;
   const asked = params.get('floor');
@@ -178,6 +183,7 @@ let curtainView = null;
 let placedView = null;
 let offerView = null;
 let stationView = null;
+let castView = null; // Backstage only
 let speakerView = null;
 let liveDropView = null;
 
@@ -208,6 +214,8 @@ const input = new InputController({
   ai,
   botEnabled: ai.enabled,
   isPaused: () => floorUi.paused,
+  inMenu: () => floorUi.menuOpen,
+  isFighting: () => sim.rooms.isLive(game.local().body),
   aimAt: (clientX, clientY) => screenToGround(
     pipeline.camera, canvas.getBoundingClientRect(), clientX, clientY,
   ),
@@ -218,7 +226,7 @@ function readControls(dt) {
   const { intent } = game.local();
   // Any play action given since the last step ends the posed model.
   if (intent.moveX || intent.moveZ || intent.attackPressed || intent.dodgePressed || intent.restorativePressed
-    || intent.gadgetPressed || intent.skillPressed.includes(true)) {
+    || intent.gadgetPressed || intent.encorePressed || intent.skillPressed.includes(true)) {
     heroDemo.override = false;
   }
   input.update(dt);
@@ -242,19 +250,35 @@ if (duo) installTestAtTick(sim);
 else sim.onBeforeStep(readControls);
 /** What E would act on now for the local contestant, or null. */
 const atHand = () => (game.gameState === 'playing' ? sim.floor.interactables.thingInReach(game.local().body) : null);
-/** The names over the machines of the safe room the local contestant is in. */
+/** The names over the machines of the safe room the local contestant is in, or what a season's doors pay. */
 function signs() {
-  const { stations } = sim.floor.interactables;
+  const { stations, doors, offers } = sim.floor.interactables;
+  if (game.season && game.gameState === 'playing') {
+    const near = { atHand: atHand() };
+    const { backstage, contracts } = game.season;
+    if (backstage) {
+      const { file, sheet } = game.local();
+      return [...backerSigns({ doors, contracts, ...near }), ...backstageSigns({ stations, backstage, file, own: sheet.cls, ...near })];
+    }
+    return [
+      ...goalSigns(sim.floor.enemies.enemies.values()), ...favoriteSigns(sim.floor.enemies.enemies.values()), ...rematchSigns(sim.floor.enemies.enemies.values()), ...contractSigns({ doors, contracts: game.season.contracts, ...near }), ...offerSigns({ offers, ...near }),
+      ...stationSigns({ stations, roomId: 0, sheet: game.local().sheet, ...near }),
+    ];
+  }
   if (game.gameState !== 'playing' || !sim.floor.dungeon || stations.length === 0) return [];
   const { body, sheet } = game.local();
   return stationSigns({ stations, roomId: roomAtWorld(sim.floor.dungeon, body.x, body.z)?.id ?? null, sheet, atHand: atHand() });
 }
+/** Where a label would run under the card of a contract, in fractions of the screen. */
+const CARD_FROM = 0.67;
 /** The labels over the combatants and the machines, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
-  return [...partnerView.addNames(combatLabels(combat)), ...signs()].filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
+  const reading = atHand()?.way === 'out'; // The contract's card is up, and covers the right of the screen.
+  return [...partnerView.addNames(combatLabels(combat)), ...signs()].filter((label) => !isHidden(label)).map(({ x, y, z, lines, kept }) => {
     const point = projectPoint(x, y, z);
-    return { x: point.x, y: 1 - point.y, lines };
-  });
+    const label = { x: point.x, y: 1 - point.y, lines };
+    return kept ? { ...keptInView(label), kept } : label;
+  }).filter(({ x, kept }) => !(reading && kept && x > CARD_FROM));
 }
 /** Where the mouse is in the window, or null: a touch, or a mouse that has left. */
 let mouseAt = null;
@@ -271,14 +295,15 @@ function hudPointer() {
 /** What E does to the thing at hand, and where to say so in fractions of the screen, or null. */
 function doorHint() {
   const thing = atHand();
-  const text = pressHint(thing);
+  const { interact } = input.keyNames();
+  const text = game.season?.backstage ? backstageHint(thing, interact, { ...game.season, own: game.local().sheet.cls }) : pressHint(thing, interact, game.season?.contracts);
   if (!text) return null;
   const point = projectPoint(thing.x, thing.kind === 'chest' ? 1.4 : 2.2, thing.z);
   return { text, x: point.x, y: 1 - point.y };
 }
 const hud = new Hud({
   canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden, project: projectPoint,
-  nameOf: (id) => combat.byId(id)?.name ?? null,
+  nameOf: (id) => combat.byId(id)?.name ?? null, skillKeys: () => input.keyNames().skills,
 });
 const cameraShake = new CameraShake({
   events: game.events,
@@ -288,7 +313,7 @@ const cameraShake = new CameraShake({
 const soundSettings = createSoundSettings({ storage: pageStorage() });
 const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page) });
 const floorUi = createFloorUi({
-  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, teach: !boot.known, arrived: Boolean(boot.start), sound: soundSettings, play: (sound) => audio.ui(sound),
+  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, teach: !boot.known, arrived: Boolean(boot.start), keepFile: boot.keepFile, keepPicks: boot.keepPicks, sound: soundSettings, play: (sound) => audio.ui(sound),
 });
 const guide = createFloorGuide({ sim, project: projectPoint });
 const soundHintButton = document.getElementById('sound-hint');
@@ -303,6 +328,7 @@ function poseHeroRig(dt, time) {
   const { body } = game.local();
   heroRig.wear(game.local());
   heroRig.group.position.set(body.x, 0, body.z);
+  heroRig.group.visible = !isVanished(game.local());
   heroRig.update(dt, time, body.pose);
   shownPoseSeq = body.poseSeq;
 }
@@ -325,6 +351,8 @@ function clearFloorView() {
   placedView.dispose();
   offerView.dispose();
   stationView.dispose();
+  castView?.dispose();
+  castView = null;
   speakerView.dispose();
   liveDropView.dispose();
   interactableView.dispose();
@@ -388,6 +416,7 @@ function buildDungeonView({ dungeon, layout }) {
 
 /** Swap everything drawn for the floor the sim has just loaded. */
 function showFloor() {
+  const sameLook = Boolean(game.season) && floor?.dungeon?.theme.look === sim.floor.dungeon.theme.look;
   clearFloorView();
   floor = sim.floor;
   floorView = floor.fixture ? buildFixtureView(floor) : buildDungeonView(floor);
@@ -403,6 +432,11 @@ function showFloor() {
   placedView = new PlacedView({ placed: sim.placed, scene: pipeline.scene, isHidden });
   offerView = new OfferView({ interactables: floor.interactables, scene: pipeline.scene, isHidden });
   stationView = new StationView(pipeline.scene);
+  if (game.season?.backstage) {
+    castView = new CastView({
+      scene: pipeline.scene, materials, stations: floorView.stations, doors: floor.interactables.doors.filter(({ way }) => way === 'out'), contracts: game.season.contracts,
+    });
+  }
   liveDropView = new LiveDropView(pipeline.scene);
   speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
   showSeenRooms();
@@ -418,8 +452,8 @@ function showFloor() {
   poseHeroRig(0, 0);
   cameraFollow.snapTo(body.x, body.z);
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
-  darkReady = false;
-  fightReady = false;
+  darkReady = sameLook && darkReady; // Every room of a season has the same theme, once out of Backstage.
+  fightReady = sameLook && fightReady;
   updateActiveLighting();
 }
 
@@ -440,33 +474,34 @@ let darkReady = false;
 let fightReady = false;
 const DARK_NEAR = 10;
 function prepareForTheDark({ x, z }) {
-  if (darkReady || !floor.dungeon) return;
+  if (darkReady || !floor.dungeon || game.season?.backstage) return;
   const near = (room) => Math.abs(x - room.cx) < room.width / 2 + DARK_NEAR && Math.abs(z - room.cz) < room.depth / 2 + DARK_NEAR;
-  if (!floor.dungeon.rooms.some((room) => room.dark && near(room))) return;
+  // In a season the next room is one step away, so it is made ready as the first is shown.
+  if (!game.season && !floor.dungeon.rooms.some((room) => room.dark && near(room))) return;
   darkReady = true;
-  lighting.inTheDark(() => pipeline.warm());
+  lighting.inTheDark(() => (game.season ? pipeline.drawUnseen() : pipeline.warm()));
 }
 
 function updateActiveLighting() {
   const { body } = game.local();
   prepareForTheDark(body);
-  if (!fightReady && floor.dungeon && !roomAtWorld(floor.dungeon, body.x, body.z)) {
-    fightReady = true; // in the first corridor, on the way to one
+  if (!fightReady && floor.dungeon && (game.season || !roomAtWorld(floor.dungeon, body.x, body.z))) {
+    fightReady = true; // in the first corridor, on the way to one, or in the first room of a season
     pipeline.warmForAFight();
   }
   const ids = floorView.activeRoomIdsFor(body.x, body.z);
-  const key = ids.join(',');
+  // In a corridor it stays as light as the corridor is.
+  const dark = Boolean(floor.dungeon && roomAtWorld(floor.dungeon, body.x, body.z)?.dark) || houseOf(game).dark;
+  const key = `${ids.join(',')} ${dark}`;
   if (key !== floorView.lastActiveRoomKey) {
     floorView.lastActiveRoomKey = key;
     lighting.setActiveRooms(ids);
-    // In a corridor it stays as light as the corridor is.
-    const room = floor.dungeon && roomAtWorld(floor.dungeon, body.x, body.z);
-    lighting.setDarkness(room?.dark ? 1 : 0);
+    lighting.setDarkness(dark ? 1 : 0);
   }
 }
 
 // ---- Following the sim ------------------------------------------------------
-game.events.on('floorChanged', showFloor);
+for (const type of ['floorChanged', 'chamberChanged']) game.events.on(type, showFloor);
 /** After the local contestant is put somewhere at once, the camera is there too. */
 function followMove(id = game.localId) {
   if (id !== game.localId) return;
@@ -701,13 +736,41 @@ game.registerAction('testPlaceHero', ({ x, z, facing, snapCutaway = true } = {})
   return body.getInfo();
 });
 /** Put the show in a state it takes a floor to reach: `sheet` is laid over the local contestant's own. */
-game.registerAction('testShow', ({ sheet = {}, viewers = null, health = null } = {}) => {
+game.registerAction('testShow', ({ sheet = {}, viewers = null, health = null, encore = null } = {}) => {
   const contestant = game.local();
   changeSheet(contestant.body.ctx, contestant, { ...contestant.sheet, ...sheet });
   if (viewers !== null) contestant.audience.viewers = Number(viewers);
   if (health !== null) contestant.body.hp = contestant.body.maxHp * Number(health);
+  if (encore !== null) contestant.encore.charge = Number(encore);
   return { sheet: structuredClone(contestant.sheet), drops: structuredClone(sim.sponsors.drops) };
 });
+/** A season's room again, under other terms: `clause`, `monsters` and `later` as a contract has them. */
+game.registerAction('testContract', (terms = {}) => {
+  Object.assign(game.season.contract, terms);
+  return sim.restartFloor();
+});
+/** A season's `stop`th room, counting from 1, by the first door of each before it. */
+game.registerAction('testStop', ({ stop = 1 } = {}) => {
+  while (game.season.stop + 1 < Math.min(stop, game.season.stops.length)) {
+    game.season = nextRoom(game.runSeed, { ...game.season, leaving: { seconds: 0, contract: 0 } });
+  }
+  return sim.restartFloor();
+});
+/** The clock on a season's run, begun if there is none, with so many seconds `left`. */
+game.registerAction('testTerm', ({ left = 1 } = {}) => {
+  game.season.term = { left: Number(left), late: 0 };
+  return game.season.term;
+});
+/** Other terms on one of the doors out of a season's room. */
+game.registerAction('testDoor', ({ at = 0, contract = {} } = {}) => Object.assign(game.season.contracts[at], contract));
+/** What the crowd of a season's room is up to: `lean` for the vote, or an `act` on its way in, in `wait` seconds. */
+game.registerAction('testCrowd', ({ lean = null, act = null, wait = 0 } = {}) => {
+  const { season } = game;
+  season.vote = lean === null ? null : { lean: Number(lean) };
+  season.act = act && { id: act, wait: Number(wait), left: 0, landed: false, landing: false };
+});
+/** One dare for a season's room, made already. */
+game.registerAction('testDare', ({ id }) => { game.season.dare = { id, count: 0, time: 0, state: 'open' }; });
 game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   const tx = Number(x);
   const tz = Number(z);
@@ -983,12 +1046,13 @@ showFloor();
 
 /** Show the line the local contestant is on, or else the key that starts the speaker at hand. */
 function syncSpeech() {
-  const { id, body, sheet: { race } } = game.local();
+  const { id, body, sheet } = game.local();
   const playing = game.gameState === 'playing';
   speech.sync(
     playing ? floor.interactables.readingOf(id) : null,
     playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) : null,
-    race,
+    sheet,
+    input.keyNames().interact,
   );
 }
 
@@ -1038,6 +1102,7 @@ function frame(now) {
   placedView.sync(game.rooms, seconds);
   offerView.sync(game.local().sheet.race, seconds);
   stationView.sync(floorView.stations, game.rooms, seconds);
+  castView?.sync(game.local(), seconds);
 
   if (heroDemo.override) {
     let heroAnim;

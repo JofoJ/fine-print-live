@@ -141,6 +141,13 @@ thing.
 | Contestants on File | The screen that lists an account's contestants |
 | New Contestant | The screen where a contestant is made |
 | File Unavailable | The screen a signed-in player sees when their contestants cannot be loaded |
+| Rerun | The Season: an Addendum from a lost run, on offer again in the next first room |
+| Rematch | The Season: a door to the kind of monster that downed you, for a bounty |
+| Your File | The Season: what the show has on a contestant's runs, and the desk Backstage that shows it |
+| Backstage | The Season: the room between runs, the show's own place and on no floor. Boards, red velvet, brass, bulbs |
+| Mark | The Season: where a class stands Backstage. Step up to one to be it |
+| Royalties | The Season: what a run pays, for subscribers. Spent Backstage |
+| Retainer | The Season: a small advantage bought with Royalties. One comes along on a run |
 | Sign here | The button that starts the floor with the picked contestant |
 
 The rank names and the major quest names are Claude's proposals. They are in
@@ -313,6 +320,18 @@ where the detail lives.
   names of that design. A Parcel comes from a mini-boss, a boss, a rated room or a
   sponsor. Claude's: what each starting race's perk adds in Live, the wording of
   what three sponsors like, and Clause's lines for the show. Built overnight.
+- 2026-12-26. The Season's rooms have goals and some of its doors have a price. The
+  mini-boss and the boss stay as they are. Jake. Claude's, open to change: Stand Your
+  Ground, Stop the Courier, Nobody Quits, the Interoffice Courier and Perseverance,
+  Framed.
+- 2026-12-26. The Season's crowd acts: Dare, The Vote, Help, Trouble and Crowd
+  Favorite. Jake. A vote lands in the next fight, and Trouble on nobody under 25%
+  Health. Claude's, open to change: Walk-Ons, Blackout, Spilled Drinks, Jeers,
+  Applause, and Clause's lines for them.
+- 2026-12-27. Backstage is a room, a safe one, and looks unlike the floors. A class is
+  picked there, and what carries over is dealt with there. The Season adds the Phase
+  Runner, Psion, Tidecaller, War Bard and Void Assassin. One purse of Royalties. Jake.
+  Claude's, open to change: its look, the marks, and Clause's lines for taking one.
 
 ## Sources
 

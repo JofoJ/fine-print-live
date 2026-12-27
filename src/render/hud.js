@@ -64,7 +64,7 @@ export class Hud {
    * in fractions from its bottom left; without it no hit throws up a number.
    */
   constructor({
-    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden, project = null, nameOf = () => null,
+    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden, project = null, nameOf = () => null, skillKeys,
   } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
     if (!game) throw new Error('Hud requires a game');
@@ -80,7 +80,7 @@ export class Hud {
     this.toast = null;
     this.toastQueue = [];
     this.combo = null; // { text, until }: beside the toasts, so it never waits for one
-    this.skillBar = new SkillBar({ game, pointer });
+    this.skillBar = new SkillBar({ game, pointer, keys: skillKeys });
     this.audience = new AudienceHud({ game });
     this.numbers = project ? new CombatNumbers({ game, project, isHidden }) : null;
     this.bossVisual = null;
@@ -125,7 +125,7 @@ export class Hud {
     this.#on('contestantHit', ({ id, killed, sourceId }) => {
       if (killed && id === this.game.localId) this.downedBy = sourceId === null ? null : this.nameOf(sourceId);
     });
-    this.#on('floorChanged', () => this.numbers?.clear());
+    for (const type of ['floorChanged', 'chamberChanged']) this.#on(type, () => this.numbers?.clear());
     this.#on('runStarted', () => {
       this.numbers?.clear();
       this.audience.clear();
@@ -317,6 +317,7 @@ export class Hud {
     const audiencePanel = this.audience.draw(ctx, state, {
       right: statsX,
       top: layout.margin + statsHeight + panelPad + 2 * scale,
+      lowest: height / 2, // Under that is what is said in the middle of a small window.
       scale: audienceScale,
       lineHeight: pixelTextHeight(audienceScale) + 2 * audienceScale,
       pad: panelPad,
@@ -472,7 +473,7 @@ export class Hud {
     const audience = this.audience.readout(state);
     const visibleText = [];
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
-    visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats, ...(audience ? [...audience.lines, ...audience.highlights] : []));
+    visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats, ...(audience ? [...audience.lines, ...(audience.crowd ? [audience.crowd.text ?? 'HELP TROUBLE'] : []), ...audience.dare.map(({ text }) => text), ...audience.highlights] : []));
     // A slot says its key, the seconds left when it is cooling, and its name under the mouse.
     for (const { key, cooldown, name, level, hovered, refusal } of skills) {
       if (refusal) visibleText.push(refusal.text);

@@ -2,7 +2,8 @@
 // records. `like` is what sponsors.js counts, `likes` says it on the contract, and `worth`
 // is higher for what is done less often. `shelf` is what they send: each entry is one gift,
 // as the lines of an opened Parcel. `drops` is what they throw into a fight, best first:
-// the first whose needs the contestant meets.
+// the first whose needs the contestant meets. `short` is the name on a season's door, where
+// the whole one would not fit, and `deals` is what its Addenda are for, Backstage.
 
 const item = (itemId, count = 1) => Array.from({ length: count }, () => ({ kind: 'item', itemId }));
 
@@ -34,7 +35,9 @@ export const SPONSORS = {
   kindly_void: {
     id: 'kindly_void',
     name: 'The Kindly Void',
+    short: 'The Kindly Void',
     who: 'A hole in the universe with lovely manners. It worries about you.',
+    deals: 'Pulling them all in, and shields to stand behind.',
     like: 'survive',
     worth: 1.5,
     likes: 'Taking a hit of 15% of your Health or more, and living.',
@@ -46,7 +49,9 @@ export const SPONSORS = {
   vex: {
     id: 'vex',
     name: 'Vex Halloran, Retired',
+    short: 'Vex Halloran',
     who: 'Won an arena season that nobody else survived. Has notes on your footwork.',
+    deals: 'Dodges that pay, and hits that count for more.',
     like: 'dodge',
     worth: 1.5,
     likes: 'Dodging through an attack that would have hit you.',
@@ -58,7 +63,9 @@ export const SPONSORS = {
   brazen_choir: {
     id: 'brazen_choir',
     name: 'Brazen Choir Armaments',
+    short: 'Brazen Choir',
     who: 'Twelve enchanted cannons that sing in harmony and invoice separately.',
+    deals: 'Shells and blasts, for whoever is standing close.',
     like: 'big_hit',
     worth: 0.75,
     likes: "One hit worth a third of a monster's Health.",
@@ -70,7 +77,9 @@ export const SPONSORS = {
   duchess: {
     id: 'duchess',
     name: 'The Duchess of Static',
+    short: 'The Duchess',
     who: 'Storm fae, old money. Has never touched a door handle.',
+    deals: 'Soaking them, then lightning. Your skills do the rest.',
     like: 'chemistry',
     worth: 1.5,
     likes: 'Combos, and killing anything that is suffering from an ailment.',

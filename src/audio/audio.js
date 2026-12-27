@@ -152,12 +152,14 @@ export class AudioSystem {
       'footstep', 'dodge', 'swingShot', 'blocked', 'guardBroken', 'enemyWindup', 'enemySwing', 'slimeHop', 'slimeSplit',
       'coinCollected', 'itemPicked', 'itemStarted', 'chestOpened', 'keyCollected', 'keySpawned', 'doorOpened', 'doorUnlocked',
       'doorLocked', 'stairsReached', 'trapTriggered', 'torchRecoil', 'torchSweep', 'bossWindup', 'bossPhase',
-      'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded',
+      'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded', 'encoreBegan', 'encoreLanded',
+      'voteClosed', 'crowdActed', 'dareMade', 'dareMet',
     );
     this.#hearLocal(
       'contestantHit', 'contestantDied', 'levelUp', 'milestoneReached', 'sponsorOffer', 'sponsorSigned',
-      'sponsorDelivery', 'parcelGranted', 'parcelOpened', 'liveDropTaken',
+      'sponsorDelivery', 'parcelGranted', 'parcelOpened', 'liveDropTaken', 'encoreReady',
     );
+    this.#onLocal('encoreRefused', () => { if (this.game.season) this.#play('encoreRefused', SOUNDS.encoreRefused(), this.game.local().body); });
 
     // ---- A fight ---------------------------------------------------------------
     for (const type of ['swingHit', 'swingMiss']) {
@@ -220,6 +222,7 @@ export class AudioSystem {
     });
     this.#on('tick', () => this.#followCrowd());
     this.#onLocal('highlight', ({ kind }) => this.#cheer(cheerFor(kind, this.#viewers())));
+    this.#on('crowdActed', () => this.#cheer(1));
     this.#onLocal('stoodUp', () => this.#cheer(1));
     this.#onLocal('liveDropLanded', () => this.#cheer(0.9));
   }
@@ -241,6 +244,7 @@ export class AudioSystem {
     if (Object.hasOwn(UI_SOUNDS, name)) this.#play(`ui:${name}`, UI_SOUNDS[name]());
   }
 
+  /** A browser may not take a pad's button for leave to make a sound. Then it is on once the browser says so. */
   enable(source = 'gesture') {
     if (!this.supported) return false;
     if (!this.context) this.#createGraph();
@@ -248,11 +252,14 @@ export class AudioSystem {
     try {
       if (this.context.state === 'suspended' && typeof this.context.resume === 'function') {
         const result = this.context.resume();
-        if (result && typeof result.catch === 'function') result.catch(() => {});
+        if (result && typeof result.catch === 'function') {
+          result.then(() => { if (source === 'gamepad' && this.context.state === 'running') this.enable(source); }).catch(() => {});
+        }
       }
     } catch {
       this.errors += 1;
     }
+    if (source === 'gamepad' && this.context.state !== 'running') return false;
     if (!this.enabled) {
       this.enabled = true;
       this.game.audioEnabled = true;

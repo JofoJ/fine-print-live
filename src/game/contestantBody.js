@@ -1,11 +1,11 @@
 import { normalizeMove } from '../core/intent.js';
-import { resolveAttack } from './attacks.js';
+import { bentFacing, resolveAttack } from './attacks.js';
 import { derive } from './derive.js';
 import { newSheet } from './sheet.js';
 import { CARRIED } from './shapes.js';
 import { STAMINA, dodgeCooldown, dodgeCost } from './stats.js';
 import { hasStatus } from './statuses.js';
-import { paceOf } from './pace.js';
+import { houseMult, paceOf, strikePaceOf } from './pace.js';
 import { swingsFor } from './swings.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
@@ -98,6 +98,10 @@ export class ContestantBody {
     this.slowed = 0;
     this.momentum = 0; // a share more damage, until the next fight
     this.stored = 0; // what its Shield has soaked up, for a skill that releases it
+    this.grudge = false; // it holds a hit against somebody, for the next skill that strikes to carry
+    this.grudgeSkill = null; // the skill that carries one now
+    this.charged = null; // the damage type of its next hit, whatever that is made with
+    this.freeRoll = 0; // its next roll costs nothing, and goes this many times as far
     this.cheated = false; // the once-a-fight perk that keeps it up is spent
     this.vow = null; // { share, time }: what someone has promised to stand it up at
     this.rush = 0;
@@ -267,9 +271,15 @@ export class ContestantBody {
     return { staminaIdle, stamina: Math.min(this.maxStamina, this.stamina + STAMINA.regenPerSecond * step) };
   }
 
+  /** The Stamina a roll takes. */
+  dodgePrice() {
+    if (this.freeRoll > 0) return 0;
+    return dodgeCost(this.stats, this.dodgeDiscount) * houseMult(this, 'dodgeCost');
+  }
+
   /** Whether the cooldown and the Stamina allow a roll in the coming `update(dt)`, which counts both on first. */
   canRollWithin(dt) {
-    return this.dodgeCooldown - dt <= 0 && this.#refilledStamina(dt).stamina >= dodgeCost(this.stats, this.dodgeDiscount);
+    return this.dodgeCooldown - dt <= 0 && this.#refilledStamina(dt).stamina >= this.dodgePrice();
   }
 
   isInvulnerable() {
@@ -384,6 +394,7 @@ export class ContestantBody {
   #startAttack(stepIndex) {
     this.turnTo = null;
     const record = this.swings[stepIndex];
+    this.facing = bentFacing(this.ctx, { source: this, record, origin: this, facing: this.facing });
     this.attack = {
       record,
       step: stepIndex,
@@ -409,7 +420,8 @@ export class ContestantBody {
     });
   }
 
-  #updateAttack(step, intent) {
+  #updateAttack(dt, intent) {
+    const step = dt * strikePaceOf(this);
     const attack = this.attack;
     const definition = attack.record;
     const activeStart = definition.windup;
@@ -491,7 +503,7 @@ export class ContestantBody {
 
   /** Whether a dodge can start now; if so, its Stamina is spent. */
   #payForDodge() {
-    return this.dodgeCooldown <= 0 && this.spend('stamina', dodgeCost(this.stats, this.dodgeDiscount));
+    return this.dodgeCooldown <= 0 && this.spend('stamina', this.dodgePrice());
   }
 
   #startDodge(move, moving) {
@@ -510,7 +522,8 @@ export class ContestantBody {
     dx /= length;
     dz /= length;
     this.facing = Math.atan2(dx, dz);
-    this.dodge = { time: 0, duration: DODGE.duration, dirX: dx, dirZ: dz };
+    this.dodge = { time: 0, duration: DODGE.duration, dirX: dx, dirZ: dz, far: this.freeRoll || 1 };
+    this.freeRoll = 0;
     this.dodgeCooldown = dodgeCooldown(this.stats);
     this.attack = null;
     this.comboResetTimer = 0;
@@ -531,7 +544,7 @@ export class ContestantBody {
     const dodge = this.dodge;
     dodge.time += step;
     const progress = Math.min(1, dodge.time / dodge.duration);
-    const speed = DODGE.speed * this.rollMult * (1 - 0.35 * progress);
+    const speed = DODGE.speed * this.rollMult * dodge.far * (1 - 0.35 * progress);
     this.vx = dodge.dirX * speed;
     this.vz = dodge.dirZ * speed;
 

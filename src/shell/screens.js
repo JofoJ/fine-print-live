@@ -22,7 +22,7 @@ const MODEL = Object.freeze({ width: 300, height: 410 });
  * Settles once, on "Sign here" or for a walk-on: { seed, contestant: { name, race, look } }. A blank `seed` asks for a new one.
  * `startNew` opens on New Contestant for somebody with no account, who has just finished with the last one.
  */
-export function runScreens({ root, api, initialSeed, storage = null, startNew = false, onReel = null, onFriend = null }) {
+export function runScreens({ root, api, initialSeed, storage = null, startNew = false, onSeason = null, onReel = null, onFriend = null }) {
   return new Promise((resolve) => {
     const file = createAccountFile(api);
     let picked = null;
@@ -106,6 +106,7 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
         portrait,
         onAgain: () => goOn({ seed: null, contestant: last, known: true }),
         onPlay: walkOnAnew,
+        onSeason,
         onReel,
         onFriend,
         /** `how` is 'login' or 'register'. Gives the message to show, or null once the next screen is up. */

@@ -2,6 +2,8 @@ import { EventBus } from '../core/events.js';
 import { clearEdges } from '../core/intent.js';
 import { FIXED_STEP } from '../core/loop.js';
 import { RNG, normalizeSeed } from '../core/rng.js';
+import { arenaById } from '../world/floors/chambers.js';
+import { roomOf } from './season.js';
 import { restingViewers } from './audience.js';
 
 /** Seconds after one hit pause in which only a longer one counts. */
@@ -50,6 +52,7 @@ export class Game {
     this.hasKey = false;
     this.hitPause = 0;
     this.lastPause = { seconds: 0, until: 0 }; // the longest of late, and until when it counts
+    this.season = null; // the run of The Season, from season.js, or null on the show's floors
     this.sandbox = false; // a room to practise in, where MP refills
     this.nextCastId = 1; // numbers every skill cast
     this.telemetryProvider = null;
@@ -153,7 +156,7 @@ export class Game {
   state() {
     return {
       version: this.version,
-      contestants: this.contestants.map(({ id, name, look, body, sheet, derived, cooldowns, cast, audience }) => ({
+      contestants: this.contestants.map(({ id, name, look, body, sheet, derived, cooldowns, cast, audience, encore }) => ({
         id,
         name,
         race: sheet.race,
@@ -187,6 +190,7 @@ export class Game {
         known: [...derived.known],
         skillLevels: { ...derived.skillLevels },
         cooldowns: { ...cooldowns },
+        encore: { charge: encore.charge, act: encore.act?.act ?? null },
         cast: cast ? { skillId: cast.skillId, itemId: cast.itemId ?? null, phase: cast.phase } : null,
         audience: {
           viewers: audience.viewers,
@@ -197,6 +201,10 @@ export class Game {
         },
       })),
       localId: this.localId,
+      season: this.season && {
+        run: this.season.run, backstage: this.season.backstage && { ...this.season.backstage }, over: this.season.over, stop: this.season.stop + 1, stops: this.season.stops.length, kind: arenaById(roomOf(this.season)).kind, reward: this.season.contract.reward, clause: this.season.contract.clause, rematch: this.season.contract.rematch ? this.season.rematch : null, goal: this.season.contract.goal, term: this.season.term && { ...this.season.term }, contracts: this.season.contracts,
+        vote: this.season.vote && { ...this.season.vote }, verdict: this.season.verdict, act: this.season.act && { ...this.season.act }, dare: this.season.dare && { ...this.season.dare }, favors: [...this.season.favors],
+      },
       floorNumber: this.floorNumber,
       nextFloor: this.nextFloor,
       gold: this.local()?.sheet.gold ?? 0, // the local contestant's own purse

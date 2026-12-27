@@ -3,14 +3,15 @@
 // fixed. Pure functions; nothing here is random.
 
 import { deepFreeze } from '../core/freeze.js';
+import { STAT_NAMES } from './stats.js';
 
 /** What the perks of a combatant that has none change: nothing. */
 export const NO_MODS = deepFreeze({
   dealt: {}, spreadMult: 1, healMult: 1, dotMult: 1, comboMult: 1, aoeMult: 1, potency: {},
   crit: 0, critMult: 1.5, perStatus: 0, opener: 1, execute: 1, swing: false, lowHpDealt: 1, momentum: 0,
   thorns: 0, reach: 1, speedMult: 1, statusSeconds: 0, dotSpread: false, killMp: 0, killHaste: 0, dodgeHaste: 0,
-  dodgeShield: false, guardGauge: 0, runSure: false, partyLeech: 0, echo: 0, freeCast: 0, mpRegen: 0, cheatDeath: false,
-  variety: false,
+  dodgeShield: 0, grudge: 0, guardGauge: 0, runSure: false, partyLeech: 0, echo: 0, echoAll: false, freeCast: 0, mpRegen: 0, cheatDeath: false,
+  variety: false, freeRoll: 0, pullMult: 1,
 });
 
 export function modsOf(combatant) {
@@ -28,6 +29,12 @@ export function healOf(effect, { source, skillId }) {
   return effect.amount ?? powerOf(effect, source, skillId) * modsOf(source).healMult;
 }
 
+/** What a hit is worth that is no skill's own, a burst of gear's say: it grows with the best of a contestant's stats. */
+export function worthOf({ derived, sheet }, { power, type }) {
+  const best = Math.max(...STAT_NAMES.map((name) => derived.stats[name]));
+  return power * (6 + 2 * best + sheet.level) * (derived.mods.dealt[type] ?? 1);
+}
+
 /** The share of a power-based hit that gets past the target's Grit. */
 export function gritFactor(target) {
   return 20 / (20 + (target.stats?.grit ?? 0));
@@ -40,8 +47,14 @@ export function gritFactor(target) {
 export function damageOf(effect, { source, record }) {
   if (effect.amount !== undefined) return effect.amount;
   const mods = modsOf(source);
-  const worth = powerOf(effect, source, record.id) * (mods.dealt[effect.type] ?? 1) * (record.aoe ? mods.aoeMult : 1);
+  const worth = powerOf(effect, source, record.id) * (mods.dealt[effect.type] ?? 1) * (record.aoe ? mods.aoeMult : 1)
+    * grudgeOf(source, record);
   return worth * hurtFactor(effect, source) + (effect.release ?? 0) * (source?.stored ?? 0);
+}
+
+/** What a skill gains for a hit that landed on its caster before it. */
+function grudgeOf(source, { id, skillId = id }) {
+  return source?.grudgeSkill && source.grudgeSkill === skillId ? 1 + modsOf(source).grudge : 1;
 }
 
 /** `missing` is what an effect gains with none of its source's Health left. */

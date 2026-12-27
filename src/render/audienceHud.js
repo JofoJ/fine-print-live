@@ -1,11 +1,18 @@
 // The audience on the HUD: how many are watching, how many have stayed, what the
-// room is holding, and the last few highlights. It reads state and listens to
+// room is holding, and the last few highlights. In a season it is how they are voting
+// as well, what they sent in, and what a sponsor dares. It reads state and listens to
 // events, and never changes either.
 
+import { CROWD_ACTS } from '../game/content/live/crowdActs.js';
+import { DARES } from '../game/content/live/dares.js';
+import { SPONSORS } from '../game/content/live/sponsors.js';
+import { dareGold } from '../game/dares.js';
 import { drawPixelText, pixelTextHeight, pixelTextWidth } from './pixelFont.js';
 
 const HIGHLIGHT_SECONDS = 1.8;
 const HIGHLIGHTS_SHOWN = 3;
+const DARED_SECONDS = 3; // How long the end of a dare is up.
+const BAR = 36; // The dots the vote's bar is wide.
 const TREND_SECONDS = 0.4; // How far apart two looks at the count are.
 const TREND_SHARE = 0.01;
 /** What each highlight is called. When one blow is several, the last of them here names it. */
@@ -17,8 +24,9 @@ const NAMES = Object.freeze({
   closeCall: 'CLOSE CALL',
   death: 'TELEVISED DEATH',
 });
+const DARE_ENDS = Object.freeze(['dareMet', 'dareLost']);
 const RANK = Object.keys(NAMES);
-const COLORS = Object.freeze({ viewers: '#ff8f7a', subscribers: '#e8e2d4', waiting: '#9adf8a', highlight: '#ffd24a' });
+const COLORS = Object.freeze({ viewers: '#ff8f7a', subscribers: '#e8e2d4', waiting: '#9adf8a', highlight: '#ffd24a', help: '#9adf8a', trouble: '#ff8f7a', missed: '#8a847c' });
 
 export function countText(count) {
   return Math.round(count).toLocaleString('en-US');
@@ -33,11 +41,46 @@ export function audienceResults(state) {
   return [`SUBSCRIBERS ${countText(audience.subscribers)}`, `MOST WATCHED ${countText(audience.peak)}`];
 }
 
+/** What the crowd of a season is up to: { lean } while it votes, { text, side } for what it chose, or null. */
+export function crowdLine(season) {
+  const { vote, verdict, act } = season ?? {};
+  if (vote) return { lean: vote.lean };
+  const { name, side } = CROWD_ACTS[verdict ?? act?.id] ?? {};
+  if (verdict) return { side, text: `NEXT FIGHT: ${name.toUpperCase()}` };
+  if (!act || (act.landed && act.left === 0)) return null;
+  const seconds = Math.ceil(act.landed ? act.left : act.wait);
+  const when = act.landed ? `: ${seconds}` : seconds > 0 ? ` IN ${seconds}` : ' IS WAITING';
+  return { side, text: `${name.toUpperCase()}${when}` };
+}
+
+/** What a dare pays, in a few words. */
+export function darePay({ kind, amount }, season) {
+  return { encore: `+${Math.round(amount * 100)}% ENCORE`, first_aid: `+${Math.round(amount * 100)}% HEALTH`, gold: `+${dareGold(season)} GOLD`, favor: 'NEXT ADDENDA RARER' }[kind];
+}
+
+/** The lines of the dare there is, each { text, color }. */
+function dareLines(season) {
+  const { dare } = season ?? {};
+  if (!dare?.id) return [];
+  const { sponsor, text, kind, need, pays } = DARES[dare.id];
+  const pay = darePay(pays, { stop: season.stop - 1 }); // A state counts its stops from 1.
+  if (dare.state === 'met') return [{ text: 'DARE MET', color: COLORS.help }, { text: pay, color: COLORS.help }];
+  if (dare.state === 'lost') return [{ text: 'DARE MISSED', color: COLORS.missed }];
+  const done = kind === 'last' ? Math.floor(dare.time) : dare.count;
+  return [
+    { text: `${SPONSORS[sponsor].short} dares you`.toUpperCase(), color: COLORS.highlight },
+    { text: `${text.toUpperCase()}${need > 1 ? ` ${done}/${need}` : ''}`, color: COLORS.subscribers },
+    { text: pay, color: COLORS.help },
+  ];
+}
+
 export class AudienceHud {
   constructor({ game }) {
     this.game = game;
     this.listener = (highlight) => this.#onHighlight(highlight);
     game.events?.on('highlight', this.listener);
+    this.onDareEnd = () => { this.daredUntil = game.time + DARED_SECONDS; };
+    for (const type of DARE_ENDS) game.events?.on(type, this.onDareEnd);
     this.clear();
   }
 
@@ -45,10 +88,12 @@ export class AudienceHud {
     this.highlights = []; // { kind, gained, tick, until }, the newest first
     this.look = null; // { viewers, time }: the count when the arrow was last set
     this.trend = 0;
+    this.daredUntil = 0; // when the end of the last dare goes
   }
 
   dispose() {
     this.game.events?.off('highlight', this.listener);
+    for (const type of DARE_ENDS) this.game.events?.off(type, this.onDareEnd);
   }
 
   #onHighlight({ id, kind, gained }) {
@@ -80,27 +125,34 @@ export class AudienceHud {
     if (!audience || state.rooms.length === 0) return null;
     this.highlights = this.highlights.filter(({ until }) => until > this.game.time);
     const waiting = Math.round(audience.pending);
+    const { season } = state;
+    const crowd = crowdLine(season);
+    const dare = season?.dare?.state === 'open' || this.game.time < this.daredUntil ? dareLines(season) : [];
     return {
       lines: [
         `VIEWERS ${countText(audience.viewers)}`,
         `SUBSCRIBERS ${countText(audience.subscribers)}${waiting > 0 ? ` +${countText(waiting)}` : ''}`,
       ],
       trend: this.#trendOf(audience.viewers),
+      crowd,
+      dare,
       // A highlight always gains something, so it never says +0.
       highlights: this.highlights.map(({ kind, gained }) => `${NAMES[kind]} +${countText(Math.max(1, gained))}`),
     };
   }
 
-  /** Draw it with its top right corner at `right`, `top`. Returns the { left, bottom } of its panel, or null if it is not shown. */
-  draw(ctx, state, { right, top, scale, lineHeight, pad }) {
+  /** Draw it with its top right corner at `right`, `top`, and no highlight that would reach below `lowest`. Returns the { left, bottom } of its panel, or null if it is not shown. */
+  draw(ctx, state, { right, top, lowest = Infinity, scale, lineHeight, pad }) {
     const shown = this.readout(state);
     if (!shown) return null;
-    const { lines, trend, highlights } = shown;
+    const { lines, trend, highlights, crowd, dare } = shown;
     const arrow = 5 * scale;
     const viewersWidth = pixelTextWidth(lines[0], scale) + arrow + 2 * scale;
-    const panelWidth = Math.max(viewersWidth, pixelTextWidth(lines[1], scale));
+    const crowdWidth = !crowd ? 0 : crowd.text ? pixelTextWidth(crowd.text, scale) : pixelTextWidth('HELP', scale) + pixelTextWidth('TROUBLE', scale) + (BAR + 6) * scale;
+    const panelWidth = Math.max(viewersWidth, pixelTextWidth(lines[1], scale), crowdWidth, ...dare.map(({ text }) => pixelTextWidth(text, scale)));
+    const rows = lines.length + (crowd ? 1 : 0) + dare.length;
     ctx.fillStyle = 'rgba(8,10,16,0.52)';
-    const panelHeight = lines.length * lineHeight - 2 * scale + pad * 2;
+    const panelHeight = rows * lineHeight - 2 * scale + pad * 2;
     ctx.fillRect(right - panelWidth - pad, top, panelWidth + pad * 2, panelHeight);
 
     const y = top + pad;
@@ -111,13 +163,41 @@ export class AudienceHud {
     drawPixelText(ctx, followed, right - waitingWidth, y + lineHeight, { scale, align: 'right', color: COLORS.subscribers });
     if (waiting) drawPixelText(ctx, `+${waiting}`, right, y + lineHeight, { scale, align: 'right', color: COLORS.waiting });
 
+    let below = y + lines.length * lineHeight;
+    if (crowd) {
+      if (crowd.text) drawPixelText(ctx, crowd.text, right, below, { scale, align: 'right', color: COLORS[crowd.side] });
+      else this.#drawVote(ctx, crowd.lean, right - crowdWidth, below, scale);
+      below += lineHeight;
+    }
+    for (const { text, color } of dare) {
+      drawPixelText(ctx, text, right, below, { scale, align: 'right', color });
+      below += lineHeight;
+    }
+
     highlights.forEach((text, i) => {
+      const at = below + pad + i * lineHeight;
+      if (at + lineHeight > lowest) return;
       const alpha = Math.min(1, (this.highlights[i].until - this.game.time) / 0.4);
-      drawPixelText(ctx, text, right, y + lines.length * lineHeight + pad + i * lineHeight, {
+      drawPixelText(ctx, text, right, at, {
         scale, align: 'right', color: COLORS.highlight, alpha,
       });
     });
     return { left: right - panelWidth - pad, bottom: top + panelHeight };
+  }
+
+  /** HELP and TROUBLE with a bar between them, filled from its middle towards whichever is ahead. */
+  #drawVote(ctx, lean, x, y, scale) {
+    const help = pixelTextWidth('HELP', scale) + 3 * scale;
+    drawPixelText(ctx, 'HELP', x, y, { scale, color: lean >= 0 ? COLORS.help : COLORS.missed });
+    drawPixelText(ctx, 'TROUBLE', x + help + (BAR + 3) * scale, y, { scale, color: lean < 0 ? COLORS.trouble : COLORS.missed });
+    const middle = x + help + (BAR / 2) * scale;
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(x + help, y + 2 * scale, BAR * scale, 3 * scale);
+    const reach = Math.round(Math.abs(lean) * (BAR / 2)) * scale;
+    ctx.fillStyle = lean < 0 ? COLORS.trouble : COLORS.help;
+    if (reach > 0) ctx.fillRect(lean < 0 ? middle : middle - reach, y + 2 * scale, reach, 3 * scale);
+    ctx.fillStyle = COLORS.subscribers;
+    ctx.fillRect(middle, y + scale, scale, 5 * scale);
   }
 
   /** Five dots wide and three high, pointing the way the count is going; a dash at rest. */

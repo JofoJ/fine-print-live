@@ -30,6 +30,8 @@ export const MONSTER_TUNING = deepFreeze({
     icebreaker: 5,
     auditor: 8,
     discrepancy: 3.5,
+    courier: 5,
+    perseverance: 5.5,
     sample_pusher: 4.5,
     hawker: 4.5,
     neon_sign: 2.4,

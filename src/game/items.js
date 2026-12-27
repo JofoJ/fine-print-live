@@ -1,6 +1,7 @@
 // The belt: what the restorative and the gadget keys do. Using an item is a cast, run by
 // casting.js like a skill's; this file says when one may start and what it uses up.
 
+import { houseOf } from './house.js';
 import { reachesDowned, targetsFor } from './attacks.js';
 import { changeSheet, contestantOf } from './contestants.js';
 import { ITEMS, liveRecord } from './content/index.js';
@@ -28,7 +29,7 @@ const has = (record, kind) => record.effects.find((effect) => effect.kind === ki
 function helps({ game }, effect, target) {
   switch (effect.kind) {
     case 'restore':
-      return (effect.hp > 0 && target.hp < target.maxHp)
+      return (effect.hp > 0 && target.hp < target.maxHp && houseOf(game).healing)
         || (effect.mp > 0 && target.mp < target.maxMp)
         || (effect.sp > 0 && target.stamina < target.maxStamina);
     case 'cleanse':
@@ -62,7 +63,8 @@ export function itemRefusal(ctx, contestant, slot, { busy = false } = {}) {
     if (!room) return 'not_live';
     if (room.noEscape) return 'no_escape';
   }
-  return slot === 'restorative' && !wouldHelp(ctx, record, body) ? 'full' : null;
+  if (slot !== 'restorative' || wouldHelp(ctx, record, body)) return null;
+  return houseOf(ctx.game).healing ? 'full' : 'no_refunds';
 }
 
 /**
