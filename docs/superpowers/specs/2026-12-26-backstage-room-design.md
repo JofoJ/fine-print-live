@@ -112,3 +112,17 @@ of 10 either way is met by all five. The other weapons were run on the first 150
 - 150 runs leave a margin of about 7 in 100, so those are likely inside the limit, not proven to be.
 - **Another first skill was not measured for these five.** It missed its limit for two of the first three.
 - A bot says who wins, not who is fun. That is for people to say.
+
+### In the three-floor run
+
+40 runs a class by the same bot, first weapon and first two skills, no tuning since the run grew from eleven rooms to 24.
+
+| Class | Won of 40 | | Class | Won of 40 |
+| --- | --- | --- | --- | --- |
+| Bouncer | 35 | | Psion | 38 |
+| Stunt Double | 21 | | Tidecaller | 32 |
+| Pyromancer | 20 | | Phase Runner | 27 |
+| | | | Void Assassin | 22 |
+| | | | War Bard | 14 |
+
+40 runs leave a margin of about 15 in 100. The War Bard is likely the hardest now and the Psion among the easiest. **Not settled.**

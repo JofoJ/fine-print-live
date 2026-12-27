@@ -116,6 +116,15 @@ test('One-Trick Contract holds nothing up for a trick that hits nobody, or for n
   }
 });
 
+test('a One-Trick Contract does not make the cooldowns of somebody who is down grow', () => {
+  const sheet = { skills: { stapler: 0, walk_it_off: 0 }, loadout: ['stapler', 'walk_it_off', null, null] };
+  const { sim, me } = playing({ perks: ['one_trick_contract'], sheet });
+  me.cooldowns.walk_it_off = 5;
+  me.body.dead = true;
+  stepFor(sim, 1);
+  assert.equal(me.cooldowns.walk_it_off, 5);
+});
+
 test('Standing Engagement pays after a second of standing, swinging or not, and ends with a step', () => {
   const { sim, me } = playing({ perks: ['standing_engagement'] });
   const dummy = dummyAt(sim, 0, 3, 5000);

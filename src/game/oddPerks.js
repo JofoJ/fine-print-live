@@ -18,6 +18,17 @@ import { canReach, inCircle, lastInSight, pointAhead } from './shapes.js';
 import { skillById } from './skills.js';
 import { STAT_NAMES } from './stats.js';
 
+/**
+ * How many times as fast a skill comes back for a contestant with a trick, and 1 for one without. The trick
+ * itself is quicker and the rest slower. One that hits nobody is no act: the rest are not held up for it.
+ */
+export function soloPace({ derived: { odd: { solo } }, sheet }, skillId) {
+  if (!solo) return 1;
+  const trick = trickOf(sheet);
+  if (skillId === trick) return solo.own;
+  return skillById(trick)?.effects.some(({ kind }) => kind === 'damage') ? solo.others : 1;
+}
+
 /** How far from touching a foe a roll still counts as going through it. */
 const BRUSH = 0.35;
 /** Walking slower than this is standing. A swing's step forward is no walking. */
@@ -418,13 +429,12 @@ export class OddPerks {
     }
   }
 
-  /** The trick on the first key comes back sooner, and the rest later. One that hits nobody is no act: the rest are not held up for it. */
-  #solo({ derived: { odd: { solo } }, sheet, cooldowns }, dt) {
-    if (!solo) return;
-    const trick = trickOf(sheet);
-    const others = skillById(trick)?.effects.some(({ kind }) => kind === 'damage') ? solo.others : 1;
+  /** The trick on the first key comes back sooner, and the rest later. */
+  #solo(contestant, dt) {
+    if (!contestant.derived.odd.solo || !contestant.body.alive) return; // Nobody's cooldowns run while they are down.
+    const { cooldowns } = contestant;
     for (const [id, left] of Object.entries(cooldowns)) {
-      if (left > 0) cooldowns[id] = Math.max(0, left + dt * (1 - (id === trick ? solo.own : others)));
+      if (left > 0) cooldowns[id] = Math.max(0, left + dt * (1 - soloPace(contestant, id)));
     }
   }
 
@@ -462,6 +472,11 @@ export class OddPerks {
       this.#undo(contestant, dt);
       this.#solo(contestant, dt);
     }
+  }
+
+  /** The share of `update` that goes on while a hit stops the clock: see `coolDown` in casting.js. */
+  coolDown(dt) {
+    for (const contestant of this.ctx.game.contestants) this.#solo(contestant, dt);
   }
 
   snapshot() {

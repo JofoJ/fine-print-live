@@ -7,6 +7,7 @@ import { comfort } from '../../src/render/comfort.js';
 import { Hud } from '../../src/render/hud.js';
 import { drawSeason } from '../../src/game/season.js';
 import { drawTideDial } from '../../src/render/hud/tideDial.js';
+import { changeSheet } from '../../src/game/contestants.js';
 import { createSim } from '../../src/game/sim.js';
 import { local, practiceSim } from './helpers.mjs';
 
@@ -153,3 +154,58 @@ test('the practice room shows no audience, sandbox or not', () => {
     assert.ok(!visibleText.some((text) => /VIEWERS|SUBSCRIBERS/.test(text)));
   }
 });
+
+/** The HUD of a contestant with One-Trick Contract, `loadout` on the first bar and `spare` on the other, all cooling. */
+function oneTrick({ perks = ['one_trick_contract'], loadout = ['stapler', 'walk_it_off', null, null], spare = [null, null, null, null], width = 1280, height = 720 } = {}) {
+  const sim = practiceSim();
+  const me = local(sim);
+  changeSheet(me.body.ctx, me, { ...me.sheet, skills: { stapler: 0, walk_it_off: 0 }, loadout, spare, subscriberPerks: perks });
+  Object.assign(me.cooldowns, { stapler: 5, walk_it_off: 5 });
+  const { ctx, filled } = recorder();
+  const at = { pointer: null };
+  const hud = new Hud({ canvas: { clientWidth: width, clientHeight: height, getContext: () => ctx }, game: sim.game, isHidden: () => false, pointer: () => at.pointer });
+  const pointTo = ({ x, y }) => { at.pointer = { x: x + 2, y: y + 2 }; };
+  return { me, hud, filled, pointTo, paces: () => hud.getInfo().skills.map(({ pace }) => pace) };
+}
+
+test('a cooling skill says when a perk makes it come back slower or faster', () => {
+  const { me, hud, paces } = oneTrick();
+  assert.deepEqual(paces(), ['X2', '1/2', null, null]);
+  assert.ok(['X2', '1/2'].every((text) => hud.getInfo().visibleText.includes(text)));
+  me.cooldowns.walk_it_off = 0;
+  assert.deepEqual(paces(), ['X2', null, null, null], 'nothing is slow about a skill that is ready');
+});
+
+test('no skill says so without the perk, or held up by a trick that hits nobody', () => {
+  assert.deepEqual(oneTrick({ perks: [] }).paces(), [null, null, null, null]);
+  assert.deepEqual(oneTrick({ loadout: ['walk_it_off', 'stapler', null, null] }).paces(), ['X2', null, null, null]);
+});
+
+test('a skill under the mouse names the perk that changes its pace, cooling or not, on either bar', () => {
+  const { me, hud, pointTo } = oneTrick();
+  const [, second] = hud.getInfo().skillSlots;
+  assert.ok(!hud.getInfo().visibleText.includes('ONE-TRICK CONTRACT: 1/2 SPEED'));
+  pointTo(second);
+  assert.ok(hud.getInfo().visibleText.includes('ONE-TRICK CONTRACT: 1/2 SPEED'));
+  me.cooldowns.walk_it_off = 0;
+  assert.ok(hud.getInfo().visibleText.includes('ONE-TRICK CONTRACT: 1/2 SPEED'));
+
+  const other = oneTrick({ loadout: ['stapler', null, null, null], spare: ['walk_it_off', null, null, null] });
+  other.hud.render();
+  const [slot] = other.hud.skillBar.spare(other.hud.game.state(), other.hud.lastLayout).slots;
+  other.pointTo(slot);
+  assert.ok(other.hud.getInfo().visibleText.includes('ONE-TRICK CONTRACT: 1/2 SPEED'));
+});
+
+for (const [width, height] of [[1280, 720], [640, 360], [375, 812]]) {
+  test(`at ${width} x ${height} what a perk does to a skill stays on the screen`, () => {
+    const { hud, filled, pointTo } = oneTrick({ width, height });
+    for (const slot of hud.getInfo().skillSlots.slice(0, 2)) {
+      pointTo(slot);
+      filled.length = 0;
+      hud.render();
+      const over = filled.filter(([left, , right]) => (left < 0 || right > width) && !(left <= 0 && right >= width));
+      assert.deepEqual(over, []);
+    }
+  });
+}
