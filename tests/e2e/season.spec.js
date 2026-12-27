@@ -174,6 +174,7 @@ test('a cleared room lays out three Addenda; one is taken, and a door shows its 
   await expect(desk).toHaveCount(0);
   expect(await offersOf(page)).toHaveLength(3);
   await page.keyboard.press('KeyE');
+  await expect(cards.first()).toBeFocused(); // It opens a frame later, and has the arrow keys only from then on.
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await expect(cards.nth(2)).toBeFocused();

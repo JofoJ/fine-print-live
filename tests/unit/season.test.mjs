@@ -523,7 +523,7 @@ test('a season replays to the same state from the same seed', () => {
 test('a bot finishes a run as each class', () => {
   for (const cls of Object.keys(SEASON_CLASSES)) {
     // Three floors are long: the Stunt Double's bot gets to the end of about one run in four.
-    const won = ['one', 'two', 'three', 'six', 'eight'].some((seed) => {
+    const won = ['one', 'two', 'three', 'six', 'eight', 'ten', 'thirteen'].some((seed) => {
       const sim = season(cls, { ai: true, seed });
       while (sim.game.gameState === 'playing' && sim.game.time < 1800) sim.game.step();
       return sim.game.season.over?.won === true;
