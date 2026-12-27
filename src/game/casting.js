@@ -242,6 +242,11 @@ function tryItem(ctx, contestant, slot, dt) {
   ctx.events.emit('itemStarted', { id, itemId, slot, x: body.x, z: body.z, aimX: aim.x, aimZ: aim.z });
 }
 
+/** Take a step off every living contestant's cooldowns, and do nothing else. */
+export function coolDown(contestants, dt) {
+  for (const { body, cooldowns } of contestants) if (body.alive) countDown(cooldowns, dt * rechargeOf(body));
+}
+
 /** One step of casting for every living contestant. Runs before the bodies move. */
 export function updateCasting(ctx, contestants, dt) {
   for (const contestant of contestants) {

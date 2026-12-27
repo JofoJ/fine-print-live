@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { changeSheet } from '../../src/game/contestants.js';
 import { derive } from '../../src/game/derive.js';
 import { applyEffects } from '../../src/game/effects.js';
 import { inLiveRoom } from '../../src/game/casting.js';
@@ -530,4 +531,42 @@ test('attack records cannot be changed, all the way down', () => {
   for (const [id, record] of Object.entries(SKILLS)) assert.equal(record.id, id);
   assert.equal(skillById('make_a_scene'), SKILLS['make_a_scene']);
   assert.deepEqual([skillById('toString'), skillById(null)], [null, null]);
+});
+
+// What a hit freezes is the picture of the fight. The seconds on the skill bar are a player's own.
+for (const [who, subscriberPerks, seconds] of [
+  ['with no perk', [], [1, 1]],
+  ['with One-Trick Contract', ['one_trick_contract'], [2, 0.5]],
+]) {
+  test(`${who}, cooldowns run while hits stop the clock, as fast as at any other time`, () => {
+    const { sim, me } = setup(['stapler', 'make_a_scene', null, null]);
+    changeSheet(me.body.ctx, me, { ...me.sheet, subscriberPerks });
+    Object.assign(me.cooldowns, { stapler: 10, make_a_scene: 10 });
+    let frozen = 0;
+    for (let i = 0; i < 60; i += 1) {
+      sim.game.triggerHitPause(0.09);
+      if (sim.game.hitPause > 0) frozen += 1;
+      sim.game.step();
+    }
+    assert.ok(frozen > 15, `${frozen} steps stood still`);
+    const gone = [10 - me.cooldowns.stapler, 10 - me.cooldowns.make_a_scene];
+    seconds.forEach((wanted, i) => assert.ok(Math.abs(gone[i] - wanted) < 1e-6, JSON.stringify(gone)));
+  });
+}
+
+test('nothing but cooldowns goes on while a hit stops the clock, and none for the dead', () => {
+  const { sim, me } = setup(['stapler', null, null, null]);
+  me.cooldowns.stapler = 10;
+  me.intent.moveX = 1;
+  me.body.slowed = 5;
+  sim.game.triggerHitPause(0.1);
+  const { x, z } = me.body;
+  for (let i = 0; i < 5; i += 1) sim.game.step();
+  assert.ok(sim.game.hitPause > 0);
+  assert.deepEqual([me.body.x, me.body.z, me.body.slowed], [x, z, 5]);
+  const left = me.cooldowns.stapler;
+  assert.ok(left < 10);
+  me.body.dead = true;
+  sim.game.step();
+  assert.equal(me.cooldowns.stapler, left);
 });

@@ -28,6 +28,7 @@ export class Game {
     this.events = new EventBus();
     this.actions = new Map();
     this.systems = [];
+    this.pausedSystems = []; // what goes on while a hit stops the clock
     this.contestants = [];
     this.localId = null;
 
@@ -131,6 +132,11 @@ export class Game {
     };
   }
 
+  /** Register what is done instead of every system on a step that a hit pause holds: fn(dt). */
+  addPausedSystem(system) {
+    this.pausedSystems.push(system);
+  }
+
   act(name, args = {}) {
     const handler = this.actions.get(name);
     if (!handler) return { ok: false, error: `unknown action: ${String(name)}` };
@@ -158,12 +164,13 @@ export class Game {
     return this.hitPause;
   }
 
-  /** One fixed simulation step. Every system can read a press; then it is gone. */
+  /** One fixed simulation step. Every system can read a press; then it is gone. In a hit pause a press waits, and only cooldowns run. */
   step() {
     this.tick += 1;
     this.time = this.tick / 60;
     if (this.hitPause > 0) {
       this.hitPause = Math.max(0, this.hitPause - FIXED_STEP);
+      for (const system of this.pausedSystems) system(FIXED_STEP);
       this.events.emit('tick', { tick: this.tick, time: this.time, paused: true });
       return;
     }
@@ -267,7 +274,7 @@ export class Game {
    */
   snapshot() {
     const {
-      events, actions, systems, telemetryProvider, lastToast, audioEnabled, rng, contestants, rooms, cook, ...state
+      events, actions, systems, pausedSystems, telemetryProvider, lastToast, audioEnabled, rng, contestants, rooms, cook, ...state
     } = this;
     return structuredClone({
       ...state,

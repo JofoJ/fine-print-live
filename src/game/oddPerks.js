@@ -431,7 +431,7 @@ export class OddPerks {
 
   /** The trick on the first key comes back sooner, and the rest later. */
   #solo(contestant, dt) {
-    if (!contestant.derived.odd.solo) return;
+    if (!contestant.derived.odd.solo || !contestant.body.alive) return; // Nobody's cooldowns run while they are down.
     const { cooldowns } = contestant;
     for (const [id, left] of Object.entries(cooldowns)) {
       if (left > 0) cooldowns[id] = Math.max(0, left + dt * (1 - soloPace(contestant, id)));
@@ -472,6 +472,11 @@ export class OddPerks {
       this.#undo(contestant, dt);
       this.#solo(contestant, dt);
     }
+  }
+
+  /** The share of `update` that goes on while a hit stops the clock: see `coolDown` in casting.js. */
+  coolDown(dt) {
+    for (const contestant of this.ctx.game.contestants) this.#solo(contestant, dt);
   }
 
   snapshot() {

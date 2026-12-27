@@ -68,7 +68,7 @@ Ask with `liveRecord(table, id)`, which also refuses an id that the table does n
 
 ## One step
 
-`game.step()` advances the clock. While a hit has the game frozen (`hitPause`), nothing else happens, and presses wait. Otherwise the systems run in this order, set in `sim.js`:
+`game.step()` advances the clock. While a hit has the game frozen (`hitPause`, which only a game for one has), presses wait and nothing else happens but cooldowns, which run as at any other time (`addPausedSystem`). Otherwise the systems run in this order, set in `sim.js`:
 
 1. `onBeforeStep` hooks. The shell reads input here.
 2. The bot, if it has control, writes the local contestant's Intent.

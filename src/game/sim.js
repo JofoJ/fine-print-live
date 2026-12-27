@@ -20,7 +20,7 @@ import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { cancelCast, clearCasting } from './castState.js';
 import { createCheckpoints } from './checkpoints.js';
 import { ClassPerks } from './classPerks.js';
-import { inLiveRoom, updateCasting } from './casting.js';
+import { coolDown, inLiveRoom, updateCasting } from './casting.js';
 import { runCommand } from './commands.js';
 import { CombatSystem } from './combat.js';
 import { ContestantBody } from './contestantBody.js';
@@ -809,6 +809,12 @@ export function createSim({
     classPerks.update(dt);
     gearPowers.update(dt);
     oddPerks.update(dt);
+  });
+  // A hit stops the fight for a moment, but no cooldown: blow after blow, that would be a third of the time and more.
+  game.addPausedSystem((dt) => {
+    if (game.gameState !== 'playing') return;
+    coolDown(game.contestants, dt);
+    oddPerks.coolDown(dt);
   });
 
   game.addSystem((dt, time) => {
