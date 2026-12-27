@@ -3,8 +3,10 @@
 // its right, small and under the key that swaps them, are the four of the other bar.
 
 import { canPay, costOf } from '../../game/costs.js';
+import { PERKS } from '../../game/content/index.js';
 import { countersignFor } from '../../game/countersign.js';
 import { shortNameFor } from '../../input/keys.js';
+import { soloPace } from '../../game/oddPerks.js';
 import { skillById } from '../../game/skills.js';
 import { classColor } from '../classColors.js';
 import { comfort } from '../comfort.js';
@@ -23,6 +25,9 @@ const REFUSALS = Object.freeze({
 const BARS = Object.freeze({ mp: 'MANA', stamina: 'STAMINA' });
 const COST_COLORS = Object.freeze({ mp: '#8fb4ff', stamina: '#a6dc7c', hp: '#ff8a72', gold: '#f2cf7a' });
 
+/** What a perk does to how fast a skill comes back, by which way it goes. */
+const PACE_COLORS = Object.freeze({ slower: '#ffb347', faster: '#a6dc7c' });
+
 /** The frame round a skill slot, by what the slot is doing. */
 const SLOT_FRAME = Object.freeze({
   ready: '#d6a060',
@@ -40,12 +45,25 @@ function cooldownText(left) {
   return tenths >= 100 ? String(Math.ceil(tenths / 10)) : (tenths / 10).toFixed(1);
 }
 
+/** What a perk does to how fast a skill comes back: { text, perk, color }, or null if none does anything. */
+function paceSign(me, skillId) {
+  const pace = me ? soloPace(me, skillId) : 1;
+  if (pace === 1) return null;
+  const perk = PERKS[me.sheet.subscriberPerks.find((id) => PERKS[id].solo)];
+  return {
+    text: pace < 1 ? `1/${Math.round(1 / pace)}` : `X${pace}`,
+    perk: perk.name.toUpperCase(),
+    color: PACE_COLORS[pace < 1 ? 'slower' : 'faster'],
+  };
+}
+
 /**
  * The skill bar, one entry per slot. `cooldown` is the text on the icon and `cooling`
  * the share of the cooldown left; `dim` marks a skill the contestant cannot pay for.
  * `signs` is the colour it would be Countersigned in if it were pressed now, or null, and `mark`
  * the shape that says by which contract.
- * `flash` is the seconds left of the bar's flash, which the filled slots show.
+ * `flash` is the seconds left of the bar's flash, which the filled slots show. `pace` is what a
+ * perk does to how fast it comes back, or null.
  */
 function skillEntries(state, flash, me) {
   const entry = localEntry(state);
@@ -54,7 +72,7 @@ function skillEntries(state, flash, me) {
     const skill = id === null ? null : skillById(id);
     const key = shortNameFor(`skill${slot + 1}`);
     if (!skill) {
-      return { slot, id: null, key, name: null, level: null, cooldown: null, cooling: 0, dim: true, signs: null, mark: null, flash: 0, cost: null };
+      return { slot, id: null, key, name: null, level: null, cooldown: null, cooling: 0, dim: true, signs: null, mark: null, flash: 0, cost: null, pace: null };
     }
     const left = entry.cooldowns[id] ?? 0;
     const signer = me && left <= 0 ? countersignFor(me, skill) : null;
@@ -71,6 +89,7 @@ function skillEntries(state, flash, me) {
       mark: signer ? markOf(me.sheet, signer) : null,
       flash,
       cost: me && skill.cost > 0 ? { pays: skill.pays, text: String(costOf(skill, me.body)) } : null,
+      pace: paceSign(me, id),
     };
   });
 }
@@ -123,6 +142,11 @@ function spareSlots({ cell, slots }, { scale }) {
 /** What a slot is called under the mouse: its skill, and the level from 2 on. */
 export function nameplate({ name, level }) {
   return level > 1 ? `${name} \u00b7 ${level}` : name;
+}
+
+/** The perk that changes how fast the skill under the mouse comes back, and by how much, or null. */
+export function paceLine({ pace }) {
+  return pace ? `${pace.perk}: ${pace.text} SPEED` : null;
 }
 
 export class SkillBar {
@@ -238,7 +262,7 @@ export class SkillBar {
     const textScale = Math.min(scale, cell);
     const pointedAt = this.#drawSpare(ctx, state, layout);
     let top = height - margin;
-    for (const { x: restX, y, size, id, key, cooldown, cooling, dim, hovered, signs, mark, flash, cost, refusal } of slots) {
+    for (const { x: restX, y, size, id, key, cooldown, cooling, dim, hovered, signs, mark, flash, cost, pace, refusal } of slots) {
       top = Math.min(top, y);
       const shaking = refusal && refusal.age < SHAKE_SECONDS;
       const x = restX + (shaking ? Math.round(Math.sin(refusal.age * 70) * 3 * scale * (1 - refusal.age / SHAKE_SECONDS)) : 0);
@@ -263,13 +287,15 @@ export class SkillBar {
       drawPixelText(ctx, key, x + frame + textScale, y + frame + textScale, {
         scale: textScale, color: dim ? '#8a847c' : '#ffe0a8', shadow: null,
       });
-      if (cost && !cooldown) {
-        const costW = pixelTextWidth(cost.text, textScale) + textScale * 2;
-        const costH = pixelTextHeight(textScale) + textScale * 2;
+      // In the corner: what it costs, or while it is cooling what a perk does to its pace.
+      const corner = cooldown ? pace : cost && { text: cost.text, color: dim ? '#ff8a72' : COST_COLORS[cost.pays] ?? '#ffe0a8' };
+      if (corner) {
+        const cornerW = pixelTextWidth(corner.text, textScale) + textScale * 2;
+        const cornerH = pixelTextHeight(textScale) + textScale * 2;
         ctx.fillStyle = 'rgba(8,10,16,0.8)';
-        ctx.fillRect(x + size - frame - costW, y + size - frame - costH, costW, costH);
-        drawPixelText(ctx, cost.text, x + size - frame - textScale, y + size - frame - costH + textScale, {
-          scale: textScale, align: 'right', color: dim ? '#ff8a72' : COST_COLORS[cost.pays] ?? '#ffe0a8', shadow: null,
+        ctx.fillRect(x + size - frame - cornerW, y + size - frame - cornerH, cornerW, cornerH);
+        drawPixelText(ctx, corner.text, x + size - frame - textScale, y + size - frame - cornerH + textScale, {
+          scale: textScale, align: 'right', color: corner.color, shadow: null,
         });
       }
       // Over the icon and under the seconds left, which still have to be read.
@@ -288,15 +314,18 @@ export class SkillBar {
     const named = slots.find(({ refusal }) => refusal) ?? slots.find(({ hovered }) => hovered) ?? pointedAt;
     if (named) {
       const pad = 3 * scale;
-      const text = named.refusal?.text ?? nameplate(named);
-      const panelW = pixelTextWidth(text, scale) + pad * 2;
-      const panelH = pixelTextHeight(scale) + pad * 2;
+      const lines = named.refusal
+        ? [{ text: named.refusal.text, color: '#ff9a7a' }]
+        : [{ text: nameplate(named), color: '#ffe0a8' }, ...(named.pace ? [{ text: paceLine(named), color: named.pace.color }] : [])];
+      const lineH = pixelTextHeight(scale) + pad;
+      const panelW = Math.max(...lines.map(({ text }) => pixelTextWidth(text, scale))) + pad * 2;
+      const panelH = lines.length * lineH + pad;
       // Over its slot, and never off the side of the screen.
       const panelX = Math.max(margin, Math.min(width - margin - panelW, Math.round(named.x + named.size / 2 - panelW / 2)));
       top = named.y - 2 * scale - panelH;
       ctx.fillStyle = 'rgba(8,10,16,0.86)';
       ctx.fillRect(panelX, top, panelW, panelH);
-      drawPixelText(ctx, text, panelX + pad, top + pad, { scale, color: named.refusal ? '#ff9a7a' : '#ffe0a8' });
+      lines.forEach(({ text, color }, i) => drawPixelText(ctx, text, panelX + pad, top + pad + i * lineH, { scale, color }));
     }
     return top;
   }

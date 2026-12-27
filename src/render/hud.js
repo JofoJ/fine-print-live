@@ -17,7 +17,7 @@ import {
 import { deathLines, drawDeathCard, resultsLines } from './hud/cards.js';
 import { CombatNumbers } from './hud/combatNumbers.js';
 import { localEntry } from './hud/local.js';
-import { SkillBar, nameplate } from './hud/skillBar.js';
+import { SkillBar, nameplate, paceLine } from './hud/skillBar.js';
 import { TextRoom } from './hud/textRoom.js';
 import { drawTideDial, tideText } from './hud/tideDial.js';
 import { cookSight, cookText, drawCookMark } from './hud/cookMark.js';
@@ -565,12 +565,14 @@ export class Hud {
     const visibleText = [];
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
     visibleText.push(...bars.map(({ text }) => text), ...(tide ? [tide] : []), ...(cook ?? []), ...statuses, ...stats, ...(audience ? [...audience.lines, ...(audience.crowd ? [audience.crowd.text ?? 'HELP TROUBLE'] : []), ...audience.dare.map(({ text }) => text), ...audience.highlights] : []));
-    // A slot says its key, the seconds left when it is cooling, and its name under the mouse.
-    for (const { key, cooldown, name, level, hovered, refusal } of skills) {
+    // A slot says its key, the seconds left when it is cooling, and its name under the mouse. While it cools, also what a perk does to its pace.
+    const underMouse = (skill) => [nameplate(skill), ...(skill.pace ? [paceLine(skill)] : [])];
+    for (const skill of skills) {
+      const { key, cooldown, pace, hovered, refusal } = skill;
       if (refusal) visibleText.push(refusal.text);
-      visibleText.push(key, ...(cooldown ? [cooldown] : []), ...(hovered ? [nameplate({ name, level })] : []));
+      visibleText.push(key, ...(cooldown ? [cooldown, ...(pace ? [pace.text] : [])] : []), ...(hovered ? underMouse(skill) : []));
     }
-    if (spare) visibleText.push(shortNameFor('swap'), ...spare.slots.filter(({ hovered }) => hovered).map(nameplate));
+    if (spare) visibleText.push(shortNameFor('swap'), ...spare.slots.filter(({ hovered }) => hovered).flatMap(underMouse));
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (this.combo) visibleText.push(this.combo.text);
     if (toast) visibleText.push(toast.text);
@@ -591,8 +593,8 @@ export class Hud {
       statuses,
       tide,
       cook,
-      skills: skills.map(({ slot, id, key, name, level, cooldown, dim, hovered, flash, refusal }) => ({
-        slot, id, key, name, level, cooldown, dim, hovered, flash, refused: refusal?.text ?? null,
+      skills: skills.map(({ slot, id, key, name, level, cooldown, pace, dim, hovered, flash, refusal }) => ({
+        slot, id, key, name, level, cooldown, pace: cooldown && pace ? pace.text : null, dim, hovered, flash, refused: refusal?.text ?? null,
       })),
       spareSkills: spare?.slots.map(({ slot, id, cooling, dim }) => ({ slot, id, cooling, dim })) ?? [],
       numbers: this.numbers?.readout() ?? [],
