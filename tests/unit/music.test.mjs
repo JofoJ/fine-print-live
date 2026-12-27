@@ -46,7 +46,7 @@ test('notes and chords are read as written', () => {
 });
 
 test('every floor has a tune, a faster layer, a boss and more boss, of notes that can be played', () => {
-  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
   for (const floor of SONG_FLOORS) {
     const songs = songsOf(floor);
     for (const { piece, layers } of Object.values(PARTS)) for (const layer of layers) assert.ok(songs[piece].layers[layer], `${floor} ${piece} ${layer}`);
@@ -305,7 +305,8 @@ test('every boss of every floor has the floor\u2019s boss music, and calm comes 
         stepFor(sim, 1);
       };
       // One who is out with the tide is beaten once she is back, and one that comes up in another bed as often as it does. Each has its music all the while.
-      const isToCome = () => boss.ebbed || (boss.alive && boss.ups !== undefined);
+      // And one of which there is a second helping gets up once more.
+      const isToCome = () => boss.ebbed || (boss.alive && (boss.ups !== undefined || boss.again === false));
       for (let i = 0; i < 60 && isToCome(); i += 1) {
         assert.ok(['boss', 'last'].includes(musicScene(sim).part), `${boss.kind}: ${musicScene(sim).part}`);
         beat();

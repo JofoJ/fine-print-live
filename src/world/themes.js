@@ -142,3 +142,14 @@ export const GLASSHOUSE_THEME = Object.freeze({
   ambientTint: 0x86b89c,
   coldTint: 0xffd27a,
 });
+
+/** A giant's kitchen in the last of the sun, with dinner on: warm, bright and dry. */
+export const KITCHEN_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'giants_kitchen',
+  name: 'The Giant\'s Kitchen',
+  look: 'kitchen',
+  ambientTint: 0xf6ead8,
+  ambientScale: 1.2,
+  coldTint: 0xa8ccff,
+});

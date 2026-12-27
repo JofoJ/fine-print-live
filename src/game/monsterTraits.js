@@ -3,6 +3,8 @@
 // and each is one rule here.
 
 import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { hearHelpings } from './helpings.js';
+import { sendOn } from './larder.js';
 import { levy } from './levy.js';
 import { hearManners } from './removers.js';
 
@@ -40,17 +42,18 @@ export function installTraits({ events, enemies, interrupt, lastSkills, ctx }) {
       if (enemy?.alive && live.tolls && !dot) levy(ctx, enemy, { id }, live.tolls);
       if (enemy?.alive && live.feeds) ctx.combat.heal(enemy, damage * live.feeds);
     },
-    kill({ targetId }) {
+    kill({ targetId, by }) {
       const { enemy, live } = liveOf(targetId) ?? {};
       if (enemy) fellNear(enemy, live);
       if (enemy && live.revives) ctx.events.emit('reviverBroken', { x: enemy.x, z: enemy.z });
       if (enemy && live.leftBehind && !enemy.spent) ctx.fields.spawnZone({ source: enemy, record: live.leftBehind, x: enemy.x, z: enemy.z });
+      if (enemy && live.sentOn) sendOn(ctx, enemy, by);
     },
     skillCast({ id, skillId }) {
       lastSkills[id] = skillId;
     },
   };
-  const listening = [heard, hearManners({ ctx, enemies })].flatMap(Object.entries);
+  const listening = [heard, hearManners({ ctx, enemies }), hearHelpings({ ctx, enemies })].flatMap(Object.entries);
   for (const [name, hear] of listening) events.on(name, hear);
   return () => {
     for (const [name, hear] of listening) events.off(name, hear);

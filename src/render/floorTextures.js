@@ -5,6 +5,7 @@
 import { drawBackstageSurfaces } from './backstageTextures.js';
 import { drawBlocksSurfaces } from './blocksTextures.js';
 import { drawGlasshouseSurfaces } from './glasshouseTextures.js';
+import { drawKitchenSurfaces } from './kitchenTextures.js';
 import { drawLateSurfaces } from './lateTextures.js';
 import { drawOrbitSurfaces } from './orbitTextures.js';
 import { drawUndertowSurfaces } from './undertowTextures.js';
@@ -463,5 +464,6 @@ export function drawFloorSurfaces() {
     ...drawUndertowSurfaces({ canvasOf, css, shade, speckle, lit, twice, RNG }),
     ...drawOrbitSurfaces({ canvasOf, css, shade, speckle, lit, twice, RNG }),
     ...drawGlasshouseSurfaces({ canvasOf, css, shade, speckle, scatter, RNG }),
+    ...drawKitchenSurfaces({ canvasOf, css, shade, speckle, RNG }),
   };
 }

@@ -4,6 +4,7 @@
 import { arm, buildFigure, eyes, worker } from './officeFigures.js';
 import { ball, box, cone, merged, rod } from './paint.js';
 import { GLASSHOUSE_FIGURES } from './glasshousePeople.js';
+import { KITCHEN_FIGURES } from './kitchenPeople.js';
 import { HAVEN_FIGURES } from './havenFigures.js';
 import { NEW_PEOPLE } from './peopleFigures.js';
 import { ORBIT_PEOPLE } from './orbitPeople.js';
@@ -294,7 +295,7 @@ const PEOPLE = {
 
 /** The figure of a person or a sign: { solid, glow, arm: { at, solid } | null }. */
 export function buildPerson(id) {
-  const figure = PEOPLE[id] ?? NEW_PEOPLE[id] ?? HAVEN_FIGURES[id] ?? UNDERTOW_PEOPLE[id] ?? ORBIT_PEOPLE[id] ?? GLASSHOUSE_FIGURES[id];
+  const figure = PEOPLE[id] ?? NEW_PEOPLE[id] ?? HAVEN_FIGURES[id] ?? UNDERTOW_PEOPLE[id] ?? ORBIT_PEOPLE[id] ?? GLASSHOUSE_FIGURES[id] ?? KITCHEN_FIGURES[id];
   if (!figure) return buildFigure(id);
   const { solid, glow, arm: limb = null } = figure();
   return {

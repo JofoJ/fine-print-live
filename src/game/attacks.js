@@ -5,6 +5,7 @@
 
 import { contestantOf } from './contestants.js';
 import { applyEffects, castLanded, landedOn } from './effects.js';
+import { piecesFor, sweepUp } from './helpings.js';
 import { modsOf } from './power.js';
 import {
   CARRIED, canReach, clampToRange, directionTo, inArc, inCircle, inLine, lastFit, lastInSight, linesOf, marksOf, moverOf,
@@ -63,7 +64,7 @@ export function mayHit(hits, source, target) {
 /** The combatants a record's `hits` could mean, wherever they are: the living, or the downed. */
 export function targetsFor(combat, hits, source) {
   const pool = hits === 'downed' ? combat.downed(source?.side) : combat.combatants();
-  return pool.filter((target) => mayHit(hits, source, target));
+  return [...pool.filter((target) => mayHit(hits, source, target)), ...piecesFor(combat, hits, source)];
 }
 
 /**
@@ -167,6 +168,7 @@ function resolveBeam(ctx, { source, record, origin, facing, effects }) {
   const end = pointAhead(origin, facing, !pierce && targets.length ? Math.min(along(targets[0]), reach) : reach);
   ctx.events?.emit('beam', { points: [{ x: origin.x, z: origin.z }, end], skillId: record.skillId ?? record.id });
   const results = targets.map((target) => applyEffects(ctx, { source, target, record, from: origin, effects }));
+  sweepUp(ctx, { source, record, from: origin, to: end, reach: width / 2 });
   return { targets, results };
 }
 
@@ -302,6 +304,7 @@ export function advanceDash(ctx, { source, record, dash, dt }) {
   });
   if (path.touched) met.push({ target: path.touched, from: { x: path.x, z: path.z } });
   dash.left -= path.distance;
+  sweepUp(ctx, { source, record, from: source, to: path, reach: width / 2 });
   relocate(source, path);
   if (record.trail) leaveTrail(ctx, { source, record, dash, distance: path.distance });
   const results = met.map(({ target, from }) => applyEffects(ctx, { source, target, record, from }));

@@ -1,6 +1,6 @@
 // Draws what the perks of oddPerks.js have that no field or decoy shows: the ring that
 // fills round one who stands its ground, or is there while a cast, a change of school or
-// something solid beside it pays, the links between joined foes, and the moments a roll
+// something solid beside it pays, or the next skill is done over, how large somebody has become, the links between joined foes, and the moments a roll
 // drags, or a cast is paid for. Reads the state and the events, and changes nothing.
 
 import * as THREE from 'three';
@@ -13,14 +13,18 @@ const LINK = '#e07ad8';
 const TIDE = '#5cb8ff';
 const STAND_RADIUS = 0.78;
 const MOST_LINKS = 12;
+/** How quickly somebody grows or shrinks to the size they are. */
+const RESIZE = 12;
 
 const overlay = (color, opacity) => new THREE.MeshBasicMaterial({
   color, opacity, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
 });
 
 export class OddPerkView {
-  constructor({ game, combat, oddPerks, scene, isHidden, sparks }) {
-    Object.assign(this, { game, combat, oddPerks, sparks });
+  /** `rigOf` gives the model of a contestant by id, or null. */
+  constructor({ game, combat, oddPerks, scene, isHidden, sparks, rigOf = () => null }) {
+    Object.assign(this, { game, combat, oddPerks, sparks, rigOf });
+    this.sizes = {}; // contestant id -> how large it is drawn
     this.isHidden = requireIsHidden(isHidden, 'OddPerkView');
     this.group = new THREE.Group();
     this.group.name = 'OddPerks';
@@ -53,14 +57,15 @@ export class OddPerkView {
     for (const { id, body, derived } of this.game.contestants) {
       const { paid, cover, alternate } = derived.odd;
       const planted = derived.odd.planted ?? derived.odd.stance;
-      if (!planted && !paid && !cover && !alternate) {
+      const isLarge = this.oddPerks.isNextLarge(id);
+      if (!planted && !paid && !cover && !alternate && !isLarge) {
         if (this.stands.has(id)) this.stands.get(id).visible = false; // Whatever it was for has been taken off.
         continue;
       }
       if (!this.stands.has(id)) this.stands.set(id, this.#mesh(this.ring, PLANTED, 0));
       const mesh = this.stands.get(id);
       const share = planted ? (this.oddPerks.still[id] ?? 0) / planted.after : 0;
-      const bought = (paid && this.oddPerks.paid[id] > 0) || (alternate && this.oddPerks.changed[id] > 0);
+      const bought = (paid && this.oddPerks.paid[id] > 0) || (alternate && this.oddPerks.changed[id] > 0) || isLarge;
       const leaning = Boolean(this.oddPerks.covered[id]);
       mesh.visible = body.alive && (share > 0.15 || bought || leaning) && !this.isHidden(body);
       if (!mesh.visible) continue;
@@ -69,6 +74,17 @@ export class OddPerkView {
       mesh.material.opacity = full ? 0.85 + 0.15 * Math.sin(time * 6) : 0.35;
       mesh.scale.setScalar(STAND_RADIUS * (full ? 1 : 1.7 - 0.7 * share));
       mesh.position.set(body.x, 0.065, body.z);
+    }
+  }
+
+  #updateSizes(dt) {
+    for (const { id } of this.game.contestants) {
+      const wanted = this.oddPerks.sizeOf(id);
+      const now = this.sizes[id] ?? 1;
+      if (now === wanted) continue;
+      const next = now + (wanted - now) * Math.min(1, dt * RESIZE);
+      this.sizes[id] = Math.abs(next - wanted) < 0.005 ? wanted : next;
+      this.rigOf(id)?.resize(this.sizes[id]);
     }
   }
 
@@ -108,6 +124,7 @@ export class OddPerkView {
 
   update(dt, time) {
     this.#updateStands(time);
+    this.#updateSizes(dt);
     this.#updateLinks(time);
     this.#updateTides(dt);
   }

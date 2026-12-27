@@ -28,6 +28,7 @@ import { FloorLife } from './render/floorLife.js';
 import { GateView } from './render/gateView.js';
 import { Glimpses, lookOfRoom } from './render/glimpse.js';
 import { GravityView } from './render/gravityView.js';
+import { CookView } from './render/cookView.js';
 import { GrowthView } from './render/growthView.js';
 import { HoldingView } from './render/holdingView.js';
 import { HallLights } from './render/hallLights.js';
@@ -46,6 +47,7 @@ import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
+import { HelpingsView } from './render/helpingsView.js';
 import { PerennialView } from './render/perennialView.js';
 import { PossessionView } from './render/possessionView.js';
 import { FindView } from './render/findView.js';
@@ -63,8 +65,10 @@ import { BossShow } from './render/bossShow.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { RevolveView } from './render/revolveView.js';
+import { RingView } from './render/ringView.js';
 import { TideView } from './render/tideView.js';
 import { isDown } from './game/gravity.js';
+import { RINGS } from './game/hobRings.js';
 import { lowGroundOf, waterOf } from './game/tide.js';
 import { TurfView } from './render/turfView.js';
 import { WalkwayView } from './render/walkwayView.js';
@@ -207,6 +211,7 @@ const monsterView = new MonsterView({ scene: pipeline.scene, isHidden: isOutOfSi
 const riderView = new RiderView({ scene: pipeline.scene, isHidden });
 const oddPerkView = new OddPerkView({
   game, combat, oddPerks: sim.oddPerks, scene: pipeline.scene, isHidden, sparks: (...at) => vfx.spawnSparks(...at),
+  rigOf: (id) => (id === game.localId ? heroRig : partnerView.rigOf(id)),
 });
 const segmentView = new SegmentView({ scene: pipeline.scene, isHidden });
 const telegraphView = new TelegraphView({
@@ -241,11 +246,14 @@ let hallLights = null;
 let floorLife = null;
 let glimpses = null; // the rooms that have been made out through glass
 let revolveView = null;
+let ringView = null;
 let tideView = null;
 let gravityView = null;
 let growthView = null;
+let cookView = null;
 let possessionView = null;
 let holdingView = null;
+let helpingsView = null;
 let perennialView = null;
 let shownHour = 0; // of the afternoon that is on the screen
 let walkwayView = null;
@@ -376,6 +384,7 @@ function doorHint() {
 const hud = new Hud({
   canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden, project: projectPoint,
   nameOf: (id) => combat.byId(id)?.name ?? null,
+  fightOf: (body) => sim.rooms.fightOf(body),
 });
 const cameraShake = new CameraShake({
   events: game.events,
@@ -444,10 +453,13 @@ function clearFloorView() {
   floorLife.dispose();
   revolveView.dispose();
   tideView.dispose();
+  ringView.dispose();
   gravityView.dispose();
   growthView.dispose();
+  cookView.dispose();
   possessionView.dispose();
   holdingView.dispose();
+  helpingsView.dispose();
   perennialView.dispose();
   walkwayView.dispose();
   weatherView.dispose();
@@ -499,6 +511,7 @@ function buildDungeonView({ dungeon, layout }) {
     setRoomLook: built.setRoomLook,
     setDarkRoom: built.setDarkRoom,
     onDeck: built.onDeck,
+    covers: built.covers,
     hiddenRooms: built.hiddenRooms,
     animate: built.animate,
     setHour: built.country?.setHour,
@@ -560,9 +573,12 @@ function showFloor() {
   tideView = new TideView({
     scene: pipeline.scene, dungeon: floor.dungeon, waterOf, groundOf: lowGroundOf, isHidden, events: game.events, recipes: vfx.impacts.recipes,
   });
+  ringView = new RingView({ scene: pipeline.scene, dungeon: floor.dungeon, glowSeconds: RINGS.glow });
   gravityView = new GravityView({ scene: pipeline.scene, dungeon: floor.dungeon, isHidden, events: game.events, recipes: vfx.impacts.recipes });
   growthView = new GrowthView({ scene: pipeline.scene, dungeon: floor.dungeon, isHidden });
+  cookView = new CookView({ scene: pipeline.scene, dungeon: floor.dungeon, covers: floorView.covers, isHidden, events: game.events, recipes: vfx.impacts.recipes });
   possessionView = new PossessionView({ scene: pipeline.scene, isHidden });
+  helpingsView = new HelpingsView({ scene: pipeline.scene, isHidden, recipes: vfx.impacts.recipes });
   perennialView = new PerennialView({ scene: pipeline.scene, isHidden });
   holdingView = new HoldingView({
     scene: pipeline.scene, dungeon: floor.dungeon, holding: game.holding, stations: floorView.stations, materials, isHidden, events: game.events,
@@ -828,6 +844,7 @@ game.setTelemetryProvider(() => ({
   world: worldTelemetry(),
   interactables: { ...floor.interactables.getInfo(), stations: floor.interactables.stations, offers: floor.interactables.offers },
   lamps: (game.growth?.lamps ?? []).map(({ id, roomId, x, z, lit, bed }) => ({ id, roomId, x, z, lit, bed })),
+  cook: game.cook && { ...cookView.getInfo(), fight: game.cook.fight, open: game.cook.open },
   combat: combat.getInfo(),
   fields: fields.getInfo(),
   fieldView: fieldView.getInfo(),
@@ -1320,10 +1337,13 @@ function frame(now) {
   }, seconds, dt));
   safely('revolveView', () => revolveView.sync(game.revolves, seconds));
   safely('tideView', () => tideView.sync(game.tide, floor.enemies.enemies, seconds));
+  safely('ringView', () => ringView.sync(game.rings, seconds, dt));
   safely('gravityView', () => gravityView.sync({ game, enemies: floor.enemies.enemies, doors: floor.interactables.doors ?? [], rooms: game.rooms }, seconds));
   safely('growthView', () => growthView.sync({ game }, seconds));
+  safely('cookView', () => cookView.sync({ game, enemies: floor.enemies.enemies }, seconds));
   safely('possessionView', () => possessionView.sync({ contestants: game.contestants, enemies: floor.enemies.enemies }, seconds));
   safely('holdingView', () => holdingView.sync(game.holding, { bodies: game.contestants.map(({ body: each }) => each), pointScale: pipeline.targetHeight / pipeline.isoCamera.viewHeight }, seconds, dt));
+  safely('helpingsView', () => helpingsView.sync({ enemies: floor.enemies.enemies }, seconds));
   safely('perennialView', () => perennialView.sync({ enemies: floor.enemies.enemies }, seconds));
   safely('hour', () => showHour());
   safely('walkwayView', () => walkwayView.sync(floor.time));

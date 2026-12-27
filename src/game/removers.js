@@ -4,6 +4,7 @@
 
 import { changeSheet } from './contestants.js';
 import { LIVE_MONSTERS, moveOf } from './content/live/monsters.js';
+import { brightest } from './larder.js';
 import { addItem, countOf, spendItem } from './pack.js';
 import { canReach, inRect } from './shapes.js';
 
@@ -37,6 +38,7 @@ export function soughtBy({ enemies }, enemy, contestants) {
     const on = contestants.filter(({ body }) => !body.dead && inRect(enemy.post.lot, body));
     return on.length > 0 ? on : contestants;
   }
+  if (LIVE_MONSTERS[enemy.kind]?.drawn) return brightest(enemy, contestants);
   for (const { tagged, alive, held, roomId } of enemies.values()) {
     if (!tagged || !alive || held || roomId !== enemy.roomId) continue;
     const found = contestants.find(({ id, body }) => id === tagged.id && !body.dead);

@@ -4,6 +4,7 @@
 
 import { deskCalls } from '../game/careers.js';
 import { FLOORS } from '../world/floors/index.js';
+import { cookSays } from './cookLines.js';
 import { oneOf, resultsLines } from '../render/hud/cards.js';
 import { button, el } from './dom.js';
 import { finishOf } from './finish.js';
@@ -38,6 +39,12 @@ const VERDICTS = Object.freeze([
 ]);
 export function verdict(name, subscribers) {
   return VERDICTS.findLast(([from]) => subscribers >= from)[1].replaceAll('{name}', name);
+}
+
+/** Whoever has the last word on a floor, if anybody has: what is seen, and what they say. */
+function lastWord({ floorNumber, record }) {
+  const last = cookSays({ floorNumber, record });
+  return last && el('p', { className: 'last-word' }, last.scene, el('q', {}, last.says));
 }
 
 /**
@@ -136,7 +143,7 @@ export function createResultsCard({ parent, game, press, again, toReel = null, t
       const beaten = new Map(game.beaten.map((each) => [each.floor, each.name]));
       finish = finishOf({
         me, name, beaten, verdict: verdict(name, audience.subscribers), actions: [on, reel, other].filter(Boolean),
-        facts: [...facts, ['Times down', number(state.deaths)]],
+        facts: [...facts, ['Times down', number(state.deaths)]], lastWord: lastWord(game),
       });
       root.replaceChildren(finish.node);
       root.hidden = false;
@@ -152,6 +159,7 @@ export function createResultsCard({ parent, game, press, again, toReel = null, t
       next ? el('p', { className: 'next' }, 'Next: ', el('strong', {}, `Floor ${next.number}, ${next.name}`)) : null,
       next && deskCalls(sheet, next.number, next) ? el('p', { className: 'next' }, 'The Career Fair is downstairs. ',
         el('strong', {}, sheet.cls ? 'It would like a second signature.' : 'Have a pen ready.')) : null,
+      lastWord(game),
       el('div', { className: 'actions' }, on, other)));
     root.hidden = false;
     on.focus({ preventScroll: true });

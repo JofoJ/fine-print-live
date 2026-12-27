@@ -196,7 +196,7 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
     (power) => ({ triggers: [{ on: 'dodge', type: 'fire', power, radius: 2.8, delay: 0.9, leaves: { id: 'burning', seconds: 4 }, every: 1.2, combos: true }] }),
     (n) => `Each dodge leaves a crate behind. A second later it goes up, at ${percent(n)} power, and leaves enemies Burning for 4 seconds.`, 'You were out. They were not.'),
   addendum('bulk_rate', 'Bulk Rate', 'unit_7', 'skill', [0.06, 0.085, 0.12],
-    (crowded) => ({ crowded }),
+    (perFoe) => ({ perFoe }),
     (n) => `Your hits deal ${percent(n)} more for each other enemy that is up, to five.`, 'It cannot quote for one.'),
   addendum('everyone_gets_one', 'Everyone Gets One', 'unit_7', 'opening', [0.6, 0.85, 1.15],
     (power) => ({ triggers: [{ on: 'live', type: 'fire', power, radius: 1, shells: 24, leaves: { id: 'burning', seconds: 4 }, every: 0 }] }),

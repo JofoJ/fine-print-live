@@ -23,6 +23,8 @@ const BUSY_VOICES = 9;
 const SMALL = new Set([
   'footstep', 'swingMiss', 'enemySwing', 'enemyWindup', 'slimeHop', 'coinCollected', 'torchSweep', 'torchRecoil', 'doorOpened', 'hitTick', 'shot', 'ringsOn', 'countSaid',
 ]);
+/** What is a warning is heard however much else is going on. */
+const ALWAYS = new Set(['cookSteps', 'cookLooks']);
 /** What is heard over and over, and so never twice at quite the same pitch. */
 const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected', 'comesApart', 'shot', 'blast', 'blocked', 'dodge']);
 const VARIES_BY = 0.06;
@@ -40,6 +42,8 @@ const AIR_SECONDS = 0.9; // to pass from the air of one place to the next's
 const CROWD_SECONDS = 0.6; // for the murmur to follow the count
 const SOUND_GAIN = 1.5;
 const MUSIC_GAIN = 0.45;
+/** Seconds that the music is down for a step of the Cook's: less than there are between two, or it would come up again under the next. */
+const STEP_DUCK = 0.6;
 
 const THROTTLES = Object.freeze({
   footstep: 0.085,
@@ -82,6 +86,11 @@ const THROTTLES = Object.freeze({
   lampOut: 0.12,
   plantsDazzled: 0.12,
   growthCut: 0.2,
+  pieceOff: 0.08,
+  pieceCleared: 0.05,
+  sentOn: 0.05,
+  cookSteps: 0.3,
+  cookLooks: 1,
   hallGrown: 0.8,
   slammed: 0.06,
   tagged: 0.3,
@@ -184,8 +193,9 @@ export class AudioSystem {
       'blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost',
       'revolveWarned', 'revolveTurning', 'revolveSet', 'tideTurning', 'bossEbbed', 'bossReturned',
       'bossWilted', 'bossStirs', 'bossRegrown',
+      'pieceOff', 'pieceCleared', 'piecesBack', 'pieFell', 'secondHelping', 'sentOn', 'jellySet', 'jellyLoose', 'cameOff',
       'switchThrown', 'gravitySet', 'switchHeld', 'slammed',
-      'lampLit', 'lampOut', 'plantsDazzled', 'growthCut', 'hallGrown',
+      'lampLit', 'lampOut', 'plantsDazzled', 'growthCut', 'hallGrown', 'cookSteps', 'cookLooks',
       'noticeServed', 'noticeAnswered', 'greenHeld', 'greenLost', 'greenRetaken', 'machineStarted',
       'putDown', 'turnedOver', 'turnedBack', 'lotTaken', 'lotRetaken',
       'boxTaken', 'boxDropped', 'boxDelivered', 'rowsLit', 'rowsLanded', 'runnerCaught', 'plateLit', 'plateRight', 'plateWrong',
@@ -218,6 +228,9 @@ export class AudioSystem {
     });
     this.#on('combo', (event) => this.#play('combo', comboSound(event.id), event));
     this.#on('bossPhase', () => this.music?.duck(0.2, 0.5));
+    // The band goes quieter with each step, as anybody would.
+    this.#on('cookSteps', ({ step = 1, of = 6 } = {}) => this.music?.duck(1 - 0.6 * (step / of), STEP_DUCK));
+    this.#on('cookLooks', () => this.music?.duck(0.3, 0.9));
     this.#on('wentDown', (event) => this.#play('guardBroken', SOUNDS.guardBroken(), event));
     this.#on('gotUp', (event) => this.#play('trapTriggered', SOUNDS.trapTriggered(), event));
     this.#on('slipped', (event) => this.#play('dodge', SOUNDS.dodge(), event));
@@ -487,7 +500,7 @@ export class AudioSystem {
   #mayPlay(key) {
     if (!this.enabled || !this.context || this.context.state === 'closed') return false;
     const now = this.context.currentTime;
-    const full = this.voiceCount >= (SMALL.has(key) ? BUSY_VOICES : MAX_VOICES);
+    const full = !ALWAYS.has(key) && this.voiceCount >= (SMALL.has(key) ? BUSY_VOICES : MAX_VOICES);
     if (full || now - (this.lastPlayed.get(key) ?? -Infinity) < (THROTTLES[key] ?? DEFAULT_THROTTLE)) {
       this.throttled += 1;
       return false;

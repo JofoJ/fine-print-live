@@ -130,6 +130,15 @@ export const REEL_BUILDS = Object.freeze([
     floor: 13, startAt: 'keeper', show: 'Light a lamp and stay in what it lights. Press {skill4}, {skill1}, {skill2}, {skill3}.',
   },
   {
+    id: 'too_many_cooks', title: 'Too Many Swords', name: 'Bain Marie', race: 'gargoyle', look: { body: 1, color: 1 },
+    cls: 'line_cook', level: 59, stats: ['brawn', 'brawn', 'smarts'],
+    gear: ['titan_hatpin', 'scale_crown', 'force_field_smock', 'oversized_boots', 'palm_dragon', 'giant_medal'],
+    loadout: ['stoke', 'sear', 'wildfire', 'too_many_swords'],
+    spare: ['thousand_cuts', 'small_flaming_sword', 'hearthfire', 'walk_it_off'],
+    items: { healing_potion: 3, throwing_knife: 3 }, belt: { restorative: 'healing_potion', gadget: 'throwing_knife' },
+    floor: 14, startAt: 'entrance', show: 'Somebody has to cook. Press {skill1}, {skill2}, {skill3}, and stand well back from {skill4}.',
+  },
+  {
     id: 'unsigned', title: 'No Class at All', name: 'Several', race: 'trenchcoat_bees', look: { body: 1, color: 3 },
     cls: null, level: 10, stats: ['brawn', 'reflex', 'grit'],
     gear: ['dull_dagger', 'gambeson', 'loaner_boots', 'ring_strength'],

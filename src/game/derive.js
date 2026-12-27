@@ -261,7 +261,7 @@ export function derive(sheet) {
       variety: has('loadout'),
       freeRoll: added('freeRoll'),
       pullMult: product('pullMult'),
-      crowded: added('crowded'),
+      perFoe: added('perFoe'),
       richDealt: added('richDealt'),
       foreclose: added('foreclose'),
       steam: added('steam'),

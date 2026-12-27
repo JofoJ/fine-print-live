@@ -20,6 +20,7 @@ import { localEntry } from './hud/local.js';
 import { SkillBar, nameplate } from './hud/skillBar.js';
 import { TextRoom } from './hud/textRoom.js';
 import { drawTideDial, tideText } from './hud/tideDial.js';
+import { cookSight, cookText, drawCookMark } from './hud/cookMark.js';
 
 export const HUD_CONFIG = Object.freeze({
   titleSeconds: 2,
@@ -69,10 +70,11 @@ export class Hud {
    * the thing at hand and where to say so, { text, x, y } in fractions of the screen, or null.
    * `nameOf(id)` names a combatant, or gives null. `isHidden` tells whether a point { x, z } is in a
    * room nobody has seen. `project(x, y, z)` puts a point of the floor on the screen,
-   * in fractions from its bottom left; without it no hit throws up a number.
+   * in fractions from its bottom left; without it no hit throws up a number. `fightOf(body)` gives the
+   * room that a body is fighting in, or null.
    */
   constructor({
-    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden, project = null, nameOf = () => null,
+    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden, project = null, nameOf = () => null, fightOf = () => null,
   } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
     if (!game) throw new Error('Hud requires a game');
@@ -82,6 +84,7 @@ export class Hud {
     this.labels = labels;
     this.doorHint = doorHint;
     this.nameOf = nameOf;
+    this.fightOf = fightOf;
     this.downedBy = null; // the name of whoever last downed the local contestant
     this.isHidden = requireIsHidden(isHidden, 'Hud');
     this.dialBottom = 0; // how far down the tide's dial comes, in pixels, or 0 without one: what is drawn below it asks
@@ -451,6 +454,14 @@ export class Hud {
       ctx.restore();
     }
 
+    // ---- The Cook (top-center, under a boss's bar, on a floor that she looks into) ----
+    const sight = cookSight(this.game, this.game.local(), this.fightOf);
+    if (sight) {
+      drawCookMark(ctx, sight, {
+        x: width / 2, top: this.bossVisual ? layout.margin + pixelTextHeight(scale) + layout.barHeight + 16 : layout.margin - panelPad, scale, most: width - 260,
+      });
+    }
+
     // ---- Toast and combo (above the skill bar) -----------------------------
     const toastTop = skillBarTop - pixelTextHeight(Math.max(2, scale)) - 20 - this.lift;
     if (this.combo) {
@@ -547,12 +558,13 @@ export class Hud {
     const spare = this.skillBar.spare(state, layout);
     const statuses = statusLines(this.game.local()?.body).map(({ text }) => text);
     const tide = bars.length > 0 ? tideText(this.game.tide, width, layout.dialScale) : null;
+    const cook = cookText(cookSight(this.game, this.game.local(), this.fightOf));
     const doorHint = this.doorHint();
     const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
     const audience = this.audience.readout(state);
     const visibleText = [];
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
-    visibleText.push(...bars.map(({ text }) => text), ...(tide ? [tide] : []), ...statuses, ...stats, ...(audience ? [...audience.lines, ...(audience.crowd ? [audience.crowd.text ?? 'HELP TROUBLE'] : []), ...audience.dare.map(({ text }) => text), ...audience.highlights] : []));
+    visibleText.push(...bars.map(({ text }) => text), ...(tide ? [tide] : []), ...(cook ?? []), ...statuses, ...stats, ...(audience ? [...audience.lines, ...(audience.crowd ? [audience.crowd.text ?? 'HELP TROUBLE'] : []), ...audience.dare.map(({ text }) => text), ...audience.highlights] : []));
     // A slot says its key, the seconds left when it is cooling, and its name under the mouse.
     for (const { key, cooldown, name, level, hovered, refusal } of skills) {
       if (refusal) visibleText.push(refusal.text);
@@ -578,6 +590,7 @@ export class Hud {
       bars: bars.map(({ label, value, max, text }) => ({ label, value, max, text })),
       statuses,
       tide,
+      cook,
       skills: skills.map(({ slot, id, key, name, level, cooldown, dim, hovered, flash, refusal }) => ({
         slot, id, key, name, level, cooldown, dim, hovered, flash, refused: refusal?.text ?? null,
       })),

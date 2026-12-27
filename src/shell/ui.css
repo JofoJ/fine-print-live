@@ -850,6 +850,8 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #results .verdict { font-family: var(--serif); font-size: 1.3em; font-style: italic; line-height: 1.3; }
 #results .verdict b { margin-right: 0.4em; font: 700 var(--small) var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
 #results .legal, #results .next { font-size: 1.1em; }
+#results .last-word { padding-top: 0.6em; border-top: 2px solid #221a14; font-family: var(--serif); font-size: 1.2em; line-height: 1.3; }
+#results .last-word q { display: block; margin-top: 0.2em; font-size: 1.5em; font-weight: 700; }
 #results .actions { display: flex; gap: 0.7em; }
 #results button { flex: 1; min-height: 3em; padding: 0 1em; border: 2px solid #221a14; background: transparent; color: #221a14; font: 700 1em var(--mono); cursor: pointer; }
 #results button.primary { flex: 2; background: #221a14; color: var(--gold); }

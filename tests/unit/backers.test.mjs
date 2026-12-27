@@ -6,8 +6,10 @@ import { RNG } from '../../src/core/rng.js';
 import { pickAddendum } from '../../src/game/botSeason.js';
 import { changeSheet } from '../../src/game/contestants.js';
 import { ADDENDA, ADDENDUM_SPONSORS, HELD_SLOTS, JOINT, ENDORSEMENT, addendumById, arePartners, readAddendum } from '../../src/game/content/live/addenda.js';
+import { ODD_KEYS } from '../../src/game/content/live/formats.js';
 import { derive } from '../../src/game/derive.js';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
+import { modsOf } from '../../src/game/power.js';
 import { givenUp } from '../../src/game/price.js';
 import { FLOOR_STOPS, SEASON_STOPS, drawSeason, mightOf, nextRoom } from '../../src/game/season.js';
 import { drawAddenda } from '../../src/game/seasonRewards.js';
@@ -241,4 +243,11 @@ test('monsters are tougher and hit harder on each floor of a season, and not on 
   assert.ok(first[1] < second[1] && second[1] < third[1], 'hits');
   const last = { stop: SEASON_STOPS - 1 };
   assert.ok(mightOf(last, true).health < mightOf(last, false).health, 'a boss goes up by less');
+});
+
+test('no field of a perk means one thing in an Addendum and another in odd gear', () => {
+  const fields = new Set(Object.values(ADDENDA).flatMap(({ perks }) => perks).flatMap((perk) => Object.keys(perk)));
+  assert.ok(fields.has('perFoe') && ODD_KEYS.includes('crowded'));
+  assert.deepEqual(ODD_KEYS.filter((key) => fields.has(key)), []);
+  assert.deepEqual(ODD_KEYS.filter((key) => key in modsOf(null)), []);
 });

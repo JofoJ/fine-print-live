@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { openDb } from '../../server/db.js';
+import { flushBeside, openDb } from '../../server/db.js';
 
 const SERVER = join(import.meta.dirname, '..', '..', 'server');
 const INDEXES = ['sessions_by_account', 'sessions_by_expiry'];
@@ -106,5 +107,55 @@ test('a database from a later server is opened and left as it is', (t) => {
   const db = openDb(path);
   assert.equal(versionOf(db), 99);
   assert.deepEqual(schemaOf(db), schema);
+  db.close();
+});
+
+const syncOf = (db) => db.prepare('PRAGMA synchronous').get().synchronous;
+const [NORMAL, FULL] = [1, 2];
+
+test('only the server writes without waiting for the disk', (t) => {
+  const path = tempFile(t);
+  const server = openDb(path);
+  const stop = flushBeside(server, path);
+  const reset = openDb(path); // the reset script, on the same file
+  assert.deepEqual([syncOf(server), syncOf(reset)], [NORMAL, FULL]);
+  stop();
+  reset.close();
+  server.close();
+});
+
+test('what the server has written is put on the disk again and again, one flush at a time', async (t) => {
+  const path = tempFile(t);
+  const db = openDb(path);
+  const waiting = [];
+  const stop = flushBeside(db, path, { everyMs: 5, flush: (file, answer) => waiting.push({ file, answer }) });
+  const turns = () => new Promise((resolve) => { setTimeout(resolve, 60); });
+  await turns();
+  assert.equal(waiting.length, 1, 'a slow disk is asked once');
+  assert.equal(fstatSync(waiting[0].file).ino, statSync(`${path}-wal`).ino);
+  t.mock.method(console, 'error', () => {});
+  waiting[0].answer(new Error('no room'));
+  await turns();
+  assert.equal(console.error.mock.callCount(), 1);
+  assert.equal(waiting.length, 2, 'one that failed is tried again');
+  waiting[1].answer(null);
+  stop();
+  await turns();
+  assert.equal(waiting.length, 2);
+  db.close();
+});
+
+test('a server that is killed loses nothing it has written', (t) => {
+  const path = tempFile(t);
+  const script = `import { flushBeside, openDb } from ${JSON.stringify(new URL('../../server/db.js', import.meta.url).href)};
+    const db = openDb(${JSON.stringify(path)});
+    flushBeside(db, ${JSON.stringify(path)});
+    const add = db.prepare('INSERT INTO accounts VALUES (?, ?, ?, ?)');
+    for (let i = 1; i <= 500; i += 1) add.run(i, 'player' + i, 'x', i);
+    process.kill(process.pid, 'SIGKILL');`;
+  assert.equal(spawnSync(process.execPath, ['--input-type=module', '-e', script]).signal, 'SIGKILL');
+  const db = openDb(path);
+  assert.equal(db.prepare('SELECT COUNT(*) AS held FROM accounts').get().held, 500);
+  assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
   db.close();
 });

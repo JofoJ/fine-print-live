@@ -51,7 +51,7 @@ export function pullOf({ pulled, time }, source, target) {
  */
 export function strikeOf(combat, source, target, { crit = false, swung = false } = {}) {
   const {
-    crit: chance = 0, critMult = 1.5, perStatus = 0, opener = 1, firstHit = 1, execute = 1, swing = false, crowded = 0, richDealt = 0,
+    crit: chance = 0, critMult = 1.5, perStatus = 0, opener = 1, firstHit = 1, execute = 1, swing = false, perFoe = 0, richDealt = 0,
   } = modsOf(source);
   const { rng, openings, time } = combat;
   const critical = crit || Boolean(chance > 0 && rng?.chance(chance));
@@ -64,9 +64,9 @@ export function strikeOf(combat, source, target, { crit = false, swung = false }
     openings[key] = time;
   }
   if (execute !== 1 && target.hp < target.maxHp * EXECUTE_BELOW) factor *= execute;
-  if (crowded > 0) {
+  if (perFoe > 0) {
     const others = combat.combatants().filter((each) => each.side === target.side && each !== target && !each.held).length;
-    factor *= 1 + crowded * Math.min(MOST_OTHERS, others);
+    factor *= 1 + perFoe * Math.min(MOST_OTHERS, others);
   }
   if (swung && richDealt > 0) {
     const striker = combat.game?.contestants.find(({ body }) => body === source);

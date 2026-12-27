@@ -561,6 +561,7 @@ const ODD_PERKS = {
   waits: 'let go', // seconds until a dodge does its trick again, or the Nick of Time does
   joined: 'let go', shares: 'let go', // monsters of a live room
   covered: 'let go', // asked anew every step
+  tiny: 'let go', kept: 'let go', counted: 'let go', // seconds of being small, Health past full, and casts since the last large one: none goes with a floor
   school: 'let go', changed: 'let go', // which class the last skill was of, and seconds left of a bonus for another
   last: 'let go', swung: 'let go', // the last skill, and whether the swing under way has left its late cut
   owed: 'let go', // four seconds of a hit that was put off
@@ -697,7 +698,8 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     assert.deepEqual(Object.keys(snapshot.perks).sort(), names(PERKS));
     assert.deepEqual(Object.keys(snapshot.people).sort(), names(PEOPLE));
     assert.deepEqual(Object.keys(snapshot.floor.interactables).sort(), names(INTERACTABLES));
-    assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
+    // The Cook is let go of: she looks into a room that is being fought in, and no fight is saved. No other floor's state has her.
+    assert.deepEqual(Object.keys(snapshot.game).sort(), names({ ...GAME, ...(sim.floor.dungeon.covers && { cook: 'let go' }) }));
     if (snapshot.game.turf) assert.deepEqual(Object.keys(snapshot.game.turf).sort(), names(TURF));
     if (snapshot.game.holding) assert.deepEqual(Object.keys(snapshot.game.holding).sort(), names(HOLDING));
     for (const room of snapshot.rooms.rooms) {

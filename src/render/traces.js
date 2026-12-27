@@ -126,6 +126,8 @@ const MESSES = {
   leaves: (rng, x, z) => Array.from({ length: 3 }, () => box(rng.pick([0x5c8a44, 0x86a04c, 0xb8803c, 0xe8a0b8]), [0.13, 0.008, 0.07], [
     x + rng.float(-0.4, 0.4), 0.014, z + rng.float(-0.4, 0.4),
   ], [0, rng.float(0, 6.28), 0])),
+  // Crumbs, and what the crumbs are of.
+  crumbs: (rng, x, z) => Array.from({ length: 4 }, () => { const wide = rng.float(0.05, 0.14); return box(rng.pick([0xecd2a0, 0xb87838, 0xf4e6c8]), [wide * 1.3, wide * 0.7, wide], [x + rng.float(-0.5, 0.5), wide * 0.3, z + rng.float(-0.5, 0.5)], [0, rng.float(0, 6.28), 0]); }),
   // What the last tide left: weed, and shells.
   wrack: (rng, x, z) => [
     box(rng.pick([0x4a6a44, 0x3a5a40, 0x6a7244]), [0.07, 0.008, rng.float(0.3, 0.7)], [x, 0.014, z], [0, rng.float(0, 6.28), 0]),
@@ -134,6 +136,8 @@ const MESSES = {
 };
 /** What has come down off everything, and will be swept up. */
 const GARDEN = { mess: 'leaves', light: 0x5c7278 }; // Starlight: gold on this floor is a lamp's.
+/** It is all to be wiped down after. */
+const COOKED = { mess: 'crumbs', light: 0xffdca8 };
 /** One look has names for its rooms that another has used, and means something else by them. */
 const STYLES_OF = {
   orbit: {
@@ -143,6 +147,7 @@ const STYLES_OF = {
   glasshouse: {
     seeds: GARDEN, border: GARDEN, mushrooms: GARDEN, orchard: GARDEN, grafting: GARDEN, lilies: GARDEN, compost: GARDEN, tools: GARDEN, night: GARDEN,
   },
+  kitchen: { spice: COOKED, drawer: COOKED, books: COOKED, sink: COOKED, hob: COOKED, bowl: COOKED, cold: COOKED, dresser: COOKED, table: COOKED },
 };
 const PIECES_OF_MESS = 12;
 const OUT_OF_THE_WAY = 0.27; // how far from the middle a mess lies, as a share of the room: the fight is in the middle

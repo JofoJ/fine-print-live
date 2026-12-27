@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { LIVE_MONSTERS, moveOf } from '../game/content/live/monsters.js';
 import { BURST_AT, FALL_SECONDS as BOSS_FALLS } from './bossShow.js';
+import { SECOND } from '../game/helpings.js';
 import { comfort } from './comfort.js';
 import { typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
@@ -98,6 +99,11 @@ export class MonsterView {
       add(arm, figure.arm.solid);
       body.add(arm);
     }
+    // What comes off it is drawn by itself, so that it can be gone.
+    const bits = (figure.bits ?? []).map((geometry) => {
+      add(body, geometry);
+      return body.children.at(-1);
+    });
     let folded = null;
     if (figure.folded) {
       folded = new THREE.Group();
@@ -107,7 +113,7 @@ export class MonsterView {
     this.group.add(root);
     return {
       boss: Boolean(LIVE_MONSTERS[kind].boss), recoil: null, flash: { color: new THREE.Color('#ffffff'), strength: 0.6 },
-      folded, unfolded: null, died: null, root, body, arm, material, figure, phase: (x * 0.7 + z * 1.3) % 6.28, leapt: -9, rose: -9, dug: -9, sank: null, grew: -9,
+      bits, folded, unfolded: null, died: null, root, body, arm, material, figure, phase: (x * 0.7 + z * 1.3) % 6.28, leapt: -9, rose: -9, dug: -9, sank: null, grew: -9,
     };
   }
 
@@ -115,7 +121,7 @@ export class MonsterView {
     const { root, body, arm, folded, material, figure, phase } = view;
     const live = LIVE_MONSTERS[enemy.kind];
     const move = moveOf(enemy.kind, enemy.move);
-    const scale = live.scale * (enemy.size === 'small' ? SMALL : 1) * (enemy.rider ? RIDDEN : 1);
+    const scale = live.scale * (enemy.size === 'small' ? SMALL : 1) * (enemy.again ? SECOND.size : 1) * (enemy.rider ? RIDDEN : 1);
     root.position.set(enemy.x, 0, enemy.z);
     root.rotation.y = enemy.facing;
     if (folded) {
@@ -123,6 +129,9 @@ export class MonsterView {
       body.visible = !enemy.folded;
       if (enemy.folded) view.unfolded = time;
     }
+
+    const off = enemy.crumbs ?? enemy.off ?? 0;
+    view.bits.forEach((bit, i) => { bit.visible = i >= off && !enemy.again; });
 
     let lift = figure.hovers ? 0.12 + 0.07 * Math.sin(time * 2.3 + phase) : 0;
     let lean = 0;
@@ -181,6 +190,8 @@ export class MonsterView {
     lift -= DEEP * scale * (1 - ease((time - view.grew) / COMES_UP));
     if (enemy.state !== 'down') lean -= 1.45 * (1 - ease((time - view.rose) / RISE_SECONDS));
     if (view.unfolded !== null) squash += 0.75 * (1 - ease((time - view.unfolded) / UNFOLD_SECONDS));
+    if (enemy.setFor === 0) squash += 0.06 * Math.sin(time * 5.5 + phase); // Whatever has not set wobbles.
+    if (enemy.charge && figure.spins) turn = time * 24;
     squash += 0.2 * enemy.hitFlash; // It takes a hit with the whole of itself.
     if (view.recoil) {
       const away = recoilOf(view.recoil, enemy.facing, time - view.recoil.at);
@@ -193,6 +204,10 @@ export class MonsterView {
     if (arm) arm.rotation.x = swing;
     material.emissive.copy(view.flash.color);
     material.emissiveIntensity = Math.min(1, enemy.hitFlash) * view.flash.strength * comfort.flash;
+    if (enemy.setFor > 0 && !(enemy.hitFlash > 0.01)) {
+      material.emissive.set(0x7ad0ff);
+      material.emissiveIntensity = 0.32;
+    }
     if (enemy.enraged) {
       if (!(enemy.hitFlash > 0.01)) material.emissive.set(0xff3a1a);
       material.emissiveIntensity = Math.max(material.emissiveIntensity, 0.12 + 0.06 * Math.sin(time * 7));
@@ -258,6 +273,20 @@ export class MonsterView {
         view.root.visible = !hidden && down < 1;
         view.body.position.y = -DEEP * LIVE_MONSTERS[enemy.kind].scale * down;
         view.body.rotation.set(0.25 * down, 0, 0.12 * Math.sin(time * 30) * (1 - down));
+        continue;
+      }
+      if (isOut && enemy.cloth) {
+        // It falls in where it stands, and what is left of it swells up again.
+        view.sank ??= time;
+        const { body, root, bits } = view;
+        const scale = LIVE_MONSTERS[enemy.kind].scale;
+        const down = ease((time - view.sank) / SINKS);
+        const up = ease(1 - enemy.under / LIVE_MONSTERS[enemy.kind].helpings.after);
+        root.visible = !hidden;
+        for (const bit of bits) bit.visible = false;
+        body.position.y = 0;
+        body.rotation.set(0, 0, 0.05 * up * Math.sin(time * 40));
+        body.scale.set(scale * (1 + 0.1 * down), scale * (1 - 0.62 * down + 0.2 * up), scale * (1 + 0.1 * down));
         continue;
       }
       view.sank = null;

@@ -1,6 +1,7 @@
 // The server's one SQLite file. Each migration runs once, in order; `PRAGMA user_version`
 // counts how many have run. Add to the end of the list and never edit one that has shipped.
 
+import { fdatasync, openSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -51,4 +52,27 @@ export function openDb(path = ':memory:') {
   if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
   migrate(db);
   return db;
+}
+
+/**
+ * For the server, which answers everybody and passes on play in one thread: a write no longer holds it until
+ * the disk has it. What was written is put on the disk from beside it instead, every `everyMs`. If the server
+ * dies nothing is lost, as the system has it. If the whole machine does, the last moments may be, and the file
+ * is sound all the same. Only for the server: a connection opened by anybody else still waits. Gives a function that stops it.
+ */
+export function flushBeside(db, path, { everyMs = 1000, flush = fdatasync } = {}) {
+  db.exec('PRAGMA synchronous = NORMAL');
+  // Each write goes to the end of this file first. It is there as long as `db` is open, and so is this.
+  const log = openSync(`${path}-wal`, 'r');
+  let out = false;
+  const timer = setInterval(() => {
+    if (out) return; // a disk slower than this is not asked twice
+    out = true;
+    flush(log, (error) => {
+      out = false;
+      if (error) console.error('The database could not be put on the disk.', error);
+    });
+  }, everyMs);
+  timer.unref();
+  return () => clearInterval(timer);
 }

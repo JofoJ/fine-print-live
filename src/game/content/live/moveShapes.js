@@ -16,6 +16,8 @@ export const aid = (range, more) => ({ kind: 'aid', range, ...more });
 export const ring = (inner, outer, more) => ({ kind: 'circle', range: 0, radius: outer, inner, ...more });
 /** Runs once round a circle that its foe stands on the far side of, between `least` and `most` metres in radius. */
 export const loop = (least, most, width, speed, more) => ({ kind: 'loop', least, most, width, speed, ...more });
+/** Runs round itself `turns` times, wider each time, from `least` to `most` metres out, and is `dizzy` for so many seconds after it. */
+export const whirl = (least, most, width, speed, turns, dizzy) => ({ kind: 'whirl', least, most, width, speed, turns, dizzy });
 /** Strips out of itself, one for each of `angles`, that turn at `turn` radians a second for `seconds`. */
 export const sweep = (length, width, turn, seconds, more) => ({ kind: 'sweep', length, width, turn, seconds, angles: [0], ...more });
 /** Circles on a square grid that land in turn: the even ones, then the odd ones, `beats` times in all. */

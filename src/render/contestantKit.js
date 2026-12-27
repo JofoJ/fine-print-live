@@ -64,6 +64,13 @@ const WEAPONS = {
     return 0.95;
   },
   spear(add, { edge, plain, id }) {
+    if (id === 'titan_hatpin') {
+      // Steel from end to end, with a pearl the size of a fist to hold on by.
+      add('sword', STEEL, [rod(-0.5, 1.08, 0.022, 0.018), spike(1.06, 1.42, 0.03)], { castShadow: true });
+      add('sword', GOLD, [ball(0.055, [0, -0.36, 0]), torus(0.05, 0.014).rotateX(Math.PI / 2).translate(0, 0.16, 0)]);
+      add('sword', '#f6ecff', [ball(0.135, [0, -0.52, 0])], { glow: true });
+      return 1.4;
+    }
     add('sword', HAFT, [rod(-0.55, 0.95, 0.026, 0.028)]);
     if (id === 'tide_staff') add('sword', '#5fb4ff', [ball(0.11, [0, 1.03, 0]), torus(0.16, 0.022).translate(0, 1.03, 0)], { glow: true, castShadow: true });
     else add('sword', plain ? STEEL : edge, [spike(0.93, 1.3, 0.085).scale(1, 1, 0.45)], { glow: !plain, castShadow: true });

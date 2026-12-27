@@ -7,6 +7,8 @@ import { GUEST_HEALTH } from './content/live/clauses.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { RIDER_TUNING } from './content/live/riders.js';
 import { decoysOf } from './decoyTargets.js';
+import { fallIn, helpingsOf, stepFallen, stepHelpings } from './helpings.js';
+import { larderOf, stepLarder, turnAside } from './larder.js';
 import { updateMonster } from './monsterBrain.js';
 import { installTraits } from './monsterTraits.js';
 import { goUnder, holdFast, makeRoom, rootsOf, stepUnder, waitInBed } from './perennial.js';
@@ -452,11 +454,13 @@ export class EnemySystem {
         slipIn: 0,
       });
       if (live.ebbs) Object.assign(target, { ebbed: false, met: false, cameIn: 0, outs: 0, stays: false }); // Whether it is out with the tide, whether it has been in yet, its Health as it came in, how often it has left others behind, and whether it goes no more.
-      Object.assign(target, mannersOf(live), rootsOf(live, spawn));
+      Object.assign(target, mannersOf(live), rootsOf(live, spawn), larderOf(live), helpingsOf(live));
       if (post) target.post = post; // The lot it minds, and for whom: possession.js.
       if (live.possesses) Object.assign(target, { lots: null, billIn: 0, claimIn: live.possesses.every });
       if (live.rises) target.onLethal = () => this.#goDown(target, live.rises);
       if (live.perennial) target.onLethal = () => goUnder(this.den, target);
+      if (live.helpings) target.onLethal = () => fallIn(this.den, target);
+      if (live.deflects) target.onIncomingHit = (hit) => turnAside(this.den, target, hit);
     }
 
     if (enemyKind === 'skeleton' || live?.armoured) {
@@ -1639,6 +1643,7 @@ export class EnemySystem {
     const all = [...this.enemies.values()];
     for (const enemy of all) {
       if (enemy.held && LIVE_MONSTERS[enemy.kind]?.perennial) (enemy.ebbed ? stepUnder : waitInBed)(this.den, enemy, step);
+      if (enemy.ebbed && enemy.cloth) stepFallen(this.den, enemy, step);
       if (enemy.held) continue;
       if (!enemy.alive) {
         if (enemy.state !== 'dead') {
@@ -1663,6 +1668,8 @@ export class EnemySystem {
       if (enemy.rider && enemy.aggro) updateRider(this.den, enemy, step);
       if (enemy.post && goesHome(this.den, enemy)) continue;
       if (LIVE_MONSTERS[enemy.kind] && enemy.aggro) stepManners(this.den, enemy, step);
+      if (LIVE_MONSTERS[enemy.kind]) stepLarder(this.den, enemy, step);
+      if (enemy.cloth) stepHelpings(this.den, enemy);
       if (enemy.lots !== undefined) stepPossession(this.den, enemy, step);
       if (enemy.canSplit && LIVE_MONSTERS[enemy.kind] && enemy.hp < enemy.maxHp) this.#splitSwarm(enemy);
 
