@@ -91,6 +91,8 @@ test('a season is started, played and paused with a controller alone', async ({ 
   await readyToPlay(page);
   const { stations, doors } = await backstageThings(page);
   const steer = (x, y) => pad.stick(x, -y);
+  // After a menu the pad does nothing until it has been seen let go, which takes a step of the game.
+  await page.waitForFunction(() => window.__game.state().time > 0.1);
   await walkTo(page, stations.find(({ cls }) => cls === 'lifeguard'), steer);
   await expect(ui(page, 'room-card')).toContainText('Tidecaller');
   await pad.tap(3);
