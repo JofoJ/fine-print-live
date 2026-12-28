@@ -36,3 +36,12 @@ npm run build       # writes dist/fine-print-live.html
 npm run test:unit
 npm run test:e2e    # needs a build first
 ```
+
+## Gameplay recordings
+
+The player can record the game with one key. When they mention a recording, or how something looks or feels in play:
+
+- Use the `playtest` MCP tools, starting with `get_recording`. It reads `~/Playtest/inbox/latest.json`, which points to the video and its `report.json`. Without the server, run `playtest get_recording`, and `playtest help` for the rest.
+- Find the moment with `contact_sheet`, step through it with `inspect_moment`, and measure it with `analyze_motion` or `frame_timing`.
+- Then compare those times with the source, at the commit in the report, before naming a cause. A swing's times are in `src/game/swings.js`, its clock is in `src/game/contestantBody.js` and its pose is in `src/render/contestantRig.js`.
+- The recordings are on the player's own Mac, so a cloud session has neither the tools nor the files: say so. Do not copy, upload or commit a recording.
