@@ -120,6 +120,9 @@ export const MESH_DEFINITIONS = Object.freeze({
   hull: { color: 0x24405f, roughness: 0.7, metalness: 0.1 },
   shipTrim: { color: 0xe6dcc4, roughness: 0.6, metalness: 0 },
   brassTrim: { color: 0x7a5636, roughness: 0.6, metalness: 0 },
+  // Backstage of The Season.
+  showBoards: { mapKey: 'deckPlanks', color: 0x453e4e, roughness: 0.6, metalness: 0 },
+  houseFloor: { color: 0x0b080e, roughness: 1, metalness: 0 },
   // The fair.
   fairGround: { mapKey: 'fairGround', roughness: 1, metalness: 0 },
   grass: { mapKey: 'grass', roughness: 1, metalness: 0 },

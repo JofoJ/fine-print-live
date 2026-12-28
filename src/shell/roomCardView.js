@@ -9,11 +9,12 @@ import { ROYALTIES } from '../game/seasonFile.js';
 import { CROWD_ACTS } from '../game/content/live/crowdActs.js';
 import { GOALS } from '../game/content/live/goals.js';
 import { foesInside } from '../game/roomCard.js';
-import { PARCELS } from '../game/content/index.js';
+import { CLASSES, PARCELS, SKILLS } from '../game/content/index.js';
 import { firstAidOf, parcelOf } from '../game/season.js';
 import { cssColor } from '../render/crests.js';
 import { el } from './dom.js';
-import { crestIcon, keyFor } from './panels/kit.js';
+import { crestIcon, itemIcon, keyFor, nameOf, skillIcon } from './panels/kit.js';
+import { skillDoes } from './panels/words.js';
 
 const chips = (label, types, className) => (types.length === 0 ? [] : [
   el('span', { className: `chips ${className}` }, `${label} `,
@@ -45,7 +46,7 @@ function backer(sponsor) {
 }
 
 /** What a contract pays, and for what: `room` is the name of the next one. Fine print raises it. */
-function terms({ reward, premium, venture, room }) {
+function terms({ reward, premium, venture, room, deals = null }) {
   const pays = {
     gold: premium ? 'Paid in gold, with extra on top' : 'Paid in gold',
     first_aid: `${Math.round(firstAidOf({ premium }) * 100)}% of your Health back`,
@@ -61,6 +62,7 @@ function terms({ reward, premium, venture, room }) {
   return [
     reward.sponsor ? backer(SPONSORS[reward.sponsor]) : el('h2', {}, rewardName(reward)),
     el('p', { className: 'small' }, `${pays}, once you have cleared ${room}`),
+    ...(deals ? [el('p', { className: 'small deals' }, deals)] : []),
     ...(venture ? [el('p', { className: 'venture' }, 'One will be a Joint Venture')] : []),
     // Fighting the way it likes makes its next Addenda rarer.
     ...(reward.kind === 'addendum' ? [el('p', { className: 'small likes' }, `Likes: ${SPONSORS[reward.sponsor].likes}`)] : []),
@@ -98,6 +100,19 @@ function finePrint({ reward, premium, price, rated, clause, later }) {
     ...(later.length === 0 ? [] : [el('p', {}, `Arriving late: ${foesInside(later).map(({ name, count }) => `${count}× ${name}`).join(', ')}`)]))];
 }
 
+/** The card at a class's mark Backstage: how it plays, what it goes on with, and what has come of it so far. */
+function part({ cls, weapon, skills, career: { runs, finishes, furthest }, own }) {
+  const { name, plays } = CLASSES[cls];
+  const row = (action, icon, title, does = null) => el('li', {}, keyFor(action), icon, el('span', {}, el('strong', {}, title), does && el('small', {}, does)));
+  const past = runs === 0 ? 'No runs as this one yet' : `${runs} ${runs === 1 ? 'run' : 'runs'}, ${finishes} finished, furthest room ${furthest}`;
+  return [
+    el('h2', {}, name), el('p', { className: 'plays' }, plays),
+    el('ul', { className: 'part' }, row('attack', itemIcon(weapon), nameOf(weapon)), ...skills.map((id, i) => row(`skill${i + 1}`, skillIcon(id), SKILLS[id].name, skillDoes(id)))),
+    el('p', { className: 'small career' }, `${past}.`),
+    el('p', { className: 'tip' }, ...(own ? ['This is who you are tonight.'] : [keyFor('interact'), ' Be this one'])),
+  ];
+}
+
 export function createRoomCardView(parent) {
   const root = el('aside', { id: 'room-card', hidden: true, 'aria-label': 'What is in the next room', data: { ui: 'room-card' } });
   parent.append(root);
@@ -105,7 +120,7 @@ export function createRoomCardView(parent) {
   return {
     /**
      * `card` is roomCard's, or null. `title` is the room's name, if it has one. A season's card is
-     * { foes, contract: { reward, premium, venture, clause, later, goal, price, rated, rematch, crowd, room } }.
+     * { part } for a class's mark, or { foes, contract: { reward, premium, venture, clause, later, goal, price, rated, rematch, crowd, room, deals } }.
      */
     sync(card, title = null) {
       const key = JSON.stringify([card, title]);
@@ -114,6 +129,11 @@ export function createRoomCardView(parent) {
       root.hidden = !card;
       if (!card) return;
       root.classList.toggle('terms', Boolean(card.contract));
+      root.classList.toggle('part-card', Boolean(card.part));
+      if (card.part) {
+        root.replaceChildren(...part(card.part));
+        return;
+      }
       if (card.contract) {
         root.replaceChildren(
           ...terms(card.contract),
@@ -137,7 +157,7 @@ export function createRoomCardView(parent) {
       );
     },
     /** What it says, a string for each piece of text; nothing while it is away. */
-    text: () => (root.hidden ? [] : [...root.querySelectorAll('h2, strong, .terms, .chips, .hazards li, .placed, .no-escape, .price, .goal, .fine-print')]
+    text: () => (root.hidden ? [] : [...root.querySelectorAll('h2, strong, .terms, .chips, .hazards li, .placed, .no-escape, .price, .goal, .fine-print, .plays, .deals, .career, .tip')]
       .map((node) => node.textContent)),
   };
 }

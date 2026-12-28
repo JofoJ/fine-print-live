@@ -7,16 +7,19 @@ import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { fullLook } from '../../src/game/looks.js';
 import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
 import {
-  ARRIVAL, FIRST_AID, LEAVE_SECONDS, REST, SAFE_STOP, SEASON_CLASSES, SEASON_STOPS, STOPS, drawSeason, floorOf, nextRoom, seasonContestant,
+  ARRIVAL, FIRST_AID, LAST_SAFE, LEAVE_SECONDS, REST, SAFE_STOP, SEASON_CLASSES, SEASON_STOPS, STOPS, drawSeason, floorOf, nextRoom, seasonContestant,
 } from '../../src/game/season.js';
 import { shopStock } from '../../src/game/shop.js';
 import { buildNavGrid, createSim } from '../../src/game/sim.js';
 import { CollisionWorld } from '../../src/world/collision.js';
 import { hashSim } from '../../src/game/stateHash.js';
+import { ADDENDUM_SPONSORS } from '../../src/game/content/live/addenda.js';
 import { ARENAS, arenaById, buildChamber } from '../../src/world/floors/chambers.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import { layoutFloor } from '../../src/world/floorLayout.js';
 import { killMonsters, monstersIn, press, settle, takeOffer as takeFromDesk } from './helpers.mjs';
+import { waitingFor } from '../../src/render/hud/stationSigns.js';
+import { milestonesOf, pickPerk } from '../../src/game/subscriberPerks.js';
 
 const player = (cls = 'bouncer') => seasonContestant({ name: 'Pat', race: 'human', look: fullLook({ body: 0, color: 0 }), cls });
 const season = (cls, { seed = 'season', ...more } = {}) => createSim({ seed, map: 'season', contestant: player(cls), ...more });
@@ -81,13 +84,15 @@ function goOn(sim) {
   for (let i = 0; i <= LEAVE_SECONDS * 60 + 2; i += 1) settle(sim);
 }
 
-test('every arena has one, two or three ways out, each in view and with its contract', () => {
-  for (const { id, leave } of ARENAS) {
-    for (const contracts of [0, 1, 2, 3].slice(0, leave.length + 1)) {
+test('every arena has one, two or three ways out, and Backstage one for each sponsor, all in view and with their contracts', () => {
+  for (const { id, kind, leave } of ARENAS) {
+    if (kind === 'backstage') assert.equal(leave.length, ADDENDUM_SPONSORS.length);
+    else assert.ok(leave.length >= 1 && leave.length <= 3, id);
+    for (let contracts = 0; contracts <= leave.length; contracts += 1) {
       const { doors } = buildChamber({ arena: id, monsters: ['intern'], contracts, seed: id });
       const ways = doors.filter(({ way }) => way === 'out');
       assert.equal(doors.length, ways.length + 1, id);
-      assert.deepEqual(ways.map(({ contract }) => contract).sort(), contracts ? [0, 1, 2].slice(0, contracts) : [null], id);
+      assert.deepEqual(ways.map(({ contract }) => contract).sort(), contracts ? Array.from({ length: contracts }, (_, i) => i) : [null], id);
       // A door's side is the way into the room, so these are in the north wall and the west one.
       assert.ok(ways.every(({ side, width }) => ['south', 'east'].includes(side) && width === 2), id);
       for (const a of doors) for (const b of doors) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) > 3.5, `${id}: two doors to a press`);
@@ -261,6 +266,68 @@ test('the safe room is open from the start; its cot gives 30% of Health once, an
   assert.ok(me.sheet.gear[gear[0]] > 0);
   send('mail', { type: 'openParcel', parcelId: 'p' });
   assert.equal(me.sheet.parcels.length, 0);
+});
+
+test('a season has the first five milestones alone, however many Subscribe in it', () => {
+  const sim = season('bouncer');
+  const me = sim.game.local();
+  const told = [];
+  sim.game.events.on('milestoneReached', ({ at }) => told.push(at));
+  goTo(sim, 1);
+  changeSheet(me.body.ctx, me, { ...me.sheet, subscribers: 9999 });
+  stepIn(sim);
+  me.audience.roomId = 0;
+  me.audience.pending = 50;
+  clearChamber(sim);
+  assert.ok(me.sheet.subscribers >= 10000);
+  assert.deepEqual(told, []);
+  assert.deepEqual(milestonesOf(me.sheet).map(({ at }) => at), [100, 400, 1000, 2500, 5000]);
+  assert.equal(waitingFor(me.sheet).cot[0], '5 perks');
+  assert.equal(pickPerk(me.sheet, 'roar_of_the_crowd').reason, 'no_such');
+});
+
+test('a milestone is told of for as long as the Break Room is still to come, and its perk is picked there', () => {
+  const sim = season('bouncer');
+  const me = sim.game.local();
+  const told = [];
+  sim.game.events.on('milestoneReached', ({ at }) => told.push(at));
+  const pass = (stop, before) => {
+    goTo(sim, stop);
+    me.audience.pending = 0;
+    changeSheet(me.body.ctx, me, { ...me.sheet, subscribers: before });
+    stepIn(sim);
+    me.audience.roomId = 0;
+    me.audience.pending = 50;
+    clearChamber(sim);
+  };
+  pass(1, 99);
+  assert.deepEqual(told, [100]);
+  goTo(sim, SAFE_STOP);
+  const cot = sim.floor.interactables.stations.find(({ station }) => station === 'cot');
+  me.body.setPosition(cot.x, cot.z + 1.2);
+  me.intent.command = { type: 'pickPerk', perkId: 'tip_jar' };
+  sim.game.step();
+  assert.deepEqual(me.sheet.subscriberPerks, ['tip_jar']);
+  told.length = 0;
+  pass(LAST_SAFE + 1, 2499);
+  assert.ok(me.sheet.subscribers >= 2500);
+  assert.deepEqual(told, [], 'no cot is left to pick it at');
+});
+
+test('a bot rests, opens its Parcel, picks its perks and shops in the safe room', () => {
+  const sim = season('bouncer', { ai: true });
+  while (sim.game.season.stop < SAFE_STOP) sim.game.season = nextRoom(sim.game.runSeed, { ...sim.game.season, leaving: { seconds: 0, contract: 0 } });
+  sim.restartFloor();
+  const me = sim.game.local();
+  changeSheet(me.body.ctx, me, { ...me.sheet, gold: 500, subscribers: 1200, parcels: [{ id: 'p', tier: 'priority', from: 'contract' }] });
+  me.body.hp = 10;
+  const done = [];
+  sim.game.events.on('commandDone', ({ type }) => done.push(type));
+  for (let i = 0; i < 60 * 60 && sim.game.season.stop === SAFE_STOP; i += 1) sim.game.step();
+  assert.ok(sim.game.season.stop > SAFE_STOP, 'and goes on');
+  assert.ok(me.body.hp > 10, 'rested');
+  assert.equal(me.sheet.subscriberPerks.length, 3);
+  for (const type of ['openParcel', 'pickPerk', 'buy']) assert.ok(done.includes(type), type);
 });
 
 test('Coaching lays out three of the class\'s skills, and one is learned into the next slot', () => {

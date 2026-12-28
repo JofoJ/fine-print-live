@@ -44,14 +44,14 @@ function worldRow({ code, link }) {
 }
 
 /**
- * `season` is whether it is a run of The Season.
+ * `season` is whether it is The Season, and `isBackstage()` whether no run of it has begun.
  * `onSettings` opens the settings over it. `two` is a game for two, and `together()` whether both are still in it: then it goes on behind the card.
  * `world` is the saved world this is, or null:
  * { code, link, onLeave, undoes }, where `onLeave` files it and goes back to the list, and `undoes()` says what
  * leaving now would undo: one of UNDONE, or null.
  * `two.goodbye()` tells the friend that this page goes, and gives when they can have heard it.
  */
-export function createPauseCard({ parent, onSettings, season = false, two = false, together = () => false, world = null }) {
+export function createPauseCard({ parent, onSettings, season = false, two = false, together = () => false, world = null, isBackstage = () => false }) {
   const resume = button('resume', 'Back to the show', { className: 'primary' });
   const settings = button('settings', 'Settings', { onclick: onSettings });
   const leave = button('leave', 'Leave the run');
@@ -97,6 +97,8 @@ export function createPauseCard({ parent, onSettings, season = false, two = fals
     invite?.reset();
     if (world) showUndone(next ? world.undoes() : null);
     root.hidden = !next;
+    if (isBackstage()) leave.textContent = 'Leave the building';
+    else if (season) leave.textContent = 'Leave the run';
     document.body.classList.toggle('recess', next && !two); // guide.css
     if (next) resume.focus();
     else document.activeElement?.blur?.();
@@ -109,6 +111,8 @@ export function createPauseCard({ parent, onSettings, season = false, two = fals
       leaving = true;
       // A friend's link leads to a game that is over once one has left it.
       two.goodbye().then(() => window.location.assign(window.location.pathname));
+    } else if (isBackstage()) {
+      window.location.assign(window.location.pathname); // A run of The Season is left for Backstage, and Backstage for the first screen.
     } else {
       window.location.reload();
     }

@@ -8,6 +8,7 @@ import { drawnFloor } from './drawnFloor.js';
 import { FAIRGROUNDS } from './fairgrounds.js';
 import { LIDO_DECK } from './lidoDeck.js';
 import { ORIENTATION } from './orientation.js';
+import { STAGE } from './stage.js';
 
 /** What a floor has that a chamber does not: gates join rooms, and people go to and send for others. */
 const LEFT_OUT = Object.freeze(['gate', 'person']);
@@ -24,6 +25,7 @@ const DRAWINGS = Object.freeze({
   1: cutFrom(OFFICE_THEME, ORIENTATION),
   2: cutFrom(LIDO_THEME, LIDO_DECK),
   3: cutFrom(FAIR_THEME, FAIRGROUNDS),
+  stage: cutFrom(STAGE.theme, STAGE),
 });
 
 /** Where the room lies on its sheet: halls and walls fit on every side of it. */
@@ -45,7 +47,8 @@ const OPPOSITE = Object.freeze({ north: 'south', south: 'north', west: 'east', e
  * north-west. The ways out are to the north and west, whose walls stand tall, so that the doors
  * are in view. With fewer than all of them, the first ones are used. `kind` is what the room is for. What stands
  * on `without` is left out: a season has no use for a bank, a locker or the stairs. What stands in a
- * doorway is left out too, so a door may be cut through a counter.
+ * doorway is left out too, so a door may be cut through a counter. `dummies` are to be hit, for practice, where the
+ * room has any, in metres from its north-west. `inside` is how far in from the door they start.
  */
 export const ARENAS = Object.freeze([
   ...onFloor(1, [
@@ -83,15 +86,22 @@ export const ARENAS = Object.freeze([
     { id: 'ride_operations', room: 7, kind: 'keeper', enter: ['south', 5], leave: [['north', 9]] },
     { id: 'big_top', room: 8, kind: 'boss', without: 'E', enter: ['east', 9], leave: [['north', 9]] },
   ]),
+  // Before the first stop, on a sheet of its own. It has a door for each sponsor.
+  ...onFloor(1, [
+    {
+      id: 'backstage', sheet: 'stage', room: 0, kind: 'backstage', enter: ['west', 1], inside: 4.6, dummies: [{ x: 12.5, z: 6.6 }],
+      leave: [['north', 2], ['north', 6], ['north', 10], ['north', 14], ['north', 18], ['north', 22], ['west', 5], ['west', 9]],
+    },
+  ]),
 ]);
 
 function onFloor(floor, arenas) {
-  return arenas.map((arena) => Object.freeze({ floor, kind: 'fight', without: '', ...arena }));
+  return arenas.map((arena) => Object.freeze({ floor, sheet: floor, kind: 'fight', without: '', dummies: [], inside: INSIDE, ...arena }));
 }
 
-const roomOf = ({ floor, room }) => DRAWINGS[floor].rooms[room];
+const roomOf = ({ sheet, room }) => DRAWINGS[sheet].rooms[room];
 export const arenaById = (id) => ARENAS.find((arena) => arena.id === id) ?? null;
-/** The ids of a floor's rooms of a kind, 'fight', 'keeper', 'safe' or 'boss', or of every floor's. */
+/** The ids of a floor's rooms of a kind, 'fight', 'keeper', 'safe', 'boss' or 'backstage', or of every floor's. */
 export const arenasFor = (kind, floor = null) => ARENAS.filter((arena) => arena.kind === kind && (floor === null || arena.floor === floor)).map(({ id }) => id);
 /** Whoever is in a room on the show's floor. */
 export const housedIn = (id) => roomOf(arenaById(id)).monsters;
@@ -101,8 +111,8 @@ export const isDark = (id) => Boolean(roomOf(arenaById(id)).dark);
 export const arenaName = (id) => arenaById(id).name ?? roomOf(arenaById(id)).name;
 
 /** A room as rows of marks, cut out of its floor's map or drawn on its own, with what is `without` left out. */
-function rowsOf({ floor, room: index, without }) {
-  const { map = null, rooms, gone } = DRAWINGS[floor];
+function rowsOf({ sheet, room: index, without }) {
+  const { map = null, rooms, gone } = DRAWINGS[sheet];
   const { x, z, width, depth, rows } = rooms[index];
   const cut = map ? map.slice(z, z + depth).map((row) => row.slice(x, x + width)) : rows;
   const none = without + gone;
@@ -166,9 +176,10 @@ function scatter(rng, rows, mark, count, clearOf, fits = () => true) {
  */
 export function buildChamber({ arena: id, monsters, contracts = 0, later = [], goal = null, terms = {}, seed }) {
   const arena = arenaById(id);
-  const { floor, kind, enter, leave } = arena;
+  const { floor, sheet, kind, enter, leave, dummies, inside } = arena;
+  const isSafe = kind === 'safe' || kind === 'backstage';
   const exits = leave.slice(0, Math.max(1, contracts));
-  const { theme, objects, furniture } = DRAWINGS[floor];
+  const { theme, objects, furniture } = DRAWINGS[sheet];
   const { name, style, dark = false, loot } = roomOf(arena); // Where it lies, who may come in and by which doors is the floor's business.
   const cut = rowsOf(arena);
   const size = { width: cut[0].length, depth: cut.length };
@@ -186,7 +197,7 @@ export function buildChamber({ arena: id, monsters, contracts = 0, later = [], g
   const { rows } = scatter(rng, apart, '*', Math.max(0, monsters.length - all), sills); // In a small room somebody has to.
   const dungeon = drawnFloor({
     number: floor, theme, objects, furniture,
-    rooms: [{ name, style, loot, role: kind === 'safe' ? 'safe' : 'combat', dark: Boolean(dark || terms.dark), monsters, x: AT, z: AT, rows }],
+    rooms: [{ name, style, loot, role: isSafe ? 'safe' : 'combat', dark: Boolean(dark || terms.dark), monsters, x: AT, z: AT, rows }],
     halls: [hallAt(enter, size), ...exits.map((exit) => hallAt(exit, size))],
   })({ seed });
 
@@ -197,7 +208,7 @@ export function buildChamber({ arena: id, monsters, contracts = 0, later = [], g
   wayIn.way = 'in';
   exits.forEach((exit, i) => Object.assign(doorOn(exit), { way: 'out', contract: contracts > 0 ? i : null }));
   const step = { north: { x: 0, z: -1 }, south: { x: 0, z: 1 }, west: { x: -1, z: 0 }, east: { x: 1, z: 0 } }[wayIn.side];
-  const ahead = kind === 'keeper' || kind === 'boss' ? -DOORSTEP : INSIDE;
+  const ahead = kind === 'keeper' || kind === 'boss' ? -DOORSTEP : inside;
   const entry = { x: wayIn.x + step.x * ahead, z: wayIn.z + step.z * ahead, facing: Math.atan2(step.x, step.z) };
   const isNear = (post) => Math.hypot(post.x - entry.x, post.z - entry.z) < ROOM_TO_BREATHE;
   dungeon.plans.get(0).spawnSlots.sort((a, b) => isNear(a) - isNear(b));
@@ -205,5 +216,5 @@ export function buildChamber({ arena: id, monsters, contracts = 0, later = [], g
   for (const trap of dungeon.plans.get(0).trapSlots) {
     if (lent.chosen.some((tile) => tile.x + AT + 0.5 === trap.x && tile.z + AT + 0.5 === trap.z)) trap.lent = true;
   }
-  return { ...dungeon, chamber: true, entry, later: [...later], goal, trapPace: terms.trapPace ?? 1 };
+  return { ...dungeon, chamber: true, entry, dummies: dummies.map((at) => ({ x: AT + at.x, z: AT + at.z })), later: [...later], goal, trapPace: terms.trapPace ?? 1 };
 }

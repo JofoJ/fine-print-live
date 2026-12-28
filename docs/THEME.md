@@ -156,7 +156,9 @@ thing.
 | File Unavailable | The screen a signed-in player sees when their contestants cannot be loaded |
 | Rerun | The Season: an Addendum from a lost run, on offer again in the next first room |
 | Rematch | The Season: a door to the kind of monster that downed you, for a bounty |
-| Your File | The Season: what the show has on a contestant's runs, and the page Backstage that shows it |
+| Your File | The Season: what the show has on a contestant's runs, and the desk Backstage that shows it |
+| Backstage | The Season: the room between runs, the show's own place and on no floor. Boards, red velvet, brass, bulbs |
+| Mark | The Season: where a class stands Backstage. Step up to one to be it |
 | Royalties | The Season: what a run pays, for subscribers. Spent Backstage |
 | Retainer | The Season: a small advantage bought with Royalties. One comes along on a run |
 | Endorsement | The Season: an Addendum that takes no slot and adds to all the others |
@@ -544,6 +546,10 @@ where the detail lives.
   Signature, Lightning Round, Prop Department, Director's Cut, Crowd Surfing,
   Seven-League Tour Boots, Cliffhanger, Prime Time, Finale Clause, Tenth Caller, Sold
   Out, All Realms, Household Name, Renewed Again. Claude's calls.
+- 2026-12-27. Backstage is a room, a safe one, and looks unlike the floors. A class is
+  picked there, and what carries over is dealt with there. The Season adds the Phase
+  Runner, Psion, Tidecaller, War Bard and Void Assassin. One purse of Royalties. Jake.
+  Claude's, open to change: its look, the marks, and Clause's lines for taking one.
 
 ## Sources
 

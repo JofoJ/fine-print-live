@@ -46,6 +46,9 @@ export function createFloorTitle(parent) {
       if (place === 1) put(seconds, `Floor ${floor}: ${FLOORS[floor].name}`, name, pays, ARRIVAL_SECONDS);
       else put(seconds, `Floor ${floor}, room ${place} of ${places}`, name, pays, ROOM_SECONDS);
     },
+    showBackstage(foot, seconds) {
+      put(seconds, 'The Season', 'Backstage', foot, ROOM_SECONDS);
+    },
     sync(seconds, playing) {
       if (root.hidden) return;
       if (!playing || seconds >= until || seconds < from) root.hidden = true;

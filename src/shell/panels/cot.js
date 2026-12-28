@@ -29,10 +29,10 @@ export function pointsPreview(sheet, points) {
   ].filter(({ from, to, by, skill }) => by || skill || from !== to);
 }
 
-/** What each milestone gave or gives a choice of. The next one is shown shut, to be looked forward to. */
-function perkRows(sheet, onPick) {
+/** What each milestone gave or gives a choice of. The next one is shown shut, to be looked forward to, if there is another cot `ahead`. */
+function perkRows(sheet, onPick, { ahead = true } = {}) {
   const all = milestonesOf(sheet);
-  const next = all.find(({ reached }) => !reached);
+  const next = ahead && all.find(({ reached }) => !reached);
   const open = all.filter(({ reached, picked }) => reached && !picked);
   const shown = [...open, ...(next && open.length < 2 ? [next] : [])];
   const had = all.filter(({ picked }) => picked).map(({ picked, perks }) => perks.find(({ id }) => id === picked));
@@ -46,7 +46,7 @@ function perkRows(sheet, onPick) {
     ...(had.length ? [el('ul', { className: 'had' }, ...had.map(({ id, name }) => el('li', { title: perkFact(id) }, el('strong', {}, name), ` ${perkFact(id)}.`)))] : []));
 }
 
-export function cotPanel({ me, send, close, refresh, play, skillName = (id) => id }) {
+export function cotPanel({ game, me, send, close, refresh, play, skillName = (id) => id }) {
   let points = none();
   const total = () => STAT_NAMES.reduce((sum, name) => sum + points[name], 0);
   const change = (name, by) => () => {
@@ -54,6 +54,22 @@ export function cotPanel({ me, send, close, refresh, play, skillName = (id) => i
     play('press');
     refresh();
   };
+  const pick = (perkId) => {
+    send({ type: 'pickPerk', perkId });
+    play('stamp');
+  };
+  // Nobody spends points by hand in a season, and its one cot is the last chance for a perk.
+  if (game?.season) {
+    return {
+      title: 'The cot',
+      first: 'button[data-perk]:enabled',
+      data: () => ({ sheet: me().sheet }),
+      draw: ({ sheet }) => [
+        panelHead({ title: 'The cot', line: 'One rest each. Perks are yours until the run is over.', close, out: 'Get up' }),
+        perkRows(sheet, pick, { ahead: false }),
+      ],
+    };
+  }
   return {
     title: 'The cot',
     first: 'button[data-plus]:enabled',
@@ -83,10 +99,7 @@ export function cotPanel({ me, send, close, refresh, play, skillName = (id) => i
               className: 'primary', disabled: total() === 0, data: { ui: 'confirm-points', key: 'confirm-points' },
               onclick: () => { send({ type: 'spendPoints', points: { ...points } }); },
             }))),
-        perkRows(sheet, (perkId) => {
-          send({ type: 'pickPerk', perkId });
-          play('stamp');
-        })),
+        perkRows(sheet, pick)),
       ];
     },
     onDone({ type }) {

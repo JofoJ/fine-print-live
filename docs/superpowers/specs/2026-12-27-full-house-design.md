@@ -52,7 +52,8 @@ The figures were set from a bot kept on its feet through part of nine floors, wh
 
 - A save from before has five places for Format Changes and is given empty ones for the rest. It is not dealt again.
 - What makes cooldowns faster also does so while a hit stops the clock.
-- A Season has none of this: it has no cot.
+- A Season has the first five milestones alone. A bot has 6,000 to 29,000 subscribers by its cot, so the next two would
+  be offered there, and a season is a few rooms long with no sponsors to sign. Its balance stays as it was.
 - Monsters are as they were. Later floors get easier for whoever chooses well, and by how much is measured.
 
 ## What it does to difficulty

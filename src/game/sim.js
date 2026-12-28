@@ -62,6 +62,7 @@ import { RevolveSystem } from './revolve.js';
 import { RoomSystem } from './rooms.js';
 import { ShortcutSystem } from './shortcuts.js';
 import { useStation } from './safeRooms.js';
+import { isBackstage, keepArrangement, refillBackstage, useBackstage } from './backstage.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
 import { MAX_LEVEL, addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { answerSwap } from './skillBars.js';
@@ -70,7 +71,7 @@ import { installDares, updateDares } from './dares.js';
 import { canPay, takePrice } from './price.js';
 import { openRematch, pickReruns, settleRun, watchRun } from './afterRun.js';
 import { newFile, readFile } from './seasonFile.js';
-import { ARRIVAL, GUESTS, LEAVE_SECONDS, SEASON_STOPS, drawSeason, floorOf, nextRoom, seasonSheet, spendPoints } from './season.js';
+import { ARRIVAL, GUESTS, LEAVE_SECONDS, SEASON_STOPS, drawBackstage, drawSeason, floorOf, nextRoom, roomOf, seasonSheet, spendPoints } from './season.js';
 import { installSeasonRewards } from './seasonRewards.js';
 import { SKILLS } from './skills.js';
 import { SegmentSystem } from './segments.js';
@@ -272,7 +273,8 @@ function sandboxSheet(sheet) {
  * `floor` is the number of the floor to start on, and going down from it leads to the next.
  * `map` is 'office' for the show's own floors, or 'generated', a floor made from the seed with
  * nothing below it. 'season' is The Season, a run of single rooms for a contestant with a class: see
- * season.js. Its first room pays an Addendum of `sponsor`, or of one drawn, and `term` puts a clock on it. With neither given, the floor is a generated one. `fixture` loads the hand-built test room, and
+ * season.js. Its first room pays an Addendum of `sponsor`, or of one drawn, and `term` puts a clock on it. With `backstage` it starts in
+ * the room before that, where the class, the sponsor and the Term are picked: see backstage.js. With neither given, the floor is a generated one. `fixture` loads the hand-built test room, and
  * `monsters` stands that many skeletons in it, up to four; it does nothing on a floor.
  * `foes` are kinds of live monster to stand there instead, with no dummies about.
  * `ai` lets the bot play, and 'person' or 'firstTimer' has it play as one of them does, for measuring; to change that later, replace `sim.ai.enabled`. In a
@@ -292,7 +294,7 @@ function sandboxSheet(sheet) {
  */
 export function createSim({
   save = null, seed = save?.seed, floor: firstFloor = save && floorToEnter(save), map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
-  foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0, signsAs = null, sponsor = null, term = false,
+  foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0, signsAs = null, sponsor = null, term = false, backstage = false,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
   if (!MAPS.includes(map)) throw new TypeError(`No such map: ${map}`);
@@ -309,7 +311,8 @@ export function createSim({
   const cast = contestants.map(save ? memberContestant : pickedContestant);
   if (map === 'season') {
     for (const each of cast) each.file = each.file ? readFile(each.file) : newFile();
-    game.season = drawSeason(game.runSeed, 1, { sponsor, term, rematch: openRematch(cast) });
+    const rematch = openRematch(cast);
+    game.season = backstage ? drawBackstage(game.runSeed, 1, { term, rematch }) : drawSeason(game.runSeed, 1, { sponsor, term, rematch });
   }
   const { events } = game;
   const collision = new CollisionWorld();
@@ -444,10 +447,11 @@ export function createSim({
 
   /** Set the sandbox's dummies up; returns the id and the spot of each. */
   function spawnDummies(start, navGrid) {
-    return placeDummies({ start, collision, navGrid }).map(({ x, z, name, weak, resist }) => {
-      const { id } = combat.spawnDummy({ x, z, hp: DUMMY_HP, radius: DUMMY_RADIUS, name, weak, resist });
-      return { id, x, z };
-    });
+    return placeDummies({ start, collision, navGrid }).map(spawnDummy);
+  }
+  function spawnDummy({ x, z, name, weak, resist }) {
+    const { id } = combat.spawnDummy({ x, z, hp: DUMMY_HP, radius: DUMMY_RADIUS, name, weak, resist });
+    return { id, x, z };
   }
 
   /** Stand a dummy that has been dead long enough up again on its spot. */
@@ -464,8 +468,8 @@ export function createSim({
 
   function makeFloor(from) {
     if (game.season) {
-      const { stops, stop, contract, contracts } = game.season;
-      return buildChamber({ arena: stops[stop], monsters: contract.monsters, later: contract.later, goal: contract.goal, terms: CLAUSES[contract.clause]?.room, contracts: contracts.length, seed: from });
+      const { contract, contracts } = game.season;
+      return buildChamber({ arena: roomOf(game.season), monsters: contract.monsters, later: contract.later, goal: contract.goal, terms: CLAUSES[contract.clause]?.room, contracts: contracts.length, seed: from });
     }
     return map === 'generated' ? generateDungeon({ seed: from }) : buildShowFloor(game.floorNumber, from, [...game.record]);
   }
@@ -551,7 +555,7 @@ export function createSim({
       chestCells, // chest id -> nav cells to free when it opens
       time: 0, // seconds since this floor loaded
       stairsHold: 0, // seconds spent on the stairs so far
-      dummies: game.sandbox && foes.length === 0 ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
+      dummies: game.sandbox && foes.length === 0 ? spawnDummies(layout.start, navGrid) : (dungeon?.dummies ?? []).map(spawnDummy), // { id, x, z } of each there is to practise on
     };
     rooms.load({ dungeon, interactables, enemies });
     turf.tendStalls();
@@ -595,10 +599,20 @@ export function createSim({
     events.emit('seasonFloor', { floor: floorNumber });
   }
 
-  /** The next run of the season, in other rooms, with the sheets the first began with. */
-  function nextRun() {
-    game.season = { ...drawSeason(game.runSeed, game.season.run + 1, { sponsor, term, rematch: openRematch(game.contestants) }), began: game.time };
+  /** The `run`th run of the season from its first room, with the sheets they begin with and nothing of what went before. */
+  function beginRun(run, { sponsor: paying, term: timed }) {
+    game.season = { ...drawSeason(game.runSeed, run, { sponsor: paying, term: timed, rematch: openRematch(game.contestants) }), began: game.time };
     startOver();
+  }
+
+  /** Another run, in other rooms, with the same sponsor and the Term as it was. */
+  const nextRun = () => beginRun(game.season.run + 1, { sponsor: game.season.sponsor, term: game.season.term !== null });
+
+  /** Out of Backstage, by the door of whoever pays for the first room. */
+  function goOn() {
+    const { run, contracts, leaving, backstage: picked } = game.season;
+    for (const contestant of game.contestants) keepArrangement(contestant);
+    beginRun(run, { sponsor: contracts[leaving.contract].reward.sponsor, term: picked.term });
   }
 
   /** The seed of a generator that starts over with each run. Each run of a season has its own. */
@@ -752,8 +766,10 @@ export function createSim({
     installDares(ctx); // Before the pay, which one that is met may better.
     installSeasonRewards(ctx); // After what the monsters in the room were worth.
   }
-  events.on('stationUsed', ({ id, station, roomId }) => {
-    useStation(ctx, game.contestants.find((contestant) => contestant.id === id), { station, roomId });
+  events.on('stationUsed', ({ id, station, roomId, cls }) => {
+    const contestant = game.contestants.find((each) => each.id === id);
+    if (isBackstage(game)) useBackstage(ctx, contestant, { station, cls });
+    else useStation(ctx, contestant, { station, roomId });
   });
   events.on('switchUsed', ({ id, switchId }) => gravity.press(id, switchId));
   events.on('lampUsed', ({ id, lampId }) => growth.light(lampId, id));
@@ -827,6 +843,7 @@ export function createSim({
       body.update(dt, time, intent);
       if (game.sandbox && body.alive) body.mp = Math.min(body.maxMp, body.mp + SANDBOX_MP_PER_SECOND * dt);
     }
+    if (isBackstage(game)) refillBackstage(game.contestants, dt);
   });
 
   game.addSystem((dt) => {
@@ -970,7 +987,8 @@ export function createSim({
       if (game.gameState !== 'playing' || season.leaving === null) return;
       season.leaving.seconds -= dt;
       if (season.leaving.seconds > EPSILON) return;
-      if (season.stop + 1 < SEASON_STOPS) nextChamber();
+      if (season.backstage) goOn();
+      else if (season.stop + 1 < SEASON_STOPS) nextChamber();
       else endRun(true);
     });
   }

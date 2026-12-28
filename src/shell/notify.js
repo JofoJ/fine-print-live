@@ -6,6 +6,7 @@ import { SPONSORS } from '../game/content/live/sponsors.js';
 import { MACHINES } from '../game/content/live/holding.js';
 import { FAVOURS, PEOPLE } from '../game/content/live/people/index.js';
 import { nameFor } from '../input/keys.js';
+import { perksOf } from '../game/subscriberPerks.js';
 import { crestIcon, itemIcon, nameOf, parcelIcon, skillIcon } from './panels/kit.js';
 import { gearLines } from './panels/words.js';
 import { SEGMENTS, SEGMENT_TUNING, segmentWords } from '../game/content/live/segments.js';
@@ -56,7 +57,7 @@ export function listenForNews({ game, notices, isMe }) {
   // The ceremony has shown the class's first two skills already.
   on('classSigned', () => { notices.drop('skill'); });
   on('milestoneReached', ({ at }) => ({
-    kind: 'milestone', title: `${at.toLocaleString('en-US')} subscribers`, text: 'Pick a perk at a cot.',
+    kind: 'milestone', title: `${at.toLocaleString('en-US')} subscribers`, text: game.season ? 'Pick a perk in the next safe room.' : 'Pick a perk at a cot.',
   }));
   on('parcelGranted', ({ tier }) => ({
     kind: 'parcel', title: 'A Parcel for you', icon: () => parcelIcon(tier), text: game.season ? 'Open it in the next safe room.' : 'Open it at a mail slot.',
@@ -73,7 +74,8 @@ export function listenForNews({ game, notices, isMe }) {
   on('rested', ({ amount }) => (amount === undefined ? null : {
     kind: 'reward', title: amount > 0 ? `Rested: ${amount} Health` : 'Rested', text: 'MP and Stamina are full. One each, says the sign.', seconds: 2.4,
   }));
-  on('restRefused', () => ({ kind: 'reward', title: 'One rest each', text: 'You have had yours. It has been recorded.', join: () => ({}), seconds: 2.4 }));
+  // With perks at the cot, whoever comes back to it comes for those.
+  on('restRefused', () => (perksOf(game.local().sheet).picked + perksOf(game.local().sheet).waiting > 0 ? null : { kind: 'reward', title: 'One rest each', text: 'You have had yours. It has been recorded.', join: () => ({}), seconds: 2.4 }));
   on('addendumSigned', ({ addendum, replaced }) => {
     const { name, sponsor, kind, rarity } = readAddendum(addendum);
     const raised = replaced?.id === addendum.id;

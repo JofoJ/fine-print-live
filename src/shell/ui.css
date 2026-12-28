@@ -183,6 +183,13 @@
 #room-card .fine-print { margin-top: 0.6em; color: var(--muted); font-size: var(--small); font-style: italic; }
 #room-card .fine-print.signed { padding: 0.5em 0.6em; border-left: 3px solid var(--bad); background: rgb(0 0 0 / 0.28); }
 #room-card .fine-print .does { margin: 0.25em 0; color: var(--ink); font-size: 1rem; font-style: normal; }
+/* A class's mark, Backstage */
+#room-card.part-card { width: 26em; }
+#room-card .plays { margin-top: 0.3em; text-wrap: pretty; }
+#room-card .part li { display: grid; grid-template-columns: 1.8em 2.4em 1fr; gap: 0.6em; align-items: start; }
+#room-card .part .icon { width: 2.4em; height: 2.4em; border: 1px solid #000; image-rendering: pixelated; }
+#room-card .part small { display: block; color: var(--muted); font-size: var(--small); }
+#room-card .career { margin-top: 0.6em; padding-top: 0.5em; border-top: 1px dashed var(--line); }
 #room-card .tip { margin-top: 0.7em; color: var(--muted); }
 
 /* ---- A segment: the card at its sign, and the one over the fight ---- */
@@ -391,6 +398,23 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 .panel-frame:has(.lobbing) { width: auto; height: auto; }
 .panel-frame .lobbing { display: flex; gap: 0.9em; align-items: center; }
 .panel-frame .lobbing .does { line-height: 1.8; }
+
+/* Your File, at the desk Backstage */
+.panel-frame.file { width: 62em; }
+.panel-frame.file .panel-body { flex-direction: column; gap: 0.7em; overflow: hidden auto; }
+.panel-frame .purse { color: var(--gold); font-size: 1.2em; white-space: nowrap; }
+.panel-frame dl.record { display: flex; flex-wrap: wrap; gap: 0.2em 2em; padding: 0; border: 0; }
+.panel-frame dl.record div { display: flex; gap: 0.5em; }
+.panel-frame .file-halves { flex: none; grid-template-columns: 1fr 1fr; gap: 1.4em; }
+.panel-frame .file-halves > .choices { align-content: start; }
+.panel-frame .ware { display: flex; gap: 0.7em; align-items: center; }
+.panel-frame .ware .does { font-size: var(--small); }
+.panel-frame .ware .state { flex: none; color: var(--gold); font-size: var(--small); }
+.panel-frame .ware.short .state { color: var(--muted); }
+.panel-frame .careers-kept { margin: 0.3em 0; line-height: 1.25; border-collapse: collapse; font-size: var(--small); }
+.panel-frame .careers-kept :is(th, td) { padding: 0.1em 0.6em 0.1em 0; color: var(--muted); font-weight: 400; text-align: left; }
+.panel-frame .careers-kept .own :is(th, td) { color: var(--gold); font-weight: 700; }
+.panel-frame .said { position: sticky; bottom: -1.3em; flex: none; min-height: 1.5em; margin: auto 0 0; padding: 0.3em 0; background: #100e15; box-shadow: 0 1.3em #100e15; color: var(--arc); }
 
 /* The cot */
 .panel-frame.cot { width: 60em; }

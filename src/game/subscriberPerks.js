@@ -9,6 +9,12 @@ import { MILESTONES as RECORDS } from './content/live/subscriberPerks.js';
 
 export const MILESTONES = deepFreeze(RECORDS.map(({ at, perks }) => ({ at, perks: [...perks] })));
 
+/** How many of them a season has: what comes after is for a following of many floors, and some of it for sponsors. */
+const SEASON_MILESTONES = 5;
+
+/** Those there are for whoever has this sheet. One from a season says it is `coached`. */
+const milestonesFor = ({ coached }) => (coached ? MILESTONES.slice(0, SEASON_MILESTONES) : MILESTONES);
+
 /** The milestones a Format Change stands at. There are more to deal than places, so a run leaves some out. */
 const FORMAT_AT = Object.freeze([100, 1000, 2500]);
 
@@ -19,8 +25,9 @@ export function dealFormats(runSeed, contestantId) {
 }
 
 /** Every milestone as { at, reached, picked, perks }: the id picked, or null, and the records: the two, and the run's own. */
-export function milestonesOf({ subscribers, subscriberPerks, formats = [] }) {
-  return MILESTONES.map(({ at, perks }, i) => {
+export function milestonesOf(sheet) {
+  const { subscribers, subscriberPerks, formats = [] } = sheet;
+  return milestonesFor(sheet).map(({ at, perks }, i) => {
     const ids = formats[i] ? [...perks, formats[i]] : perks;
     return {
       at,
@@ -31,9 +38,16 @@ export function milestonesOf({ subscribers, subscriberPerks, formats = [] }) {
   });
 }
 
-/** The milestones passed on the way from one count to a higher one. */
-export function milestonesBetween(before, after) {
-  return MILESTONES.filter(({ at }) => before < at && after >= at).map(({ at }) => at);
+/** The perks picked and still to be picked, of the milestones a contestant has reached. */
+export function perksOf(sheet) {
+  const reached = milestonesOf(sheet).filter((milestone) => milestone.reached);
+  const picked = reached.filter((milestone) => milestone.picked).length;
+  return { picked, waiting: reached.length - picked };
+}
+
+/** The milestones passed on the way from one count to a higher one, by whoever has this sheet. */
+export function milestonesBetween(before, after, sheet = {}) {
+  return milestonesFor(sheet).filter(({ at }) => before < at && after >= at).map(({ at }) => at);
 }
 
 /** { sheet } with the perk, or { reason }. */

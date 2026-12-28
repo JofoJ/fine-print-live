@@ -1,21 +1,14 @@
 import { test, expect as baseExpect } from 'playwright/test';
 import { CROWD_ACTS } from '../../src/game/content/live/crowdActs.js';
 import { SPONSORS } from '../../src/game/content/live/sponsors.js';
-import { assertClean, attachDiagnostics, fileUrl } from './helpers.js';
+import { assertClean, attachDiagnostics, backstageThings, fileUrl, goOn, keySteering, standAt, walkTo } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.describe.configure({ timeout: 90_000 });
 
 const ui = (page, name) => page.locator(`[data-ui="${name}"]`);
-const focused = (page) => page.evaluate(() => document.activeElement.dataset.ui ?? null);
 const state = (page) => page.evaluate(() => window.__game.state());
 const readyToPlay = (page) => page.waitForFunction(() => window.__game?.state().season && document.getElementById('ui'));
-
-/** From Backstage to the first room, as the class and with the sponsor that come first there. */
-async function goOn(page) {
-  await ui(page, 'play-bouncer').click();
-  await page.locator('.backer').first().click();
-}
 
 /** A controller the test holds: `buttons` are the ones that are down. */
 async function plugIn(page) {
@@ -49,17 +42,22 @@ test('a season is started, played and paused with the keyboard alone', async ({ 
   await page.keyboard.press('ArrowDown');
   await expect(ui(page, 'season')).toBeFocused();
   await page.keyboard.press('KeyE');
-  await expect(page.getByRole('heading', { name: 'BACKSTAGE' })).toBeVisible();
-  await expect(ui(page, 'play-bouncer')).toBeFocused();
-  // It all fits with nothing to scroll to.
-  expect(await page.evaluate(() => { const { clientHeight, scrollHeight } = document.getElementById('screens'); return scrollHeight - clientHeight; })).toBe(0);
-  await page.keyboard.press('ArrowRight');
-  await expect(ui(page, 'play-pyrotechnician')).toBeFocused();
-  await page.keyboard.press('KeyE');
-  expect(await focused(page)).toMatch(/^sign-/);
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('KeyE');
   await readyToPlay(page);
+  expect((await state(page)).season).toMatchObject({ kind: 'backstage', stop: 0, stops: 24 });
+  await expect(ui(page, 'objective')).toHaveText('Pick a mark, then a door');
+
+  // Up to a mark, which has a card, and to a door past the others.
+  const { stations, doors } = await backstageThings(page);
+  const steer = keySteering(page);
+  await walkTo(page, stations.find(({ cls }) => cls === 'pyrotechnician'), steer);
+  await expect(ui(page, 'room-card')).toContainText('Cinder Bolt');
+  await expect(ui(page, 'room-card')).toContainText('No runs as this one yet');
+  await page.keyboard.press('KeyE');
+  await expect(ui(page, 'room-card')).toContainText('This is who you are tonight');
+  await walkTo(page, doors[1], steer);
+  await expect(ui(page, 'room-card')).toContainText('Rewards a dodge at the last moment');
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await state(page)).season.stop).toBe(1);
 
   const first = await state(page);
   expect(first.season).toMatchObject({ run: 1, stop: 1, stops: 24 });
@@ -90,18 +88,23 @@ test('a season is started, played and paused with a controller alone', async ({ 
   await pad.tap(13);
   await expect(ui(page, 'season')).toBeFocused();
   await pad.tap(0);
-  await expect(ui(page, 'play-bouncer')).toBeFocused();
-  await pad.stick(1, 0);
-  await expect.poll(() => focused(page)).not.toBe('play-bouncer');
-  await pad.stick(0, 0);
-  await page.locator('[data-ui=play-pyrotechnician]').focus();
-  await pad.tap(0);
-  expect(await focused(page)).toMatch(/^sign-/);
-  await pad.tap(1); // B goes back one row, and not off the page.
-  await expect(ui(page, 'play-pyrotechnician')).toBeFocused();
-  await pad.tap(0);
-  await pad.tap(0);
   await readyToPlay(page);
+  const { stations, doors } = await backstageThings(page);
+  const steer = (x, y) => pad.stick(x, -y);
+  await walkTo(page, stations.find(({ cls }) => cls === 'lifeguard'), steer);
+  await expect(ui(page, 'room-card')).toContainText('Tidecaller');
+  await pad.tap(3);
+  await expect.poll(async () => (await state(page)).contestants[0].cls).toBe('lifeguard');
+  await walkTo(page, stations.find(({ station }) => station === 'file'), steer);
+  await pad.tap(3);
+  await expect(ui(page, 'ware-weapon_lifeguard')).toBeFocused();
+  await pad.tap(13);
+  await expect(ui(page, 'ware-weapon_lifeguard')).not.toBeFocused();
+  await pad.tap(1);
+  await expect(ui(page, 'panel')).toHaveCount(0);
+  await walkTo(page, doors[0], steer);
+  await pad.tap(3);
+  await expect.poll(async () => (await state(page)).season.stop).toBe(1);
 
   await pad.tap(9);
   await expect(ui(page, 'pause')).toBeVisible();
@@ -120,8 +123,9 @@ test('a season is started, played and paused with a controller alone', async ({ 
 test('the next room is drawn as the way out is taken, and today’s floors have no season', async ({ page }) => {
   const diag = attachDiagnostics(page);
   await page.goto(`${fileUrl()}?season=1&ai=1&seed=doors`);
-  await goOn(page);
   await readyToPlay(page);
+  // It walks out of Backstage by itself.
+  await expect.poll(async () => (await state(page)).season.stop, { timeout: 60_000 }).toBe(1);
   const before = await page.evaluate(() => window.__game.telemetry().world.floorSeed);
   // The bot plays; its foes are nearly down already.
   await page.evaluate(() => {
@@ -326,8 +330,7 @@ test('going down ends the run on a card that waits: go again, or back to Backsta
   const diag = attachDiagnostics(page);
   const pad = await plugIn(page);
   await page.goto(`${fileUrl()}?season=1&seed=over`);
-  await ui(page, 'play-stunt_double').click();
-  await ui(page, 'sign-vex').click();
+  await goOn(page, { cls: 'stunt_double', sponsor: 'vex' });
   await readyToPlay(page);
   const act = (name, options) => page.evaluate(([action, given]) => window.__game.act(action, given), [name, options]);
   const fall = async () => {
@@ -352,10 +355,10 @@ test('going down ends the run on a card that waits: go again, or back to Backsta
   await page.keyboard.press('ArrowRight');
   await expect(ui(page, 'results-new')).toBeFocused();
   await page.keyboard.press('KeyE');
-  await expect(page.getByRole('heading', { name: 'BACKSTAGE' })).toBeVisible();
-  await expect(ui(page, 'play-stunt_double')).toBeFocused();
-  await page.keyboard.press('KeyE');
-  await expect(ui(page, 'sign-vex')).toBeFocused();
+  await page.waitForFunction(() => window.__game?.state().season?.kind === 'backstage' && document.getElementById('ui'));
+  expect((await state(page)).contestants[0].cls).toBe('stunt_double');
+  await standAt(page, 'stunt_double');
+  await expect(ui(page, 'room-card')).toContainText('2 runs, 0 finished, furthest room 3');
   assertClean(diag);
 });
 
@@ -399,6 +402,54 @@ test('the safe room is rested, shopped and signed out of with the keyboard', asy
   assertClean(diag);
 });
 
+test('perks earned on the way are picked at the Break Room cot with the keyboard, after the rest as well', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(`${fileUrl()}?season=1&seed=perks`);
+  await goOn(page);
+  await readyToPlay(page);
+  const act = (name, options) => page.evaluate(([action, given]) => window.__game.act(action, given), [name, options]);
+  await act('testStop', { stop: 5 });
+  await act('testShow', { health: 0.4, sheet: { subscribers: 1200 } });
+  await expect(ui(page, 'objective')).toHaveText('Pick 3 perks at the cot');
+  const { stations } = await page.evaluate(() => window.__game.telemetry().interactables);
+  const cot = stations.find(({ station }) => station === 'cot');
+  const me = async () => (await state(page)).contestants[0];
+  const { hp } = await me();
+  await place(page, { x: cot.x, z: cot.z + 1.2 });
+
+  // The press that rests opens them, on the first there is to pick.
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('[data-milestone]')).toHaveCount(3);
+  await expect(page.locator('[data-perk="loyalty_discount"]')).toBeFocused();
+  await expect(page.locator('[data-ui="confirm-points"]')).toHaveCount(0);
+  await expect.poll(async () => (await me()).hp).toBeGreaterThan(hp);
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('[data-milestone]')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(ui(page, 'panel')).toHaveCount(0);
+
+  // Rested, and still two to pick.
+  await page.keyboard.press('KeyE');
+  await expect(page.getByText('You have had yours')).toBeHidden();
+  await expect(page.locator('[data-milestone]')).toHaveCount(2);
+  await expect(page.locator('[data-perk="crowdfunded_vitality"]')).toBeFocused();
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('[data-milestone]')).toHaveCount(1);
+  await expect(page.locator('[data-perk="advance_screening"]')).toBeFocused();
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('[data-milestone]')).toHaveCount(0);
+  await expect(page.locator('.had li')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await expect(ui(page, 'objective')).toHaveText('Rest and shop, then pick a door');
+
+  // And with all of them picked they can still be read.
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.had li')).toHaveCount(3);
+  await page.keyboard.press('KeyE');
+  await expect(ui(page, 'panel')).toHaveCount(0);
+  assertClean(diag);
+});
+
 test('Coaching lays out three skills, and the one taken goes on the next key', async ({ page }) => {
   const diag = attachDiagnostics(page);
   await page.goto(`${fileUrl()}?season=1&seed=coach`);
@@ -438,27 +489,23 @@ test('the mini-boss is looked at from outside: its card is up, and going in shut
 test('the Term is asked for with the keyboard, runs along the top, and is remembered', async ({ page }) => {
   const diag = attachDiagnostics(page);
   await page.goto(`${fileUrl()}?season=1&seed=term`);
-  await expect(ui(page, 'play-bouncer')).toBeFocused();
-  await expect(ui(page, 'term-switch')).toContainText('The Term: off');
-  await page.keyboard.press('KeyE');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown'); // Past the second row of sponsors.
-  await expect(ui(page, 'your-file')).toBeFocused();
-  await page.keyboard.press('ArrowRight');
-  await expect(ui(page, 'term-switch')).toBeFocused();
-  await page.keyboard.press('KeyE');
-  await expect(ui(page, 'term-switch')).toContainText('The Term: on');
-  await page.keyboard.press('ArrowUp');
-  expect(await focused(page)).toMatch(/^sign-/);
-  await page.keyboard.press('KeyE');
   await readyToPlay(page);
+  const { stations, doors } = await backstageThings(page);
+  const steer = keySteering(page);
+  await expect(ui(page, 'term')).toBeHidden();
+  await walkTo(page, stations.find(({ station }) => station === 'clock'), steer);
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await state(page)).season.backstage.term).toBe(true);
+  await walkTo(page, doors[2], steer);
+  await page.keyboard.press('KeyE');
   await expect(ui(page, 'term')).toHaveText(/The Term2[56]:\d\d/);
   await page.evaluate(() => window.__game.act('testTerm', { left: 0.2 }));
   await expect(ui(page, 'term')).toContainText('LAPSED');
   await page.evaluate(() => window.__game.act('testShow', { health: 0.01 }));
   await expect(ui(page, 'results')).toContainText('Lapsed');
   await page.reload();
-  await expect(ui(page, 'term-switch')).toContainText('The Term: on');
+  await readyToPlay(page);
+  expect((await state(page)).season.backstage).toEqual({ term: true });
   assertClean(diag);
 });
 
