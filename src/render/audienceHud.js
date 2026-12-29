@@ -2,6 +2,7 @@
 // room is holding, and the last few highlights. It reads state and listens to
 // events, and never changes either.
 
+import { PLATE, drawOnAirLight, drawPlate } from './hudPlate.js';
 import { drawPixelText, pixelTextHeight, pixelTextWidth } from './pixelFont.js';
 
 const HIGHLIGHT_SECONDS = 1.8;
@@ -98,12 +99,15 @@ export class AudienceHud {
     const { lines, trend, highlights } = shown;
     const arrow = 5 * scale;
     const viewersWidth = pixelTextWidth(lines[0], scale) + arrow + 2 * scale;
-    const panelWidth = Math.max(viewersWidth, pixelTextWidth(lines[1], scale));
-    ctx.fillStyle = 'rgba(8,10,16,0.52)';
+    const light = 6 * scale; // the red light and the gap after it
+    const panelWidth = Math.max(viewersWidth + light, pixelTextWidth(lines[1], scale));
     const panelHeight = lines.length * lineHeight - 2 * scale + pad * 2;
-    ctx.fillRect(right - panelWidth - pad, top, panelWidth + pad * 2, panelHeight);
+    drawPlate(ctx, right - panelWidth - pad - 2 * scale, top, panelWidth + pad * 2 + 2 * scale, panelHeight, {
+      accent: PLATE.accent.live, unit: scale,
+    });
 
     const y = top + pad;
+    drawOnAirLight(ctx, right - viewersWidth - light, y + 2 * scale, scale, this.game.time ?? 0);
     drawPixelText(ctx, lines[0], right - arrow - 2 * scale, y, { scale, align: 'right', color: COLORS.viewers });
     this.#drawArrow(ctx, trend, right - arrow, y + 2 * scale, scale);
     const [followed, waiting] = lines[1].split(' +');
@@ -117,7 +121,7 @@ export class AudienceHud {
         scale, align: 'right', color: COLORS.highlight, alpha,
       });
     });
-    return { left: right - panelWidth - pad, bottom: top + panelHeight };
+    return { left: right - panelWidth - pad - 2 * scale, bottom: top + panelHeight };
   }
 
   /** Five dots wide and three high, pointing the way the count is going; a dash at rest. */

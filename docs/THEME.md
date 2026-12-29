@@ -142,6 +142,12 @@ thing.
 | New Contestant | The screen where a contestant is made |
 | File Unavailable | The screen a signed-in player sees when their contestants cannot be loaded |
 | Sign here | The button that starts the floor with the picked contestant |
+| Contestant Agreement | The sign-in form, Form 9412 |
+| Schedule A | The contestants on file, annexed to Form 9412 |
+| Up next | The card between Sign here and the floor |
+| Commercial Break | The menu Escape opens over the floor; the floor waits while it is up |
+| Back to the show | Closes Commercial Break |
+| Forfeit the episode | Leaves the floor for the screens; it takes two presses |
 
 The rank names and the major quest names are Claude's proposals. They are in
 use and Jake has not objected, but he has not ruled on them either. Contestants
@@ -309,6 +315,11 @@ where the detail lives.
   Claude's proposals. Audience and sponsors design.
 - 2026-12-23. Fine Print: Live runs to Floor 18, and getting out is the goal.
   Jake. Only the four floors above have themes. Audience and sponsors design.
+- 2026-12-29. The screens before the floor are paper (the contract) on a dark
+  studio, and the HUD is a broadcast's graphics. Jake chose the direction.
+  The names Contestant Agreement, Schedule A, Up next, Commercial Break, Back
+  to the show and Forfeit the episode are Claude's proposals. A break is the
+  show cutting away, so it fits every floor.
 
 ## Sources
 

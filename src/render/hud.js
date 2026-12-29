@@ -1,12 +1,14 @@
 // Native-resolution HUD overlay: pixel-font stats, three bars, statuses, the skill
 // bar of icons (which flashes when Hastened), labels over combatants, boss bar,
 // toasts, title card, death card, results card, and the corner sound hint. No
-// WebGL text is used.
+// WebGL text is used. Readouts sit on broadcast plates and the cards are paper
+// (`hudPlate.js`).
 
 import { skillById } from '../game/skills.js';
 import { AudienceHud, audienceResults } from './audienceHud.js';
 import { STATUS_COLORS } from './combatView.js';
 import { requireIsHidden } from './hidden.js';
+import { PAPER_INK, PLATE, drawPaperCard, drawPlate } from './hudPlate.js';
 import {
   drawPixelText,
   pixelTextHeight,
@@ -273,12 +275,8 @@ export class Hud {
     ctx.globalAlpha = alpha;
     ctx.fillStyle = 'rgba(4,5,9,0.72)';
     ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = 'rgba(15,13,18,0.92)';
-    ctx.fillRect(panelX, panelY, panelW, panelH);
-    ctx.strokeStyle = 'rgba(214,160,96,0.55)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
     ctx.restore();
+    drawPaperCard(ctx, panelX, panelY, panelW, panelH, { unit: this.lastLayout.scale, alpha });
     return panelY;
   }
 
@@ -302,8 +300,9 @@ export class Hud {
     const x = Math.round(at.x * width);
     const y = Math.round(at.y * height) - pad - pixelTextHeight(scale);
     const panelW = pixelTextWidth(DOOR_HINT, scale) + pad * 2;
-    ctx.fillStyle = 'rgba(8,10,16,0.86)';
-    ctx.fillRect(Math.round(x - panelW / 2), y - pad, panelW, pixelTextHeight(scale) + pad * 2);
+    drawPlate(ctx, Math.round(x - panelW / 2), y - pad, panelW, pixelTextHeight(scale) + pad * 2, {
+      accent: PLATE.accent.gold, unit: scale,
+    });
     drawPixelText(ctx, DOOR_HINT, x, y, { scale, align: 'center', color: '#ffe0a8' });
   }
 
@@ -331,6 +330,14 @@ export class Hud {
     const { cell, frame, slots } = this.#skillBar(state, layout);
     const textScale = Math.min(scale, cell);
     let top = height - margin;
+    // The tray the slots sit in, edged in brass.
+    if (slots.length > 0) {
+      const trayPad = 3 * scale;
+      const first = slots[0];
+      const last = slots[slots.length - 1];
+      drawPlate(ctx, first.x - trayPad - 2 * scale, first.y - trayPad, last.x + last.size - first.x + trayPad * 2 + 2 * scale,
+        first.size + trayPad * 2, { accent: PLATE.accent.gold, unit: scale });
+    }
     for (const { x, y, size, id, key, cooldown, cooling, dim, hovered, flash } of slots) {
       top = Math.min(top, y);
       ctx.fillStyle = SLOT_FRAME[hovered ? 'hovered' : dim ? 'dim' : cooling > 0 ? 'cooling' : 'ready'];
@@ -369,9 +376,8 @@ export class Hud {
       const panelH = pixelTextHeight(scale) + pad * 2;
       // Over its slot, and never off the side of the screen.
       const panelX = Math.max(margin, Math.min(width - margin - panelW, Math.round(named.x + named.size / 2 - panelW / 2)));
-      top = named.y - 2 * scale - panelH;
-      ctx.fillStyle = 'rgba(8,10,16,0.86)';
-      ctx.fillRect(panelX, top, panelW, panelH);
+      top = named.y - 5 * scale - panelH;
+      drawPlate(ctx, panelX, top, panelW, panelH, { accent: PLATE.accent.gold, unit: scale });
       drawPixelText(ctx, text, panelX + pad, top + pad, { scale, color: '#ffe0a8' });
     }
     return top;
@@ -416,21 +422,30 @@ export class Hud {
     const barWidth = Math.max(HUD_CONFIG.barWidth, ...bars.map(({ text }) => pixelTextWidth(text, scale) + textInset * 2));
     const barHeight = pixelTextHeight(scale) + textInset * 2 - scale;
     if (bars.length > 0) {
-      ctx.fillStyle = 'rgba(8,10,16,0.52)';
-      ctx.fillRect(
+      drawPlate(
+        ctx,
         layout.margin - panelPad,
         layout.margin - panelPad,
         barWidth + panelPad * 2,
         (bars.length - 1) * barStep + barHeight + panelPad * 2,
+        { accent: PLATE.accent.live, unit: scale },
       );
     }
     bars.forEach(({ value, max, color, text }, i) => {
       const y = layout.margin + i * barStep;
       const fraction = Math.max(0, Math.min(1, value / Math.max(1, max)));
-      ctx.fillStyle = '#1c1a22';
+      const filled = Math.round(barWidth * fraction);
+      ctx.fillStyle = '#16141b';
       ctx.fillRect(layout.margin, y, barWidth, barHeight);
       ctx.fillStyle = color;
-      ctx.fillRect(layout.margin, y, Math.round(barWidth * fraction), barHeight);
+      ctx.fillRect(layout.margin, y, filled, barHeight);
+      // A lit top edge on what is left, and a notch at each quarter.
+      ctx.fillStyle = 'rgba(255,240,215,0.22)';
+      ctx.fillRect(layout.margin, y, filled, Math.max(1, Math.floor(barHeight / 4)));
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      for (let quarter = 1; quarter < 4; quarter += 1) {
+        ctx.fillRect(layout.margin + Math.round(barWidth * quarter / 4), y + barHeight - scale * 2, Math.max(1, scale / 2), scale * 2);
+      }
       drawPixelText(ctx, text, layout.margin + textInset, y + Math.floor((barHeight - pixelTextHeight(scale)) / 2), {
         scale, color: '#f4eee0',
       });
@@ -450,12 +465,13 @@ export class Hud {
     const statsWidth = Math.max(...stats.map((line) => pixelTextWidth(line, scale)));
     const statsX = width - layout.margin;
     const statsHeight = stats.length * layout.lineHeight - 2 * scale;
-    ctx.fillStyle = 'rgba(8,10,16,0.52)';
-    ctx.fillRect(
-      statsX - statsWidth - panelPad,
+    drawPlate(
+      ctx,
+      statsX - statsWidth - panelPad - 2 * scale,
       layout.margin - panelPad,
-      statsWidth + panelPad * 2,
+      statsWidth + panelPad * 2 + 2 * scale,
       statsHeight + panelPad * 2,
+      { accent: PLATE.accent.gold, unit: scale },
     );
     for (let i = 0; i < stats.length; i += 1) {
       drawPixelText(ctx, stats[i], statsX, layout.margin + i * layout.lineHeight, {
@@ -504,18 +520,20 @@ export class Hud {
       ctx.save();
       ctx.globalAlpha = bossAlpha;
       const name = String(boss.name ?? 'BOSS').toUpperCase();
-      drawPixelText(ctx, name, Math.round(width / 2), layout.margin, {
-        scale,
-        align: 'center',
-        color: boss.enraged ? '#ff9a5a' : '#f0d8b8',
-      });
       const barW = layout.barWidth;
       const barH = layout.barHeight;
       const barX = Math.round((width - barW) / 2);
       const barY = layout.margin + pixelTextHeight(scale) + 8;
       const fraction = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
-      ctx.fillStyle = 'rgba(8,10,16,0.72)';
-      ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
+      // The plate first, then the name and the bar on it.
+      drawPlate(ctx, barX - 4 - 2 * scale, layout.margin - 6, barW + 8 + 2 * scale, barY - layout.margin + barH + 10, {
+        accent: PLATE.accent.live, unit: scale,
+      });
+      drawPixelText(ctx, name, Math.round(width / 2), layout.margin, {
+        scale,
+        align: 'center',
+        color: boss.enraged ? '#ff9a5a' : '#f0d8b8',
+      });
       ctx.fillStyle = '#2a1a1c';
       ctx.fillRect(barX, barY, barW, barH);
       ctx.fillStyle = boss.enraged ? '#ff7a2a' : '#c64b2e';
@@ -545,16 +563,14 @@ export class Hud {
       const toastY = toastTop;
       const padX = 12;
       const padY = 8;
-      ctx.save();
-      ctx.globalAlpha = 0.7 * alpha;
-      ctx.fillStyle = '#080a10';
-      ctx.fillRect(
-        Math.round(width / 2 - textW / 2 - padX),
+      drawPlate(
+        ctx,
+        Math.round(width / 2 - textW / 2 - padX - scale),
         toastY - padY,
-        textW + padX * 2,
+        textW + padX * 2 + 2 * scale,
         pixelTextHeight(toastScale) + padY * 2,
+        { accent: PLATE.accent.gold, unit: scale, alpha },
       );
-      ctx.restore();
       drawPixelText(ctx, this.toast.text, Math.round(width / 2), toastY, {
         scale: toastScale,
         align: 'center',
@@ -589,16 +605,18 @@ export class Hud {
       const cardAlpha = Math.max(0, Math.min(1, elapsed / 0.16, (card.timeLeft ?? 0) / 0.35));
       const panelY = this.#drawCardPanel(width, height, Math.min(460, width - 48), 210, cardAlpha);
       const dScale = layout.deathScale;
-      drawPixelText(ctx, 'YOU DIED', Math.round(width / 2), panelY + 28, {
+      drawPixelText(ctx, 'YOU DIED', Math.round(width / 2), panelY + 40, {
         scale: dScale,
         align: 'center',
-        color: '#f0d6b4',
+        color: PAPER_INK.title,
+        shadow: null,
         alpha: cardAlpha,
       });
-      drawPixelText(ctx, `SLAIN ${card.slain}`, Math.round(width / 2), panelY + 122, {
+      drawPixelText(ctx, `SLAIN ${card.slain}`, Math.round(width / 2), panelY + 128, {
         scale,
         align: 'center',
-        color: '#e8e2d4',
+        color: PAPER_INK.text,
+        shadow: null,
         alpha: cardAlpha,
       });
     }
@@ -609,13 +627,15 @@ export class Hud {
       const dScale = layout.deathScale;
       const widest = Math.max(pixelTextWidth(title, dScale), ...lines.map((line) => pixelTextWidth(line, scale)));
       const lineStep = pixelTextHeight(scale) + 14;
-      const linesTop = 28 + pixelTextHeight(dScale) + 28;
-      const panelW = Math.min(Math.max(460, widest + 56), width - 48);
-      const panelY = this.#drawCardPanel(width, height, panelW, linesTop + lines.length * lineStep + 14);
+      const linesTop = 40 + pixelTextHeight(dScale) + 28;
+      const panelW = Math.min(Math.max(460, widest + 72), width - 48);
+      const panelY = this.#drawCardPanel(width, height, panelW, linesTop + lines.length * lineStep + 26);
       const centerX = Math.round(width / 2);
-      drawPixelText(ctx, title, centerX, panelY + 28, { scale: dScale, align: 'center', color: '#f0d6b4' });
+      drawPixelText(ctx, title, centerX, panelY + 40, { scale: dScale, align: 'center', color: PAPER_INK.title, shadow: null });
       lines.forEach((line, i) => {
-        drawPixelText(ctx, line, centerX, panelY + linesTop + i * lineStep, { scale, align: 'center', color: '#e8e2d4' });
+        // The last line is what to press: it reads in the stamp's red.
+        const color = i === lines.length - 1 ? PAPER_INK.title : PAPER_INK.text;
+        drawPixelText(ctx, line, centerX, panelY + linesTop + i * lineStep, { scale, align: 'center', color, shadow: null });
       });
     }
   }

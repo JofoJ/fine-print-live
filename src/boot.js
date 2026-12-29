@@ -3,6 +3,7 @@
 import { fullLook } from './game/looks.js';
 import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
+import { comingUpScreen } from './shell/comingUpScreen.js';
 import { el } from './shell/dom.js';
 import { practiceContestant } from './shell/practiceContestant.js';
 import { runScreens } from './shell/screens.js';
@@ -39,12 +40,27 @@ async function choose() {
   });
 }
 
+/** Resolves once the browser has drawn what is on the page now, or soon in a hidden tab, which draws nothing. */
+const painted = () => new Promise((resolve) => {
+  requestAnimationFrame(() => requestAnimationFrame(resolve));
+  setTimeout(resolve, 120);
+});
+
+/** While the floor is made, which holds the page up, the card it shows is already drawn. */
+async function holdUpNext() {
+  const { section, focus } = comingUpScreen({ contestant: boot.contestant });
+  root.replaceChildren(section);
+  focus.focus();
+  await painted();
+}
+
 async function start() {
   try {
     Object.assign(boot, await choose());
-    root.hidden = true;
+    if (!guest) await holdUpNext();
     // `main.js` starts the floor as it loads, so it is not loaded before now.
     await import('./main.js');
+    root.hidden = true;
   } catch (error) {
     console.error(error);
     root.replaceChildren(el('p', { className: 'screen-note', role: 'alert' },

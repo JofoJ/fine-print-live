@@ -31,6 +31,8 @@ import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
 import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
+import { createPauseMenu } from './shell/pauseMenu.js';
+import { SHAKE_SCALE, createSettingsStore, pageStorage } from './shell/settings.js';
 import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
@@ -217,6 +219,40 @@ soundHintButton?.addEventListener('click', () => {
   audio.enable('sound-hint');
   if (game.mode === 'attract' && game.gameState === 'playing') input.takeOver('sound-hint');
 });
+
+// ---- The player's settings, and Commercial Break over the floor -------------
+const settings = createSettingsStore(pageStorage());
+let shakeScale = 1;
+settings.subscribe(({ volume, ambience, shake }) => {
+  audio.setLevels({ volume: volume / 100, ambience: ambience / 100 });
+  shakeScale = SHAKE_SCALE[shake];
+});
+/** While the menu is open the floor is not stepped: the shell holds it, and the rules never hear of it. */
+let paused = false;
+const pauseMenu = createPauseMenu({
+  settings,
+  canPause: () => game.gameState === 'playing',
+  onChange(open) {
+    paused = open;
+    input.setBlocked(open);
+    audio.setDucked(open);
+    accumulator.reset();
+  },
+  // The page starts again from the screens: a signed-in contestant is still on file.
+  onForfeit: () => window.location.reload(),
+});
+// A tab put away mid-fight opens the break, so the floor is waiting when it comes back.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseMenu.open();
+});
+/** The first pad, for the menu's own buttons. */
+function firstPad() {
+  try {
+    return [...(navigator.getGamepads?.() ?? [])].find((pad) => pad && pad.connected !== false) ?? null;
+  } catch {
+    return null;
+  }
+}
 
 let shownPoseSeq = 0; // the body's pose count when the model was last drawn
 /** Draw the local contestant's model where and how its body stands. */
@@ -522,6 +558,7 @@ game.setTelemetryProvider(() => ({
   loot: loot.getInfo(),
   ai: ai.getInfo(),
   input: input.getInfo(),
+  pause: pauseMenu.getInfo(),
   hud: hud.getInfo(),
   audio: audio.getInfo(),
   perf: {
@@ -875,7 +912,8 @@ function frame(now) {
     }
   }
 
-  accumulator.advance(deltaSeconds, () => game.step());
+  pauseMenu.pollPad(firstPad());
+  if (!paused) accumulator.advance(deltaSeconds, () => game.step());
   showSeenRooms();
   interactableView.sync();
   combatView.sync();
@@ -914,8 +952,8 @@ function frame(now) {
   lighting.setFocus(pipeline.isoCamera.target.x, pipeline.isoCamera.target.z);
   pipeline.setFocusScreenY(heroScreenInfo().y);
   const shake = combat.getShakeOffset(seconds);
-  pipeline.camera.position.x += shake.x;
-  pipeline.camera.position.y += shake.y;
+  pipeline.camera.position.x += shake.x * shakeScale;
+  pipeline.camera.position.y += shake.y * shakeScale;
   combat.decayShake(dt);
 
   lighting.update(seconds, dt);

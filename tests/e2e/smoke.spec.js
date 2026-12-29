@@ -346,3 +346,33 @@ test('nonsense in the address still opens the practice room', async ({ page }) =
   await page.waitForTimeout(300);
   assertClean(diag);
 });
+
+test('Escape opens Commercial Break, which holds the floor until it closes', async ({ page }) => {
+  const diag = await openTestRoom(page);
+  const tick = () => page.evaluate(() => window.__game.state().tick);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Commercial Break' })).toBeVisible();
+  const held = await tick();
+  await page.waitForTimeout(300);
+  expect(await tick()).toBe(held);
+
+  // A held Escape acts once, and Tab stays inside the break.
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', repeat: true })));
+  await expect(page.getByRole('dialog', { name: 'Commercial Break' })).toBeVisible();
+  for (let i = 0; i < 5; i += 1) await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest('#pause')))).toBe(true);
+
+  // A key pressed under the menu is not an attack once it closes.
+  await page.keyboard.press('KeyJ');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: /Screen shake/ }).click();
+  await expect(page.getByRole('button', { name: 'Screen shake: Reduced' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect.poll(tick).toBeGreaterThan(held);
+  expect(await page.evaluate(() => window.__game.telemetry().pause.settings.shake)).toBe('reduced');
+  const { attack, comboStep } = await page.evaluate(() => window.__game.telemetry().movement);
+  expect([attack, comboStep]).toEqual([null, 0]);
+  assertClean(diag);
+});

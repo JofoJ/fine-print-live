@@ -8,6 +8,7 @@ export const POST_DEFAULTS = Object.freeze({
   depthThreshold: 0.65,
   exposure: 1.24,
   vignette: 0.3,
+  backdrop: 1,
   grain: 0.022,
   ditherLevels: 64,
   blurEnabled: true,
@@ -38,6 +39,7 @@ uniform float uFeather;
 uniform float uMaxBlur;
 uniform float uDepthThreshold;
 uniform float uNear;
+uniform float uBackdrop;
 uniform float uFar;
 uniform float uExposure;
 uniform float uVignette;
@@ -146,6 +148,22 @@ void main() {
   float vignette = smoothstep(0.34, 1.02, vignetteRadius);
   color *= 1.0 - uVignette * vignette;
 
+  // ---- The studio behind the floor --------------------------------------
+  // Where nothing was drawn, the floor stands in a dark studio: cool overhead,
+  // a faint warm pool under the contestant, and an unlit LED wall of dots.
+  // It stays below 12 of 255, so a room nobody has seen still reads as black.
+  float emptiness = step(0.99999, texture(tDepth, uv).r) * uBackdrop;
+  if (emptiness > 0.0) {
+    vec3 studio = mix(vec3(0.026, 0.022, 0.024), vec3(0.018, 0.022, 0.036), uv.y);
+    vec2 pool = (uv - vec2(0.5, 0.4)) * vec2(uAspect, 1.6);
+    studio += vec3(0.016, 0.010, 0.006) * (1.0 - smoothstep(0.0, 0.75, length(pool)));
+    vec2 cell = fract(gl_FragCoord.xy / 7.0) - 0.5;
+    float led = 1.0 - smoothstep(0.16, 0.26, length(cell));
+    studio += vec3(0.006, 0.007, 0.011) * led;
+    studio *= 1.0 - 0.6 * vignette;
+    color = mix(color, studio, emptiness);
+  }
+
   // ---- Subtle ordered Bayer dither --------------------------------------
   // Quantized to 64 levels per channel with a +/- half-step threshold. At
   // this depth the pattern reads as fine gradient texture, not a screen door.
@@ -193,6 +211,7 @@ export function createPostPass() {
       uFar: { value: 120 },
       uExposure: { value: POST_DEFAULTS.exposure },
       uVignette: { value: POST_DEFAULTS.vignette },
+      uBackdrop: { value: POST_DEFAULTS.backdrop },
       uGrain: { value: POST_DEFAULTS.grain },
       uDitherLevels: { value: POST_DEFAULTS.ditherLevels },
       uBlurEnabled: { value: POST_DEFAULTS.blurEnabled ? 1 : 0 },
@@ -263,6 +282,7 @@ export function createPostPass() {
       assignNumber('depthThreshold', 'uDepthThreshold');
       assignNumber('exposure', 'uExposure');
       assignNumber('vignette', 'uVignette');
+      assignNumber('backdrop', 'uBackdrop');
       assignNumber('grain', 'uGrain');
       assignNumber('ditherLevels', 'uDitherLevels');
       if (options.blurEnabled !== undefined) {
@@ -290,6 +310,7 @@ export function createPostPass() {
         blurEnabled: tuning.blurEnabled,
         exposure: tuning.exposure,
         vignette: tuning.vignette,
+        backdrop: tuning.backdrop,
         grain: tuning.grain,
         ditherEnabled: tuning.ditherEnabled,
         ditherLevels: tuning.ditherLevels,

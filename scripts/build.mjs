@@ -27,7 +27,16 @@ const [template, css, result] = await Promise.all([
 
 const js = result.outputFiles[0].text;
 const escapeClosingTag = (text) => text.replace(/<\/script/gi, '<\\/script');
-const cssInline = escapeClosingTag(css);
+
+// The page is one file, so each font the stylesheet names in src/fonts goes in as data.
+const fontUrls = [...new Set(css.match(/url\('fonts\/[\w.-]+\.woff2'\)/g) ?? [])];
+const fonts = await Promise.all(fontUrls.map(async (url) => {
+  const file = url.slice("url('".length, -"')".length);
+  const data = await readFile(src(file));
+  return [url, `url(data:font/woff2;base64,${data.toString('base64')})`];
+}));
+const cssWithFonts = fonts.reduce((text, [url, inline]) => text.replaceAll(url, inline), css);
+const cssInline = escapeClosingTag(cssWithFonts);
 const jsInline = escapeClosingTag(js);
 
 if (!template.includes('/*__APP_CSS__*/') || !template.includes('/*__APP_JS__*/')) {

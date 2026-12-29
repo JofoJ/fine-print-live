@@ -75,6 +75,7 @@ export class InputController {
     this.resumeCount = 0;
     this.gestureCount = 0;
     this.lastSource = null;
+    this.blocked = false; // a menu is over the floor: it has the keys and the pad
     this.listeners = [];
 
     this._onKeyDown = (event) => this.#handleKeyDown(event);
@@ -151,7 +152,24 @@ export class InputController {
     return true;
   }
 
+  /**
+   * While a menu is over the floor, the floor hears nothing but which way the keys point.
+   * Presses are dropped both ways, and a pad must come to rest before it drives the floor
+   * again, so the press that closes the menu is not also an attack.
+   */
+  setBlocked(blocked) {
+    this.blocked = Boolean(blocked);
+    // Movement keys are still followed under the menu, so one held as it closes walks on.
+    this.pending.clear();
+    this.#clearIntent();
+    if (!this.blocked) this.gamepadSuppressed = true;
+  }
+
   #handleKeyDown(event) {
+    if (this.blocked) {
+      if (KEY_MOVES[event?.code] && !event.metaKey && !event.ctrlKey && !event.altKey) this.keys.add(event.code);
+      return;
+    }
     // Browser and system shortcuts are not game keys.
     if (event?.metaKey || event?.ctrlKey || event?.altKey) return;
     const code = event?.code;
@@ -178,6 +196,10 @@ export class InputController {
 
   #handleKeyUp(event) {
     const code = event?.code;
+    if (this.blocked) {
+      this.keys.delete(code);
+      return;
+    }
     if (KEY_MOVES[code] || ACTION_KEYS[code]) event.preventDefault?.();
     this.keys.delete(code);
   }
@@ -190,7 +212,7 @@ export class InputController {
 
   #handlePointerDown(event) {
     this.#trackPointer(event);
-    if (!this.#canPlay()) return;
+    if (this.blocked || !this.#canPlay()) return;
     const source = event?.pointerType === 'touch' ? 'touch' : 'pointer';
     this.#gesture(source);
     if (this.game.mode === 'attract') {
@@ -394,6 +416,7 @@ export class InputController {
       resumeCount: this.resumeCount,
       gestureCount: this.gestureCount,
       lastSource: this.lastSource,
+      blocked: this.blocked,
       idleReturnSeconds: INPUT_CONFIG.idleReturnSeconds,
     };
   }

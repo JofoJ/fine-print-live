@@ -46,6 +46,10 @@ const THROTTLES = Object.freeze({
   bossPhase: 0.3,
 });
 
+const MASTER_GAIN = 0.55;
+const LOOP_GAIN = 0.4;
+const DUCKED = 0.3; // of the mix, under a menu
+
 export class AudioSystem {
   constructor({ game, windowTarget = null } = {}) {
     if (!game) throw new Error('AudioSystem requires a game');
@@ -57,6 +61,8 @@ export class AudioSystem {
     this.created = false;
     this.enabled = false;
     this.master = null;
+    this.levels = { volume: 1, ambience: 1 }; // the player's settings, each 0 to 1
+    this.ducked = false; // a menu is over the floor
     this.compressor = null;
     this.sfxBus = null;
     this.loopBus = null;
@@ -142,6 +148,27 @@ export class AudioSystem {
     this.#on('bossPhase', (event) => this.#playBossPhase(event));
   }
 
+  /** The player's levels, each 0 to 1, as the settings give them. */
+  setLevels({ volume = this.levels.volume, ambience = this.levels.ambience } = {}) {
+    const clamp = (value) => Math.min(1, Math.max(0, Number(value) || 0));
+    this.levels = { volume: clamp(volume), ambience: clamp(ambience) };
+    this.#applyLevels();
+  }
+
+  /** Quieter under a menu, and back again after it. */
+  setDucked(ducked) {
+    this.ducked = Boolean(ducked);
+    this.#applyLevels();
+  }
+
+  #applyLevels() {
+    if (!this.master || !this.loopBus || !this.context) return;
+    const time = this.context.currentTime;
+    const master = MASTER_GAIN * this.levels.volume * (this.ducked ? DUCKED : 1);
+    this.master.gain.setTargetAtTime(master, time, 0.05);
+    this.loopBus.gain.setTargetAtTime(LOOP_GAIN * this.levels.ambience, time, 0.05);
+  }
+
   enable(source = 'gesture') {
     if (!this.supported) return false;
     if (!this.context) this.#createGraph();
@@ -174,7 +201,7 @@ export class AudioSystem {
       this.created = true;
 
       this.master = ctx.createGain();
-      this.master.gain.value = 0.55;
+      this.master.gain.value = MASTER_GAIN * this.levels.volume * (this.ducked ? DUCKED : 1);
       this.compressor = ctx.createDynamicsCompressor();
       this.compressor.threshold.value = -18;
       this.compressor.knee.value = 18;
@@ -184,7 +211,7 @@ export class AudioSystem {
       this.sfxBus = ctx.createGain();
       this.sfxBus.gain.value = 0.9;
       this.loopBus = ctx.createGain();
-      this.loopBus.gain.value = 0.4;
+      this.loopBus.gain.value = LOOP_GAIN * this.levels.ambience;
       this.sfxBus.connect(this.master);
       this.loopBus.connect(this.master);
       this.master.connect(this.compressor);

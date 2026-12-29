@@ -28,6 +28,9 @@ export function signInScreen({ message, onSubmit }) {
 
   // The server's own messages say what is missing or wrong, so the browser's bubbles stay out of it.
   const form = el('form', { className: 'panel', noValidate: true },
+    el('div', { className: 'doc-head' },
+      el('span', { className: 'doc-title' }, 'Contestant Agreement'),
+      el('span', { className: 'doc-number' }, 'Form 9412 · p. 1 of 9,412')),
     username.row,
     password.row,
     el('div', { className: 'actions' },
