@@ -179,6 +179,12 @@
   letter-spacing: 0.08em;
 }
 
+/* The reel's floor names are set tight to fit their tiles: they keep their own type. */
+#screens .panel .floors h2 {
+  font-family: inherit;
+  letter-spacing: 0;
+}
+
 #screens .panel .field-label,
 #screens .panel .part-label,
 #screens .panel .look-head,
@@ -419,10 +425,11 @@
 /* The title is the broadcast's own strap, set into the card. */
 #pause h2 {
   justify-self: start;
-  padding: 0.3em 0.6em 0.25em;
+  padding: 0 0.5em;
   background: var(--fp-on-air);
   color: #fff4e6;
-  font: 600 1.5em/1.1 var(--fp-broadcast);
+  font-family: var(--fp-broadcast);
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -430,7 +437,6 @@
 #pause .clause {
   color: #4c4336;
   font-family: var(--fp-serif);
-  font-size: 1.15em;
   font-style: italic;
 }
 
