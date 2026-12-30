@@ -9,6 +9,7 @@ import { AudienceHud } from './audienceHud.js';
 import { drawReward } from './rewardPictures.js';
 import { STATUS_COLORS } from './combatView.js';
 import { requireIsHidden } from './hidden.js';
+import { PLATE, drawPlate } from './hudPlate.js';
 import {
   drawPixelText,
   pixelTextHeight,
@@ -290,8 +291,7 @@ export class Hud {
     const x = Math.round(at.x * width);
     const y = Math.round(at.y * height) - pad - pixelTextHeight(scale);
     const panelW = pixelTextWidth(at.text, scale) + pad * 2;
-    ctx.fillStyle = 'rgba(8,10,16,0.86)';
-    ctx.fillRect(Math.round(x - panelW / 2), y - pad, panelW, pixelTextHeight(scale) + pad * 2);
+    drawPlate(ctx, Math.round(x - panelW / 2), y - pad, panelW, pixelTextHeight(scale) + pad * 2, { accent: null, unit: scale });
     drawPixelText(ctx, at.text, x, y, { scale, align: 'center', color: '#ffe0a8' });
   }
 
@@ -341,21 +341,30 @@ export class Hud {
     const barWidth = Math.max(HUD_CONFIG.barWidth, ...bars.map(({ text }) => pixelTextWidth(text, scale) + textInset * 2));
     const barHeight = pixelTextHeight(scale) + textInset * 2 - scale;
     if (bars.length > 0) {
-      ctx.fillStyle = 'rgba(8,10,16,0.52)';
-      ctx.fillRect(
+      drawPlate(
+        ctx,
         layout.margin - panelPad,
         layout.margin - panelPad,
         barWidth + panelPad * 2,
         (bars.length - 1) * barStep + barHeight + panelPad * 2,
+        { accent: PLATE.accent.live, unit: Math.min(scale, panelPad / 3) },
       );
     }
     bars.forEach(({ value, max, color, text }, i) => {
       const y = layout.margin + i * barStep;
       const fraction = Math.max(0, Math.min(1, value / Math.max(1, max)));
-      ctx.fillStyle = '#1c1a22';
+      const filled = Math.round(barWidth * fraction);
+      ctx.fillStyle = '#16141b';
       ctx.fillRect(layout.margin, y, barWidth, barHeight);
       ctx.fillStyle = color;
-      ctx.fillRect(layout.margin, y, Math.round(barWidth * fraction), barHeight);
+      ctx.fillRect(layout.margin, y, filled, barHeight);
+      // A lit top edge on what is left, and a notch at each quarter.
+      ctx.fillStyle = 'rgba(255,240,215,0.22)';
+      ctx.fillRect(layout.margin, y, filled, Math.max(1, Math.floor(barHeight / 4)));
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      for (let quarter = 1; quarter < 4; quarter += 1) {
+        ctx.fillRect(layout.margin + Math.round((barWidth * quarter) / 4), y + barHeight - scale * 2, Math.max(1, scale / 2), scale * 2);
+      }
       drawPixelText(ctx, text, layout.margin + textInset, y + Math.floor((barHeight - pixelTextHeight(scale)) / 2), {
         scale, color: '#f4eee0',
       });
@@ -378,12 +387,13 @@ export class Hud {
     const statsWidth = Math.max(...stats.map((line) => pixelTextWidth(line, scale)));
     const statsX = width - layout.margin;
     const statsHeight = stats.length * layout.lineHeight - 2 * scale;
-    ctx.fillStyle = 'rgba(8,10,16,0.52)';
-    ctx.fillRect(
+    drawPlate(
+      ctx,
       statsX - statsWidth - panelPad,
       layout.margin - panelPad,
       statsWidth + panelPad * 2,
       statsHeight + panelPad * 2,
+      { accent: PLATE.accent.gold, unit: Math.min(scale, panelPad / 3) },
     );
     for (let i = 0; i < stats.length; i += 1) {
       drawPixelText(ctx, stats[i], statsX, layout.margin + i * layout.lineHeight, {
@@ -443,8 +453,7 @@ export class Hud {
       const barX = Math.round((width - barW) / 2);
       const barY = layout.margin + pixelTextHeight(scale) + 8;
       const fraction = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
-      ctx.fillStyle = 'rgba(8,10,16,0.72)';
-      ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
+      drawPlate(ctx, barX - 2, barY - 2, barW + 4, barH + 4, { accent: null, unit: scale });
       ctx.fillStyle = '#2a1a1c';
       ctx.fillRect(barX, barY, barW, barH);
       ctx.fillStyle = boss.enraged ? '#ff7a2a' : '#c64b2e';
@@ -482,16 +491,14 @@ export class Hud {
       const toastY = toastTop;
       const padX = 12;
       const padY = 8;
-      ctx.save();
-      ctx.globalAlpha = 0.7 * alpha;
-      ctx.fillStyle = '#080a10';
-      ctx.fillRect(
+      drawPlate(
+        ctx,
         Math.round(width / 2 - textW / 2 - padX),
         toastY - padY,
         textW + padX * 2,
         pixelTextHeight(toastScale) + padY * 2,
+        { accent: PLATE.accent.gold, unit: Math.min(scale, padX / 4), alpha },
       );
-      ctx.restore();
       drawPixelText(ctx, this.toast.text, Math.round(width / 2), toastY, {
         scale: toastScale,
         align: 'center',
