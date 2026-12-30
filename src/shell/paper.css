@@ -1,0 +1,473 @@
+/* ---- Paper and studio: the Show's two looks over the screens and the break ----
+   Loaded after every other sheet, and only a skin: colours, type, borders and grounds.
+   Sizes and layout stay with the sheets they belong to. The studio is dark, lit from
+   above like a broadcast set; what a contestant reads or signs is paper, the contract.
+   Text on the studio is cream; text on paper is ink. */
+
+/* Open-licence faces in src/fonts, which the build puts in the page as data. */
+@font-face {
+  font-family: 'FP Garamond';
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url('fonts/eb-garamond-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'FP Garamond';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('fonts/eb-garamond-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'FP Garamond';
+  font-style: italic;
+  font-weight: 400;
+  font-display: block;
+  src: url('fonts/eb-garamond-latin-400-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'FP Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'FP Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'FP Broadcast';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('fonts/oswald-latin-600-normal.woff2') format('woff2');
+}
+
+:root {
+  --fp-serif: 'FP Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --fp-mono: 'FP Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --fp-broadcast: 'FP Broadcast', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+  --fp-stamp: #b3352a;
+  --fp-stamp-dark: #7f2219;
+  --fp-on-air: #e0412f;
+  --fp-cream: #ece4d2;
+  --fp-ink: #221d17;
+  --fp-ink-soft: #5d5446;
+  --fp-paper: #eee6d3;
+  --fp-paper-deep: #e2d6bd;
+  --fp-field: #f8f3e7;
+  --fp-rule: rgba(34, 29, 23, 0.42);
+  /* Paper grain: drawn once as a background, never a filter over the canvas. */
+  --fp-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.24 0 0 0 0 0.16 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes fp-rec {
+  50% { opacity: 0.2; }
+}
+
+/* ---- The studio ---------------------------------------------------------- */
+
+#screens {
+  --serif: var(--fp-serif);
+  background:
+    /* Two spots from the rig over the stage, and the warm wash off the floor. */
+    radial-gradient(ellipse 34% 70% at 22% -12%, rgba(255, 214, 150, 0.11), transparent 70%),
+    radial-gradient(ellipse 34% 70% at 78% -12%, rgba(150, 180, 255, 0.09), transparent 70%),
+    radial-gradient(ellipse 80% 45% at 50% 112%, rgba(214, 110, 40, 0.26), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.55)),
+    #0a0b10;
+  color: var(--fp-cream);
+  font-family: var(--fp-mono);
+}
+
+#screens h1 {
+  color: #f0d9a8;
+  font-family: var(--fp-serif);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 0 #000, 0 0 30px rgba(240, 217, 168, 0.12);
+}
+
+#screens .tagline {
+  color: #cfc4ad;
+  font-family: var(--fp-serif);
+  font-style: italic;
+}
+
+#screens .fine-print,
+#screens .screen-note {
+  color: #8f8674;
+}
+
+#screens .account,
+#screens .account span {
+  color: #b9af9b;
+}
+
+#screens .account button.quiet {
+  color: #f0d9a8;
+}
+
+/* LIVE in the broadcast's own type, with its light. */
+#screens .on-air {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  padding: 0.04em 0.26em 0.06em 0.22em;
+  background: var(--fp-on-air);
+  color: #fff4e6;
+  font-family: var(--fp-broadcast);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 0 28px rgba(224, 65, 47, 0.45);
+}
+
+#screens .on-air::before {
+  content: '' / '';
+  width: 0.26em;
+  height: 0.26em;
+  border-radius: 50%;
+  background: #fff4e6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #screens .on-air::before {
+    animation: fp-rec 1.6s steps(1) infinite;
+  }
+}
+
+/* ---- Paper ---------------------------------------------------------------- */
+
+/* Everything on a panel reads in ink: the panel's own colours replace the studio's. */
+#screens .panel {
+  --ink: var(--fp-ink);
+  --muted: var(--fp-ink-soft);
+  --line: var(--fp-rule);
+  --gold: var(--fp-stamp);
+  --brass: #8a6a3e;
+  border: 1px solid #b8a37f;
+  background: var(--fp-grain), linear-gradient(176deg, var(--fp-paper) 0%, var(--fp-paper-deep) 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 14px 30px rgba(0, 0, 0, 0.5), 0 2px 0 rgba(0, 0, 0, 0.35);
+  color: var(--fp-ink);
+}
+
+/* The account form stands second to Play now: the same paper, a carbon copy, set lower. */
+#screens .sign-in .account-form {
+  border-color: #a8957a;
+  background: var(--fp-grain), linear-gradient(176deg, #e6dcc6 0%, #d8cbb0 100%);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+#screens .panel .card-stats {
+  color: var(--fp-ink);
+}
+
+#screens .panel h2 {
+  color: var(--fp-ink);
+  font-family: var(--fp-serif);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+#screens .panel .field-label,
+#screens .panel .part-label,
+#screens .panel .look-head,
+#screens .panel label {
+  color: var(--fp-stamp-dark);
+}
+
+#screens .panel small,
+#screens .panel .part-chosen,
+#screens .panel .empty,
+#screens .panel .roster-foot span {
+  color: var(--fp-ink-soft);
+}
+
+#screens .panel .card-clause {
+  border-color: var(--fp-stamp);
+  color: #4c4336;
+  font-family: var(--fp-serif);
+  font-style: italic;
+}
+
+#screens .panel .race-card h2,
+#screens .panel .contestant-name {
+  font-family: var(--fp-serif);
+}
+
+#screens .panel .race-card h2 {
+  color: var(--fp-stamp-dark);
+}
+
+#screens .panel .message {
+  color: var(--fp-stamp-dark);
+}
+
+#screens .panel .message[role='status'] {
+  color: #2f6b2a;
+}
+
+/* Buttons on paper are inked outlines; a choice that is made is filled with ink. */
+#screens .panel button {
+  border-color: rgba(34, 29, 23, 0.4);
+  background: rgba(255, 252, 244, 0.5);
+  color: var(--fp-ink);
+}
+
+#screens .panel button:enabled:hover {
+  border-color: var(--fp-ink);
+  background: rgba(255, 252, 244, 0.85);
+}
+
+#screens .panel button[aria-pressed='true'],
+#screens .panel button[aria-pressed='true']:enabled:hover {
+  border-color: var(--fp-ink);
+  background: var(--fp-ink);
+  color: var(--fp-paper);
+}
+
+#screens .panel button[aria-pressed='true'] small {
+  color: #cfc4ad;
+}
+
+/* The one thing to press is a red stamp. */
+#screens button.primary,
+#screens .panel button.primary {
+  border-color: var(--fp-stamp-dark);
+  background: var(--fp-stamp);
+  box-shadow: 0 2px 0 var(--fp-stamp-dark), 0 3px 6px rgba(0, 0, 0, 0.25);
+  color: #fff3e2;
+  font-family: var(--fp-broadcast);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+#screens button.primary:enabled:hover,
+#screens .panel button.primary:enabled:hover {
+  border-color: var(--fp-stamp-dark);
+  background: #c94434;
+  color: #fff3e2;
+}
+
+/* The play card keeps its own words in mono; only its button face is the stamp. */
+#screens .play.primary strong,
+#screens .play.primary small {
+  font-family: var(--fp-mono);
+  letter-spacing: normal;
+  text-transform: none;
+  color: #fff3e2;
+}
+
+#screens .play.primary strong {
+  font-family: var(--fp-broadcast);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#screens .panel button.quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--fp-stamp-dark);
+}
+
+#screens .panel button:disabled {
+  border-color: rgba(34, 29, 23, 0.2);
+  background: rgba(34, 29, 23, 0.05);
+  color: rgba(34, 29, 23, 0.4);
+}
+
+#screens .panel button:focus-visible,
+#screens .panel input:focus-visible {
+  outline: 3px solid #2f5fd0;
+  outline-offset: 2px;
+}
+
+/* Fields are the blanks of a form: a light ground and an inked line to write on. */
+#screens .panel input {
+  border-color: rgba(34, 29, 23, 0.25);
+  border-bottom: 2px solid var(--fp-ink);
+  background: var(--fp-field);
+  color: var(--fp-ink);
+  font-family: var(--fp-mono);
+}
+
+#screens .panel input::placeholder {
+  color: #8f8674;
+}
+
+/* Contestants on file are file cards. */
+#screens .panel .contestants li {
+  border-color: rgba(34, 29, 23, 0.32);
+  background: #fbf7ee;
+}
+
+#screens .panel .contestants li:has(:enabled):hover {
+  border-color: rgba(34, 29, 23, 0.6);
+}
+
+#screens .panel .contestants li:has([aria-pressed='true']) {
+  border-color: var(--fp-ink) var(--fp-ink) var(--fp-ink) var(--top-color);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+
+#screens .panel .choices .swatch[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--fp-paper), 0 0 0 4px var(--fp-ink);
+}
+
+/* The model is the file's photograph, mounted on the page. */
+#screens .stage {
+  border: 6px solid #fbf7ee;
+  box-shadow: 0 0 0 1px rgba(34, 29, 23, 0.35), 0 12px 26px rgba(0, 0, 0, 0.45);
+}
+
+/* A document's head: what form this is, as a contract would print it. */
+#screens .doc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-bottom: 4px;
+  padding-bottom: 8px;
+  border-bottom: 3px double rgba(34, 29, 23, 0.55);
+  color: var(--fp-ink);
+}
+
+#screens .doc-title,
+#screens .doc-head h2 {
+  margin: 0;
+  font: 700 18px/1.15 var(--fp-serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#screens .doc-number {
+  color: var(--fp-ink-soft);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ---- The broadcast's corner bug, over every screen before the floor ------- */
+
+#studio-bug {
+  position: fixed;
+  top: 14px;
+  left: max(16px, env(safe-area-inset-left));
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 8px;
+  background: rgba(8, 9, 13, 0.7);
+  box-shadow: inset 3px 0 0 var(--fp-on-air);
+  color: #d9cfba;
+  font: 600 12px/1 var(--fp-broadcast);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+#studio-bug::before {
+  content: '' / '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fp-on-air);
+  box-shadow: 0 0 8px var(--fp-on-air);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #studio-bug::before {
+    animation: fp-rec 1.6s steps(1) infinite;
+  }
+}
+
+#screens[hidden] + #studio-bug {
+  display: none;
+}
+
+/* On a small screen the corner is the screen's own. */
+@media (max-width: 860px), (max-height: 560px) {
+  #studio-bug {
+    display: none;
+  }
+}
+
+/* ---- Paused: the same paper, over the floor ------------------------------- */
+
+#pause section {
+  --ink: var(--fp-ink);
+  --muted: var(--fp-ink-soft);
+  border: 1px solid #b8a37f;
+  background: var(--fp-grain), linear-gradient(176deg, var(--fp-paper) 0%, var(--fp-paper-deep) 100%);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  color: var(--fp-ink);
+}
+
+/* The title is the broadcast's own strap, set into the card. */
+#pause h2 {
+  justify-self: start;
+  padding: 0.3em 0.6em 0.25em;
+  background: var(--fp-on-air);
+  color: #fff4e6;
+  font: 600 1.5em/1.1 var(--fp-broadcast);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#pause .clause {
+  color: #4c4336;
+  font-family: var(--fp-serif);
+  font-size: 1.15em;
+  font-style: italic;
+}
+
+#pause .keys li {
+  border-bottom: 1px dotted rgba(34, 29, 23, 0.3);
+  color: var(--fp-ink);
+}
+
+#pause button {
+  border-color: rgba(34, 29, 23, 0.42);
+  background: rgba(255, 252, 244, 0.5);
+  color: var(--fp-ink);
+}
+
+#pause button:hover,
+#pause button:focus-visible {
+  border-color: var(--fp-ink);
+  background: var(--fp-ink);
+  color: var(--fp-paper);
+}
+
+#pause button.primary {
+  border-color: var(--fp-stamp-dark);
+  background: var(--fp-stamp);
+  color: #fff3e2;
+  font-family: var(--fp-broadcast);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+#pause button.primary:hover,
+#pause button.primary:focus-visible {
+  background: #c94434;
+  color: #fff3e2;
+}
+
+#pause .sound input {
+  accent-color: var(--fp-stamp);
+}
