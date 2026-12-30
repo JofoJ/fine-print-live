@@ -95,6 +95,9 @@ export function rosterScreen({
   const section = el('section', { className: 'roster', data: { screen: 'roster' } },
     header,
     el('div', { className: 'panel' },
+      el('div', { className: 'doc-head' },
+        el('span', { className: 'doc-title' }, 'Schedule A'),
+        el('span', { className: 'doc-number' }, 'Annexed to Form 9412')),
       rows.length > 0
         ? el('ul', { className: 'contestants' }, ...rows)
         : el('p', { className: 'empty' }, 'Nobody is on file. The Show considers this temporary.'),
