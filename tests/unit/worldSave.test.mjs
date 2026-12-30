@@ -80,6 +80,7 @@ const busy = deepFreeze({
   tide: { phase: 'rising', clock: 2.5 },
   gravity: [{ id: 'The Reheating Bay', light: true }],
   growth: ['the_long_way_round'],
+  billing: { places: [{ room: 'The Lit Beans', by: 'theirs' }, { room: 'The Mill', by: 'ours' }], van: { at: 'The Lit Beans', to: 'The Lost Flock' }, out: 1, turn: 2 },
   holding: { greens: [{ room: 'Keepside Green', state: 'lost' }], served: 1, due: true, notice: ['The Lower Green', 'Makeshift Green'] },
   slain: 12,
   deaths: 1,
@@ -299,12 +300,12 @@ test('a record of every version still loads', () => {
 
 test('a world of version 1 has nothing on its record, no revolves, no tide and no gravity switches, and is otherwise as it was', () => {
   const { world } = saved(1);
-  assert.deepEqual(readSave(world), { ...world, v: SAVE_VERSION, record: [], turf: null, holding: null, revolves: [], tide: null, gravity: [], growth: [] });
+  assert.deepEqual(readSave(world), { ...world, v: SAVE_VERSION, record: [], turf: null, holding: null, billing: null, revolves: [], tide: null, gravity: [], growth: [] });
 });
 
 test('a world and a sheet of version 2 lose nothing', () => {
   const { world, sheet } = saved(2);
-  assert.deepEqual(readSave(world), { ...world, turf: null, holding: null, revolves: [], tide: null, gravity: [], growth: [] }); // It is from before there were any to keep.
+  assert.deepEqual(readSave(world), { ...world, turf: null, holding: null, billing: null, revolves: [], tide: null, gravity: [], growth: [] }); // It is from before there were any to keep.
   assert.deepEqual(readSheet(sheet, sheet.race), {
     ...sheet, second: null, talksOn: 0, // It did not say on which floor they were.
     formats: MILESTONES.map((_, i) => sheet.formats[i] ?? null), // It is from before the later milestones.

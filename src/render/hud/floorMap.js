@@ -14,7 +14,7 @@ const STEEP = ISO_DIRECTION.y / Math.hypot(ISO_DIRECTION.x, ISO_DIRECTION.y, ISO
 const MARGIN = 2.5; // metres round what is shown
 const COLORS = Object.freeze({
   line: '#0c0b11', corridor: '#5f5a66', unfought: '#d9a04a', live: '#e0503c', cleared: '#8b98a8', safe: '#3f9d8f', fenced: '#7d7488',
-  shut: '#ffe0a8', locked: '#d48cff', held: '#ffcf6a', lost: '#e2507e', key: '#ffd24a', ink: '#fff6df', dark: '#17110a',
+  shut: '#ffe0a8', locked: '#d48cff', held: '#ffcf6a', lost: '#e2507e', theirs: '#ff7ac0', key: '#ffd24a', ink: '#fff6df', dark: '#17110a',
 });
 
 /** Where a point of the floor is on the map, in metres across and down. */
@@ -34,12 +34,15 @@ const lookOf = ({ state }) => ({ safe: 'safe', cleared: 'cleared', live: 'live' 
  * `rooms` are the RoomSystem's, `doors` and `stairs` the interactables', and `shortcuts` the ShortcutSystem's.
  * A green of Holding Over says who has it and how many hands it has: `green`. A place that the Follow Spot is on says how
  * many of `monsters` are in it.
+ * The places that two shows have booked are always on it: `place` says whose each is and whether it has a headliner, and
+ * `van` where the other show's van has come from and where it waits.
  * The blocks of a turf war are always on it, each in the colour of whoever holds it: the gangs put up signs.
  */
-export function mapOf({ dungeon, rooms, doors, stairs, hasKey, shortcuts = [], turf = null, holding = null, monsters = [] }) {
+export function mapOf({ dungeon, rooms, doors, stairs, hasKey, shortcuts = [], turf = null, holding = null, billing = null, monsters = [] }) {
   const greens = new Map((holding?.greens ?? []).map((green) => [green.roomId, green]));
   const sides = new Map((turf?.blocks ?? []).map(({ roomId, gang, holder }) => [roomId, holder === 'gang' ? gang : 'contestants']));
-  const seen = new Map(rooms.filter((room) => room.seen || room.lit || sides.has(room.id)).map((room) => [room.id, room]));
+  const places = new Map((billing?.places ?? []).map((place) => [place.roomId, place]));
+  const seen = new Map(rooms.filter((room) => room.seen || room.lit || sides.has(room.id) || places.has(room.id)).map((room) => [room.id, room]));
   const gates = shortcuts.filter(({ open }) => !open).flatMap(({ doors: shut }) => shut);
   const corridors = dungeon.corridors.filter((corridor) => corridorRooms(corridor, dungeon).some((id) => seen.has(id))).map(({ id }) => id);
   return {
@@ -58,16 +61,32 @@ export function mapOf({ dungeon, rooms, doors, stairs, hasKey, shortcuts = [], t
         const named = isNamed(holding, room.id);
         return { id: room.id, look: look === 'cleared' ? state === 'held' ? 'held' : state === 'lost' ? 'lost' : look : look, mark: named ? 'notice' : { held: 'lamp', lost: 'bow' }[state] ?? mark, name: label, x: cx, z: cz, green: { state, hands, named } };
       }
+      const place = places.get(room.id);
+      if (place) {
+        const { by, headliner } = place;
+        const isNext = billing.van.to === room.id;
+        return {
+          id: room.id, look: by === 'theirs' && look !== 'live' ? 'theirs' : look, mark: by === 'ours' ? 'tick' : by === 'theirs' ? 'balloons' : isNext ? 'van' : null,
+          name: isNext ? `${name}, next for them` : name, x: cx, z: cz, place: { by, headliner },
+        };
+      }
       if (!sides.has(room.id)) return { id: room.id, look, mark, name: label, x: cx, z: cz };
       const isRaided = turf.raid?.roomId === room.id;
       return { id: room.id, look, mark: isRaided ? 'raid' : mark, name, x: cx, z: cz, side: isRaided ? turf.raid.gang : sides.get(room.id) };
     }),
     corridors,
+    ...(billing?.van.to != null && { van: vanOnMap(billing.van, dungeon) }),
     // The edge of open ground is no door, whatever is hung on it.
     doors: [...doors.filter(({ roomId, corridorId, collider, edge }) => collider && !edge && (seen.has(roomId) || corridors.includes(corridorId))),
       ...gates.filter(({ corridorId }) => corridors.includes(corridorId))]
       .map(({ x, z, orientation, width, locked = false }) => ({ x, z, vertical: orientation === 'vertical', width, locked })),
   };
+}
+
+/** Where the van has come from, which is their stage as long as they have no place, and where it waits. */
+function vanOnMap({ at, to }, { rooms, exitRoomId }) {
+  const [from, there] = [rooms[at ?? exitRoomId], rooms[to]];
+  return { from: { x: from.cx, z: from.cz }, to: { x: there.cx, z: there.cz } };
 }
 
 /** Every room a corridor leads to. A made floor's corridor joins just the two. */
@@ -204,6 +223,53 @@ const MARKS = {
     ctx.fillRect(-0.09, -0.5, 0.18, 0.62);
     ctx.fillRect(-0.09, 0.28, 0.18, 0.18);
   },
+  /** Two balloons on their strings: the other show has been, and stayed. */
+  balloons(ctx) {
+    ctx.fillStyle = COLORS.dark;
+    ctx.fillRect(-0.72, -0.78, 1.44, 1.5);
+    ctx.fillStyle = COLORS.theirs;
+    ctx.strokeStyle = COLORS.ink;
+    ctx.lineWidth = 0.08;
+    for (const [x, y] of [[-0.28, -0.34], [0.3, -0.2]]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(0, 0.64);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(x, y, 0.26, 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+  /** A van, from the side, with its lamps on. */
+  van(ctx) {
+    ctx.fillStyle = COLORS.dark;
+    ctx.fillRect(-0.92, -0.62, 1.84, 1.2);
+    ctx.fillStyle = COLORS.theirs;
+    ctx.fillRect(-0.76, -0.46, 1.02, 0.72);
+    ctx.fillRect(0.26, -0.2, 0.42, 0.46);
+    ctx.fillStyle = COLORS.key;
+    ctx.fillRect(0.68, 0, 0.14, 0.18);
+    ctx.fillStyle = COLORS.ink;
+    for (const x of [-0.42, 0.36]) {
+      ctx.beginPath();
+      ctx.arc(x, 0.3, 0.17, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+  /** A star, for a headliner. */
+  star(ctx) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const [turn, out] = [(i / 10) * Math.PI * 2, i % 2 ? 0.24 : 0.58];
+      ctx[i ? 'lineTo' : 'moveTo'](Math.sin(turn) * out, -Math.cos(turn) * out);
+    }
+    ctx.closePath();
+    ctx.lineWidth = 0.22;
+    ctx.strokeStyle = COLORS.dark;
+    ctx.stroke();
+    ctx.fillStyle = COLORS.key;
+    ctx.fill();
+  },
   stairs(ctx) {
     ctx.fillStyle = COLORS.ink;
     for (let i = 0; i < 4; i += 1) ctx.fillRect(-0.56 + i * 0.28, -0.42 + i * 0.22, 0.28, 0.84 - i * 0.22);
@@ -234,6 +300,32 @@ function drawHands(ctx, { hands }, { x, y }, size) {
   }
 }
 
+/** Where the van goes next: a line of dashes, and a point on the end of it, short of the marks. */
+function drawVanWay(ctx, a, b, size) {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  if (length < size * 3) return;
+  const [dx, dy] = [(b.x - a.x) / length, (b.y - a.y) / length];
+  const from = { x: a.x + dx * size, y: a.y + dy * size };
+  const to = { x: b.x - dx * size * 1.3, y: b.y - dy * size * 1.3 };
+  const wing = size * 0.6;
+  for (const [color, wide] of [[COLORS.line, 6], [COLORS.theirs, 3]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = wide;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([size * 0.5, size * 0.45]);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(to.x - (dx + dy) * wing, to.y - (dy - dx) * wing);
+    ctx.lineTo(to.x, to.y);
+    ctx.lineTo(to.x - (dx - dy) * wing, to.y - (dy + dx) * wing);
+    ctx.stroke();
+  }
+}
+
 /** The rooms of a world, tinted by how each stands, over the painted land they are part of. */
 function drawOnLand(ctx, map, tiles, fit, land) {
   const by = fit.scale / land.scale;
@@ -250,7 +342,7 @@ function drawOnLand(ctx, map, tiles, fit, land) {
       path.closePath();
     }
     ctx.fillStyle = COLORS[look];
-    ctx.globalAlpha = look === 'safe' ? 0.16 : look === 'cleared' ? 0.3 : look === 'held' || look === 'lost' ? 0.34 : 0.4;
+    ctx.globalAlpha = look === 'safe' ? 0.16 : look === 'cleared' ? 0.3 : look === 'held' || look === 'lost' || look === 'theirs' ? 0.34 : 0.4;
     ctx.fill(path);
     ctx.globalAlpha = 1;
     for (const [color, wide] of [[COLORS.line, 4.5], [COLORS[look], 2.2]]) {
@@ -320,11 +412,14 @@ export function drawMap(ctx, map, tiles, fit, { width, height, text = 0, land = 
     }
   }
   const size = Math.max(11, Math.min(26, fit.scale * 4));
+  if (map.van) drawVanWay(ctx, place(map.van.from), place(map.van.to), size);
   const written = []; // where there is a name already, from the top of the map down
-  for (const { mark, name, x, z, green } of [...map.rooms].sort((a, b) => a.x + a.z - b.x - b.z)) {
+  for (const { mark, name, x, z, green, place: booked } of [...map.rooms].sort((a, b) => a.x + a.z - b.x - b.z)) {
     const at = place({ x, z });
     if (mark) drawMark(ctx, mark, { x: at.x, y: at.y - (text ? text * 0.7 : 0) }, size);
     if (green) drawHands(ctx, green, { x: at.x, y: at.y - (text ? text * 0.7 : 0) }, size);
+    // A headliner's star is by the mark of whoever has it, or in its place where there is none.
+    if (booked?.headliner) drawMark(ctx, 'star', { x: at.x + (mark ? size * 1.15 : 0), y: at.y - (text ? text * 0.7 : 0) }, size * (mark ? 0.8 : 1));
     if (!text || !name) continue;
     ctx.font = `700 ${text}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
     ctx.textAlign = 'center';

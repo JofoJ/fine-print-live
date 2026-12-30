@@ -19,6 +19,7 @@ const LEGEND = Object.freeze([
   ['unfought', 'Not cleared'], ['cleared', 'Cleared'], ['live', 'Fighting'], ['safe', 'Safe'],
   ['shut', 'Shut door'], ['locked', 'Locked door'], ['unleased', 'Not leased'],
   ['held', 'Held'], ['lost', 'Lost'], ['notice', 'Notice'], ['hand', 'Hands'],
+  ['theirs', 'No Strings'], ['headliner', 'Headliner'],
 ]);
 const isTyping = (node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
 
@@ -97,6 +98,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
     const facts = objectiveFacts(sim);
     objective = objectiveOf(facts);
     root.classList.toggle('holding', Boolean(game.holding));
+    root.classList.toggle('booked', Boolean(game.billing));
     // Whoever is under the map in a fight must be seen, and hit by a click on them.
     root.classList.toggle('fight', facts.rooms.some(({ state }) => state === 'live'));
     if (words.textContent !== (objective?.text ?? '')) words.textContent = objective?.text ?? '';
@@ -113,7 +115,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
       sim.floor.interactables.readingOf(game.localId), lines,
     ]) : null;
 
-    const shown = mapOf({ dungeon, rooms: sim.rooms.rooms, doors, stairs, hasKey: game.hasKey, shortcuts: sim.shortcuts.shortcuts, turf: game.turf, holding: game.holding, monsters: [...sim.floor.enemies.enemies.values()] });
+    const shown = mapOf({ dungeon, rooms: sim.rooms.rooms, doors, stairs, hasKey: game.hasKey, shortcuts: sim.shortcuts.shortcuts, turf: game.turf, holding: game.holding, billing: game.billing, monsters: [...sim.floor.enemies.enemies.values()] });
     const { clientWidth: width, clientHeight: height } = canvas;
     const sharp = Math.min(3, window.devicePixelRatio || 1);
     const says = JSON.stringify([shown, width, height, sharp, large]);

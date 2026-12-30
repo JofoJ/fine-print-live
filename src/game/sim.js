@@ -17,6 +17,7 @@ import { AudienceSystem, createAudience, endFight } from './audience.js';
 import { installBeatTracker } from './beats.js';
 import { PLAYERS } from './botPerson.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { BillingSystem } from './billing.js';
 import { cancelCast, clearCasting } from './castState.js';
 import { createCheckpoints } from './checkpoints.js';
 import { ClassPerks } from './classPerks.js';
@@ -33,6 +34,7 @@ import { EnemySystem } from './enemies.js';
 import { FieldSystem } from './fields.js';
 import { Game } from './game.js';
 import { holdPresses } from './heldPress.js';
+import { HeadlinerSystem } from './headliners.js';
 import { HoldingSystem } from './holding.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
@@ -389,6 +391,8 @@ export function createSim({
   ctx.neighbours = neighbours;
   const machines = new MachineSystem(ctx);
   ctx.machines = machines;
+  const billing = new BillingSystem(ctx);
+  const headliners = new HeadlinerSystem(ctx, { pickups });
   const perkSeed = rollSeed('perks');
   combat.rng = new RNG(perkSeed);
 
@@ -486,6 +490,7 @@ export function createSim({
     const plans = layout.plans ?? null;
     turf.load(dungeon);
     holding.load(dungeon);
+    billing.load(dungeon);
 
     collision.setBounds(layout.bounds);
     collision.addMany(layout.colliders);
@@ -562,9 +567,9 @@ export function createSim({
     holding.tend();
     people.load({ dungeon, interactables, navGrid });
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
-      : openWayTo(startAt, { game, rooms, floor, shortcuts, turf, holding });
+      : openWayTo(startAt, { game, rooms, floor, shortcuts, turf, holding, billing });
     for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
-    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, holding, revolves, tide, gravity, growth });
+    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, holding, billing, revolves, tide, gravity, growth });
     growth.tend();
     placeContestants(() => start, start.facing ?? 0, { fill: !next });
     if (next) {
@@ -912,6 +917,8 @@ export function createSim({
       segments.update(dt);
       neighbours.update(dt);
       machines.update(dt);
+      billing.update(); // Before the clears: a star may be owed.
+      headliners.update(dt);
       rooms.updateClears(game.contestants, dt);
       turf.update(dt);
       holding.update(dt);
@@ -940,7 +947,7 @@ export function createSim({
     if (game.gameState !== 'playing') return;
     people.update(dt); // What it lays out can be picked up on the same step.
     floor.interactables.update(dt, game.contestants, {
-      hasKey: game.hasKey,
+      hasKey: game.hasKey && billing.opensLast,
       stairsOpen: rooms.byId(floor.dungeon?.exitRoomId)?.state === 'cleared',
       maySign: (contract) => game.contestants.every((each) => each.body.dead || canPay(game.season.contracts[contract]?.price ?? null, each)),
     });
@@ -1082,6 +1089,8 @@ export function createSim({
     encores,
     neighbours,
     machines,
+    billing,
+    headliners,
     oddPerks,
     fullHouse,
     gearDrops,

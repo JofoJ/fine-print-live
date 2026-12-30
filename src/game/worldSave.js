@@ -63,6 +63,7 @@ export function newWorld(seed) {
     revolves: [], // { id, at, phase, clock }: see revolve.js
     tide: null, // { phase, clock }, or null on a floor with none: see tide.js
     gravity: [], // { id, light }, which way each switch of the floor was left: see gravity.js
+    billing: null, // null | { places: [{ room, by }], van: { at, to }, out, turn }: billing.js
     growth: [], // the names of the lamps that are lit in the floor's halls: see growth.js
     slain: 0,
     deaths: 0,
@@ -334,6 +335,16 @@ const towns = (value) => {
   const { greens, served, due, notice } = object(value);
   return { greens: list(green)(greens), served: count(served), due: flag(due), notice: nullOr(texts)(notice) };
 };
+const booked = (value) => {
+  const { room, by } = object(value);
+  need(['open', 'ours', 'theirs'].includes(by));
+  return { room: text(room), by };
+};
+const runningOrder = (value) => {
+  const { places, van, out, turn } = object(value);
+  const { at, to } = object(van);
+  return { places: list(booked)(places), van: { at: nullOr(text)(at), to: nullOr(text)(to) }, out: count(out), turn: count(turn) };
+};
 const quarter = whole(0, 3);
 const revolve = (value) => {
   const { id, at, phase, clock } = object(value);
@@ -374,6 +385,7 @@ export function readSave(raw) {
       cots: list(cot)(record.cots),
       turf: nullOr(war)(record.turf ?? null), // A save from before there was a war has none.
       holding: nullOr(towns)(record.holding ?? null), // Nor this: every green that is won is held.
+      billing: nullOr(runningOrder)(record.billing ?? null), // Nor this: every place that is cleared is the contestants'.
       segment: nullOr(segment)(record.segment),
       revolves: record.revolves === undefined ? [] : list(revolve)(record.revolves), // Version 2 had none at first.
       tide: nullOr(tide)(record.tide ?? null), // Nor this: low water.
@@ -462,6 +474,7 @@ function floorRecord(sim, placeOf) {
       .map(({ id, cotRoomId }) => ({ number: numberOf(id), room: nameOf(cotRoomId) })),
     turf: sim.turf.record(),
     holding: sim.holding.record(),
+    billing: sim.billing.record(),
     segment: segmentRecord(sim),
     revolves: sim.revolves.record(),
     tide: sim.tide.record(),
