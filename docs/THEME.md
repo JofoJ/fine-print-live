@@ -173,6 +173,7 @@ thing.
 | Not saved | Shown on the floor for as long as a player goes on in a world that their friend has |
 | Play on unsaved | The button that lets them |
 | Settings | The card with the sound, the keys and what is easier on the eyes |
+| Schedule A | The contestants on file, annexed to Form 9412, the account form |
 
 The rank names and the major quest names are Claude's proposals. They are in
 use and Jake has not objected, but he has not ruled on them either. Contestants
@@ -563,6 +564,11 @@ where the detail lives.
   picked there, and what carries over is dealt with there. The Season adds the Phase
   Runner, Psion, Tidecaller, War Bard and Void Assassin. One purse of Royalties. Jake.
   Claude's, open to change: its look, the marks, and Clause's lines for taking one.
+- 2026-12-30. The screens before the floor and the pause card are paper (the
+  contract) on a dark studio, and the HUD's readouts sit on a broadcast's plates.
+  Jake chose the direction. Schedule A and Form 9412 on the account form are
+  Claude's proposals. The floor UI, Backstage and the pause card's words are as
+  they were.
 
 ## Sources
 

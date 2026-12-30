@@ -8,6 +8,7 @@ import { CROWD_ACTS } from '../game/content/live/crowdActs.js';
 import { DARES } from '../game/content/live/dares.js';
 import { SPONSORS } from '../game/content/live/sponsors.js';
 import { dareGold } from '../game/dares.js';
+import { PLATE, drawPlate } from './hudPlate.js';
 import { drawPixelText, pixelTextWidth } from './pixelFont.js';
 
 const HIGHLIGHT_SECONDS = 1.8;
@@ -154,9 +155,12 @@ export class AudienceHud {
     const crowdWidth = !crowd ? 0 : crowd.text ? pixelTextWidth(crowd.text, scale) : pixelTextWidth('HELP', scale) + pixelTextWidth('TROUBLE', scale) + (BAR + 6) * scale;
     const panelWidth = Math.max(viewersWidth, pixelTextWidth(lines[1], scale), crowdWidth, house ? pixelTextWidth(HOUSE, scale) + (BAR + 3) * scale : 0, ...dare.map(({ text }) => pixelTextWidth(text, scale)));
     const rows = lines.length + (house ? 1 : 0) + (crowd ? 1 : 0) + dare.length;
-    ctx.fillStyle = 'rgba(8,10,16,0.52)';
     const panelHeight = rows * lineHeight - 2 * scale + pad * 2;
-    ctx.fillRect(right - panelWidth - pad, top, panelWidth + pad * 2, panelHeight);
+    // On air: the strip down its side is the studio's red light, lit for half of each 1.6 s.
+    const lit = Math.floor((this.game.time ?? 0) / 0.8) % 2 === 0;
+    drawPlate(ctx, right - panelWidth - pad, top, panelWidth + pad * 2, panelHeight, {
+      accent: lit ? PLATE.accent.live : 'rgba(224,65,47,0.35)', unit: Math.min(scale, pad / 3),
+    });
 
     const y = top + pad;
     drawPixelText(ctx, lines[0], right - arrow - 2 * scale, y, { scale, align: 'right', color: COLORS.viewers });
