@@ -42,6 +42,11 @@ const AIR_SECONDS = 0.9; // to pass from the air of one place to the next's
 const CROWD_SECONDS = 0.6; // for the murmur to follow the count
 const SOUND_GAIN = 1.5;
 const MUSIC_GAIN = 0.45;
+/**
+ * A turn of Double Booked is told by up to five events, all on the step that a place is cleared, along with the sound of
+ * the room itself. These are the seconds after which each is heard, so that they come one after another.
+ */
+const TOLD_AFTER = Object.freeze({ ours: 0.6, theirs: 1.5, crewPutOut: 1.5, vanSent: 2.7, vanWaits: 3.7 });
 /** Seconds that the music is down for a step of the Cook's: less than there are between two, or it would come up again under the next. */
 const STEP_DUCK = 0.6;
 
@@ -154,6 +159,7 @@ export class AudioSystem {
     this.lastDuration = 0;
     this.lastPlayed = new Map();
     this.flying = new Map(); // projectile id -> the type of what it deals
+    this.due = []; // sounds that are not to be heard yet: { at, key, layers, event }
     this.subscriptions = [];
     this.#subscribe();
   }
@@ -231,6 +237,18 @@ export class AudioSystem {
     // The band goes quieter with each step, as anybody would.
     this.#on('cookSteps', ({ step = 1, of = 6 } = {}) => this.music?.duck(1 - 0.6 * (step / of), STEP_DUCK));
     this.#on('cookLooks', () => this.music?.duck(0.3, 0.9));
+    // A star of the other show: the band stops for it, and then has its tune in it as well.
+    this.#on('starEnters', (event) => {
+      this.#play('starEnters', SOUNDS.starEnters(event));
+      this.music?.duck(0.25, 0.5);
+    });
+    // Both sides may win a place on one step, and each is heard.
+    this.#on('actWon', (event) => this.#playIn(TOLD_AFTER[event.by], `actWon:${event.by}`, SOUNDS.actWon(event)));
+    for (const type of ['crewPutOut', 'vanSent', 'vanWaits']) this.#on(type, (event) => this.#playIn(TOLD_AFTER[type], type, SOUNDS[type](event)));
+    this.#on('headlinerWorked', (event) => {
+      this.#play(`headliner:${event.act}`, SOUNDS.headlinerWorked(event), event);
+      this.#playIn(event.seconds ?? 0, `headlinerComes:${event.act}`, SOUNDS.headlinerComes(event), event);
+    });
     this.#on('wentDown', (event) => this.#play('guardBroken', SOUNDS.guardBroken(), event));
     this.#on('gotUp', (event) => this.#play('trapTriggered', SOUNDS.trapTriggered(), event));
     this.#on('slipped', (event) => this.#play('dodge', SOUNDS.dodge(), event));
@@ -275,7 +293,10 @@ export class AudioSystem {
       this.flying.delete(event.id);
       if (event.radius >= BLAST_RADIUS) this.#play('blast', blastSound(type ?? 'blunt'), event);
     });
-    this.#on('floorChanged', () => this.flying.clear());
+    this.#on('floorChanged', () => {
+      this.flying.clear();
+      this.due = [];
+    });
     this.#on('chain', ({ points }) => this.#zap(points[0]));
     this.#on('beam', ({ points }) => this.#zap(points[0]));
     this.#on('zoneSpawned', (event) => {
@@ -298,6 +319,7 @@ export class AudioSystem {
       if (gear?.length > 0) this.#play('gearFound', SOUNDS.gearFound());
     });
     this.#on('tick', () => {
+      this.#playDue();
       this.#followCrowd();
       this.#followPlace();
     });
@@ -525,6 +547,19 @@ export class AudioSystem {
       const duration = (layer.duration ?? 0.15) * (i === 0 ? 1 : 1 + LAYER_LENGTH * this.vary());
       this.#voice(key, { ...layer, gain, duration }, event, pitch * (1 + LAYER_PITCH * this.vary()));
     }
+  }
+
+  /** Play a sound so many seconds from now. Until then it takes no voice from any other. */
+  #playIn(seconds, key, layers, event = null) {
+    if (this.enabled) this.due.push({ at: this.context.currentTime + seconds, key, layers, event });
+  }
+
+  #playDue() {
+    if (this.due.length === 0 || !this.context) return;
+    const now = this.context.currentTime;
+    const ready = this.due.filter(({ at }) => at <= now);
+    this.due = this.due.filter(({ at }) => at > now);
+    for (const { key, layers, event } of ready) this.#play(key, layers, event);
   }
 
   /** Where a sound comes from: to one side of the listener, and fainter with distance. */

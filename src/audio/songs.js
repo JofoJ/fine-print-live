@@ -1,12 +1,14 @@
 // The music, as notes. Each floor has two pieces: the floor's own tune with a faster layer
 // for a live room and one more for a crowded one, and the boss's with one more for its
-// second half. A boss with a piece of its own has it under its kind. All layers of a piece are the same length and start together, so any can come and go.
+// second half. A boss with a piece of its own has it under its kind. A floor's tune may have a layer `guest` too, for
+// somebody else's band. All layers of a piece are the same length and start together, so any can come and go.
 
 import { backstageSongs } from './backstageSongs.js';
 import { blocksSongs } from './blocksSongs.js';
+import { bookedSongs } from './bookedSongs.js';
 import { HOME_CHORDS, HOME_TUNE, evictionSongs } from './evictionSongs.js';
 import { glasshouseSongs } from './glasshouseSongs.js';
-import { holdingSongs } from './holdingSongs.js';
+import { HOLD_TUNE, holdingSongs } from './holdingSongs.js';
 import { kitchenSongs } from './kitchenSongs.js';
 import { lateSongs } from './lateSongs.js';
 import { orbitSongs } from './orbitSongs.js';
@@ -329,8 +331,7 @@ const fair = () => ({
 });
 
 const late = lateSongs(piece);
-// Floor 15 has Floor 12's songs of the same village until night/db-songs writes its own.
-const FLOORS = { 1: office, 2: ship, 3: fair, 4: late[4], 5: late[5], 6: late[6], 7: blocksSongs(piece), 8: backstageSongs(piece), 9: evictionSongs(piece), 10: undertowSongs(piece), 11: orbitSongs(piece), 12: holdingSongs(piece, { HOME_CHORDS, HOME_TUNE }), 13: glasshouseSongs(piece), 14: kitchenSongs(piece), 15: holdingSongs(piece, { HOME_CHORDS, HOME_TUNE }) };
+const FLOORS = { 1: office, 2: ship, 3: fair, 4: late[4], 5: late[5], 6: late[6], 7: blocksSongs(piece), 8: backstageSongs(piece), 9: evictionSongs(piece), 10: undertowSongs(piece), 11: orbitSongs(piece), 12: holdingSongs(piece, { HOME_CHORDS, HOME_TUNE }), 13: glasshouseSongs(piece), 14: kitchenSongs(piece), 15: bookedSongs(piece, { HOLD_TUNE }) };
 export const SONG_FLOORS = Object.freeze(Object.keys(FLOORS).map(Number));
 
 /** What sounds in each part of a floor: a piece, and which of its layers. */

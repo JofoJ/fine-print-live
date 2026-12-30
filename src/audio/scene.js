@@ -10,7 +10,8 @@ export const CROWDED = 5;
 /**
  * `part` is one of the PARTS of songs.js: a boss's room has its own music for as long as
  * the boss stands, and more of it in its second half. `boss` is there only for one that has a
- * piece to itself, and is its kind. `hush` is for whoever is down or paused.
+ * piece to itself, and is its kind. `guest` is there while the other show of Double Booked has a star standing in the
+ * room, whether it has walked on or settled in: its own tune joins. `hush` is for whoever is down or paused.
  */
 export function musicScene({ game, rooms, floor }, { paused = false } = {}) {
   const live = rooms.rooms.find(({ state }) => state === 'live');
@@ -22,7 +23,9 @@ export function musicScene({ game, rooms, floor }, { paused = false } = {}) {
   else if (live) part = here.length >= CROWDED ? 'heat' : 'live';
   const hush = paused || game.gameState !== 'playing' || !game.local().body.alive;
   const own = boss && hasOwnSong(game.floorNumber, boss.kind) ? { boss: boss.kind } : {};
-  return { floor: game.floorNumber, part, hush, ...own };
+  const star = game.billing?.on?.star ?? null;
+  const guest = !boss && star !== null && here.some(({ id }) => id === star) ? { guest: true } : {};
+  return { floor: game.floorNumber, part, hush, ...own, ...guest };
 }
 
 /** What a floor sounds like when nothing happens: how high the noise in it is, in Hz, and how loud, from 0 to 1. */
