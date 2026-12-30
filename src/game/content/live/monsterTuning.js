@@ -110,9 +110,9 @@ export const MONSTER_TUNING = deepFreeze({
     resident_mouse: 31, // He lies on the board for four seconds in twenty, if somebody knows how.
     second_helping: 15.5, // What gets up has a third of this again, and with every piece still there more than two.
     load_bearing_letter: 0.85, // It is in the way of whatever is meant for somebody else.
-    the_warm_up: 26, // There are two of them, and one of them cannot be hit.
-    rest_of_the_act: 26,
-    the_other_host: 26,
+    the_warm_up: 38, // There are two of them, and one of them cannot be hit.
+    rest_of_the_act: 38,
+    the_other_host: 47,
   },
 });
 
