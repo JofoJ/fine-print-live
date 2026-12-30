@@ -11,6 +11,8 @@ const PLANTED = '#7dffb0';
 const LEANING = '#d8c7a4';
 const LINK = '#e07ad8';
 const TIDE = '#5cb8ff';
+/** What the wheel has given: a blast, Health, MP or time. */
+const PRIZE_COLORS = Object.freeze({ blast: '#ff9a45', health: PLANTED, mp: '#6aa8ff', time: '#f4eedd' });
 const STAND_RADIUS = 0.78;
 const MOST_LINKS = 12;
 /** How quickly somebody grows or shrinks to the size they are. */
@@ -41,6 +43,9 @@ export class OddPerkView {
       this.tides.push({ mesh, age: 0, radius });
     });
     game.events.on('undone', ({ x, z }) => this.sparks(x, 1, z, { color: PLANTED, count: 14 }));
+    game.events.on('applauded', ({ x, z }) => this.sparks(x, 1.5, z, { color: GOLD, count: 16 }));
+    game.events.on('sentBack', ({ x, z }) => this.sparks(x, 1.1, z, { color: LEANING, count: 9 }));
+    game.events.on('wheelWon', ({ prize, x, z }) => this.sparks(x, 1.7, z, { color: PRIZE_COLORS[prize], count: 12 }));
     game.events.on('castPaid', ({ x, z }) => this.sparks(x, 1.1, z, { color: GOLD, count: 9 }));
   }
 

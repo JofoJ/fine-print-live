@@ -27,6 +27,15 @@ export const ODD_RECORDS = deepFreeze({
   slow_minute: record('slow_minute', { kind: 'circle', radius: 2.8, range: 0, duration: 3, tick: 0.5 }, [{ kind: 'damage', type: 'emotional' }, { kind: 'slow', seconds: 1 }]),
   // Whoever's foot it is, it is a moment behind the hit that brought it down.
   tread: record('tread', { kind: 'circle', radius: 2.7, range: 0, delay: 0.55 }, [{ kind: 'damage', type: 'blunt' }, { kind: 'knockback', force: 4 }], { heavy: true, hitPause: 0.05, shake: 0.35 }),
+  // Where a skill was used from: nothing by itself, until whoever used it is back.
+  lap_mark: record('lap_mark', { kind: 'circle', radius: 1.1, range: 0, duration: 6, tick: 6 }, []),
+  lap_run: record('lap_run', { kind: 'circle', radius: 4.4, range: 0 }, [{ kind: 'damage', type: 'shock' }, { kind: 'knockback', force: 3 }], { shake: 0.2 }),
+  // The other half of a hit. It has the type that the hit had.
+  sent_back: record('sent_back', {
+    kind: 'projectile', speed: 17, range: 11, radius: 0.55, burst: 0, pierce: true, wall: 1.1,
+  }, [{ kind: 'damage', type: 'blunt' }, { kind: 'knockback', force: 4 }]),
+  // What a wheel gives that is not kept.
+  first_prize: record('first_prize', { kind: 'circle', radius: 3.2, range: 0, delay: 0.35 }, [{ kind: 'damage', type: 'fire' }, { kind: 'knockback', force: 3 }], { heavy: true, shake: 0.25 }),
   // What the third hit of a hammer that quakes sends along the floor: swings.js says what it deals.
   aftershock: record('aftershock', { kind: 'wave', radius: 3.4, speed: 9, width: 0.7 }, [
     { kind: 'damage', type: 'blunt' }, { kind: 'knockback', force: 2.4 },

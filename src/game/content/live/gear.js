@@ -6,6 +6,7 @@
 // its kind does. A weapon with no entry is not live.
 
 import { BACKSTAGE_ATTACKS, BACKSTAGE_WEAPONS } from './backstageGear.js';
+import { BOOKED_ATTACKS, BOOKED_WEAPONS } from './bookedGear.js';
 import { BLOCKS_ATTACKS, BLOCKS_WEAPONS } from './blocksGear.js';
 import { EARLY_ATTACKS, EARLY_WEAPONS } from './earlyArms.js';
 import { LAST_ATTACKS, LAST_WEAPONS } from './lastGear.js';
@@ -27,6 +28,7 @@ export const LIVE_GEAR = {
   ...HOLDING_WEAPONS,
   ...GLASSHOUSE_WEAPONS,
   ...KITCHEN_WEAPONS,
+  ...BOOKED_WEAPONS,
   brass_knuckles: {
     id: 'brass_knuckles',
     name: 'Knuckles, Mostly Brass',
@@ -127,6 +129,7 @@ export const WEAPON_ATTACKS = {
   ...HOLDING_ATTACKS,
   ...GLASSHOUSE_ATTACKS,
   ...KITCHEN_ATTACKS,
+  ...BOOKED_ATTACKS,
   brass_knuckles: { kind: 'fists', stat: 'brawn', power: 1.15 },
   preheated_gauntlets: { kind: 'fists', stat: 'brawn', power: 1.25 },
   dull_dagger: { kind: 'blade', stat: 'brawn', power: 1.02, pace: 0.85 },

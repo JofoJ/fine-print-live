@@ -562,6 +562,8 @@ const ODD_PERKS = {
   joined: 'let go', shares: 'let go', // monsters of a live room
   covered: 'let go', // asked anew every step
   tiny: 'let go', kept: 'let go', counted: 'let go', // seconds of being small, Health past full, and casts since the last large one: none goes with a floor
+  hitLast: 'let go', met: 'let go', clapped: 'let go', // monsters of a live room: hit last, hit at all, and hit in this moment
+  laps: 'let go', wheel: 'let go', // whether one has gone from the mark on the ground, and whose turn it is of four prizes
   school: 'let go', changed: 'let go', // which class the last skill was of, and seconds left of a bonus for another
   last: 'let go', swung: 'let go', // the last skill, and whether the swing under way has left its late cut
   owed: 'let go', // four seconds of a hit that was put off

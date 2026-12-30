@@ -171,6 +171,8 @@ export class PeopleSystem {
       floor: game.floorNumber,
       deaths: game.deaths,
       fell: game.deaths - this.came.deaths,
+      sideOf: (act) => game.billing?.places.find((place) => place.act === act)?.by ?? null,
+      actsOf: (side) => (game.billing?.places ?? []).filter(({ by }) => by === side).length,
       lamps: (game.growth?.lamps ?? []).filter(({ lit }) => lit).length,
       company: game.contestants.length > 1,
       race: sheet.race,

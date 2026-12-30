@@ -32,11 +32,11 @@ const HARMLESS_COLOR = '#dff4ff';
 /** What a contestant leaves on the floor lies under every warning, and under the mark round whoever is aimed at. */
 const UNDER = 1.5;
 
-/** The Line Cook is white steel, and half of what it does is fire: that half is drawn as fire. */
-const OWN_COLORS = Object.freeze({ sear: '#ff9a45', stoke: '#ff9a45', small_flaming_sword: '#ffb35c' });
+/** The Line Cook is white steel, and half of what it does is fire: that half is drawn as fire. A mark to come back to deals nothing, and is gold. */
+const OWN_COLORS = Object.freeze({ sear: '#ff9a45', stoke: '#ff9a45', lap_mark: '#ffd84a', small_flaming_sword: '#ffb35c' });
 
 /** What a contestant leaves wherever it goes, as a share of how strongly ground is drawn: it lies there in most of a fight, and must not cover one. */
-const FAINT = Object.freeze({ slow_minute: 0.4, tread: 0.5 });
+const FAINT = Object.freeze({ slow_minute: 0.4, tread: 0.5, first_prize: 0.6 });
 
 /** What a monster spills that neither hurts nor wets anybody. */
 const SPILL_COLORS = Object.freeze({ spilled_ink: '#5a5ae0' });

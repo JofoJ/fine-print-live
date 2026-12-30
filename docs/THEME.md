@@ -75,6 +75,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 12 | Holding Over | Lesser Haven again. The lease ran out and nobody left; the towns have put the show's machines to work, and a Receiver has been appointed | Movers, polite and with paperwork (Floor 9's until its own are in). Mini-boss: the Second-in-Possession. Boss: the Receiver. |
 | 13 | The Glasshouse | The garden of a starship, the *Long Way Round*, four hundred years out and lit by whichever lamps still are | Plants grown past what was meant, and what was built to tend them: a snapdragon at full size, a bulb that is late, a robot that saves electricity. Mini-boss: the Head Gardener. Boss: the Perennial, who dies and comes up again. |
 | 14 | The Giant's Kitchen | The worktop of somebody very large, who is getting dinner and has not noticed the show | What lives on a worktop, and dinner. The Cook herself is no monster: she looks in, and puts things back. Mini-boss: the Mouse in Residence. Boss: the Second Helping. |
+| 15 | Double Booked | Lesser Haven by night. Another show, No Strings, has come down in the Far Field, and both have booked the village's acts | What No Strings have with them, all of it delighted. Nobody signs a thing, and nobody can say where anybody is. Mini-boss: the Warm-Up. Boss: the Other Host. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -538,6 +539,18 @@ where the detail lives.
 - 2026-12-26. The giant Cook is never explained and never wicked. She says one thing, "There you are.",
   which is the last thing on the floor and the same whatever was done. Nobody quotes her: she
   hums, and has not said a word since. What the family gives for its crumb is Pride, Justified. Claude's calls.
+- 2026-12-26. Floor 15's gear is prizes, each something a person wins and has no idea what to do with: a
+  Crown, Runner-Up's, a Tiara, Miss Multiverse, Boots, Victory Lap, a Goldfish, Immortal, Applause, Canned, a
+  Wheel, Always Wins, and Scissors, Ceremonial. None of it is of the Haven or of either show. Claude's calls.
+- 2026-12-26. Two more are met in Lesser Haven on Floor 15: the Sweeper, Still At It, who has swept round the
+  landing light for nineteen years, and Jubilee, Getting Some Air, who is one of No Strings and has begun to
+  wonder. The Sweeper's sister, Linnet, went along with No Strings the last time. Pim is fourteen by Pim's own
+  count, goes by Pim, Having Fourteen, and is drawn that old. Claude's calls.
+- 2026-12-26. No Strings are kind and mean it. What is the matter with them is only that nothing is written
+  down, so nobody can say where anybody is. Wren of the post asks whoever is asked first whether to go with
+  them. Go, stay and "that is not for me to say" are all right, get the same present, and are kept for Floor
+  18; no fight is easier or harder for any of them. Clause is right for once, and does not like how it sounds.
+  Claude's calls.
 - 2026-12-27. More viewers than a fight would draw by itself is a Full House. The perks
   of the milestones from 10,000 subscribers up are television and theater with magic in
   it, as the show supplies them: Roar of the Crowd, Merch Golem, Stunt Insurance,
