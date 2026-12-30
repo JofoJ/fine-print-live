@@ -7,6 +7,7 @@ import { houseOf } from './house.js';
 import { tickPace } from './pace.js';
 import { pullOf, strikeOf } from './perkFactors.js';
 import { canReach, moverOf } from './shapes.js';
+import { BALLOON } from './content/live/monsterTuning.js';
 import {
   DAMAGE_TYPES, KEPT_BY_CLEANSE, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, takenFactor,
   tickStatuses, typeFactor,
@@ -293,6 +294,7 @@ export class CombatSystem {
       type = source.charged;
       source.charged = null;
     }
+    if (target.balloon > 0) knockback *= BALLOON.thrown;
     const direction = this.#pushDirection(target, source, x, z);
     const result = {
       targetId: target.id,

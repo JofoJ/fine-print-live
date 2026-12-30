@@ -231,6 +231,19 @@ export class MonsterView {
     return true;
   }
 
+  /** He has had a wonderful time. He bows, and bows again, waves, and goes up in the light he came down in. */
+  #seeOff({ root, body, arm, material }, since) {
+    if (since >= BOSS_FALLS) return false;
+    const up = ease((since - BURST_AT) / (BOSS_FALLS - BURST_AT));
+    body.rotation.set(since < BURST_AT * 0.75 ? 0.62 * Math.abs(Math.sin((since / (BURST_AT * 0.75)) * Math.PI * 2)) : 0, 0, 0);
+    body.position.y = 7 * up * up;
+    if (arm) arm.rotation.x = since < BURST_AT * 0.75 ? ARM_REST : -2.7 + 0.35 * Math.sin(since * 26);
+    root.scale.set(1 - 0.5 * up, 1, 1 - 0.5 * up);
+    material.emissive.set(0xfff1c0);
+    material.emissiveIntensity = 0.45 * up;
+    return true;
+  }
+
   /** Over it goes, the way the last blow went, and away. False once it is gone. */
   #fall({ root, body, arm, folded, material, recoil, flash }, since) {
     const p = since / FALL_SECONDS;
@@ -299,7 +312,7 @@ export class MonsterView {
       else view.died ??= time;
       // The blow that killed it is still throwing it.
       if (!enemy.alive) view.root.position.set(enemy.x, 0, enemy.z);
-      view.root.visible = shown || (!hidden && (view.boss ? this.#give(view, time - view.died) : this.#fall(view, time - view.died)));
+      view.root.visible = shown || (!hidden && (LIVE_MONSTERS[enemy.kind].hosts ? this.#seeOff(view, time - view.died) : view.boss ? this.#give(view, time - view.died) : this.#fall(view, time - view.died)));
       if (!shown) continue;
       this.#pose(view, enemy, time);
       this.drawn += 1;

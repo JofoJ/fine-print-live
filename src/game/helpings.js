@@ -21,6 +21,7 @@
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { bringUp, putUnder } from './perennial.js';
 import { canReach, pointAhead } from './shapes.js';
+import { propsNear, strikeProp } from './stageProps.js';
 import { isItsGround } from './strays.js';
 
 /** How big a piece is. */
@@ -103,19 +104,26 @@ export const hearHelpings = ({ ctx, enemies }) => ({
 
 // ---- Clearing up -----------------------------------------------------------------
 
-/** The pieces that a blow of a contestant's side could reach, wherever they lie, each as { x, z, radius, piece, of }. */
+/** The pieces that a blow of a contestant's side could reach, wherever they lie, each as { x, z, radius, piece, of }, and the props of stageProps.js, each with its `prop`. */
 export function piecesFor(combat, hits, source) {
   if (source?.side !== 'contestant' || (hits !== 'foes' && hits !== 'all')) return [];
   const found = [];
-  for (const { id, alive, cloth } of combat.targets.values()) {
+  for (const target of combat.targets.values()) {
+    const { id, alive, cloth } = target;
+    if (alive && !target.held) found.push(...propsNear(target));
     if (alive && cloth) for (const piece of cloth) found.push({ x: piece.x, z: piece.z, radius: PIECE_RADIUS, side: 'monster', piece: piece.id, of: id });
   }
   return found;
 }
 
 /** A blow has reached a piece. It is gone if that would have hurt anybody. Always null: it is nobody that was hit. */
-export function clearPiece({ combat, events }, { source, target, effects }) {
+export function clearPiece(ctx, { source, target, effects }) {
+  const { combat, events } = ctx;
   const enemy = combat.targets.get(target.of);
+  if (target.prop) {
+    if (effects.some(({ kind }) => kind === 'damage')) strikeProp(ctx, enemy, target, source);
+    return null;
+  }
   const at = effects.some(({ kind }) => kind === 'damage') ? enemy?.cloth.findIndex(({ id }) => id === target.piece) ?? -1 : -1;
   if (at < 0) return null;
   enemy.cloth.splice(at, 1);

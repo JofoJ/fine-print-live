@@ -2,6 +2,7 @@
 // draws these areas and the bot steps out of them, so both know what a player knows.
 
 import { HELPING, moveOf } from './content/live/monsters.js';
+import { legsOf } from './noStrings.js';
 import { inArc, inCircle, inLine, linesOf, marksOf, pointAhead, stripOf } from './shapes.js';
 
 /** The move a monster is making or made last, with the shape it has borrowed for it, or null. */
@@ -45,6 +46,8 @@ function areasOf(move, enemy) {
       return linesOf(shape, enemy, facing, aim).map((line) => ({ kind: 'strip', ...line }));
     case 'charge':
       return [{ kind: 'strip', x, z, facing, length: shape.distance + shape.width / 2, width: shape.width }];
+    case 'dance': // Every leg of it from the first, and as it runs what is left of them.
+      return Array.isArray(enemy.fit) ? legsOf(shape, enemy.fit, enemy.charge?.leg ?? 0).map((leg) => ({ kind: 'strip', ...leg })) : [];
     case 'loop': {
       const { radius, ...centre } = loopOf(shape, enemy, aim);
       return [{ kind: 'donut', band: true, ...centre, inner: radius - shape.width / 2, radius: radius + shape.width / 2 }];
@@ -95,11 +98,11 @@ export function risingOf({ fallen = [] }) {
   return fallen.map(({ x, z, left, of }) => ({ kind: 'disc', helps: true, x, z, radius: 0.6, progress: 1 - left / of }));
 }
 
-/** The strips that are turning round a monster now, which hurt whoever they reach, or the ground under one that whirls. */
+/** The strips that are turning round a monster now, which hurt whoever they reach, the ground under one that whirls, or what is left of a dance. */
 export function sweepsOf(enemy) {
   const whirl = enemy.state === 'swing' && enemy.charge?.round !== undefined ? moveNow(enemy) : null;
   if (whirl) return [{ kind: 'disc', x: enemy.x, z: enemy.z, radius: whirl.shape.width / 2 }];
-  const move = enemy.state === 'swing' && enemy.sweep ? moveNow(enemy) : null;
+  const move = enemy.state === 'swing' && (enemy.sweep || enemy.charge?.leg !== undefined) ? moveNow(enemy) : null;
   return move ? areasOf(move, enemy) : [];
 }
 

@@ -18,6 +18,8 @@ export const ring = (inner, outer, more) => ({ kind: 'circle', range: 0, radius:
 export const loop = (least, most, width, speed, more) => ({ kind: 'loop', least, most, width, speed, ...more });
 /** Runs round itself `turns` times, wider each time, from `least` to `most` metres out, and is `dizzy` for so many seconds after it. */
 export const whirl = (least, most, width, speed, turns, dizzy) => ({ kind: 'whirl', least, most, width, speed, turns, dizzy });
+/** Goes `legs` straight ways one after another, each past where its foe stood as the first was drawn: noStrings.js. */
+export const dance = (legs, length, width, speed) => ({ kind: 'dance', legs, length, width, speed });
 /** Strips out of itself, one for each of `angles`, that turn at `turn` radians a second for `seconds`. */
 export const sweep = (length, width, turn, seconds, more) => ({ kind: 'sweep', length, width, turn, seconds, angles: [0], ...more });
 /** Circles on a square grid that land in turn: the even ones, then the odd ones, `beats` times in all. */
