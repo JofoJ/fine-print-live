@@ -337,7 +337,7 @@ What comes of each odd case:
 
 `billing.test.mjs` has the rule, the save, the door and the headliners; `billingRun.test.mjs` the bot from the town to the stairs in each way, a save in the middle, and two pages. Both play Holding Over with eight of its places booked (`billingHelpers.mjs`), so neither says anything about Floor 15's own map. The runs refill Health and cut the monsters', so they do not say how hard it is, nor whether to race is worth it.
 
-`billingView.js` draws it out of `game.billing` each frame: balloons round theirs, lanterns round ours, a star on the ground of an open one, a turning star over each headliner, the van, the light on a star who walks on, and the round that turns. `floorMap.js` has the same marks. `billingSights.test.mjs` asks what shows when, and not how it looks.
+`bookedView.js` draws whose each place is out of `game.billing` each frame: bare posts round an open one, lanterns and pennants round ours, a loose balloon on every post and confetti round theirs, a star on each post of a headliner, and the van in the air by the place it goes to next. It has the two lights as well (`hour`, 0 for the village's lanterns and 1 for the ship's) and the ship as it is seen over the roofs of a town, which is a picture and not where the ship is. `billingView.js` draws what is in a fight: the light on a star who walks on, and the round that turns. `floorMap.js` has marks of its own. `doubleBookedFloor.test.mjs` and `billingSights.test.mjs` ask what shows when, and not how it looks.
 
 ### The rings of the Hob
 

@@ -31,6 +31,7 @@ import { Glimpses, lookOfRoom } from './render/glimpse.js';
 import { GravityView } from './render/gravityView.js';
 import { CookView } from './render/cookView.js';
 import { GrowthView } from './render/growthView.js';
+import { BookedView } from './render/bookedView.js';
 import { HoldingView } from './render/holdingView.js';
 import { HallLights } from './render/hallLights.js';
 import { MonsterView } from './render/monsterView.js';
@@ -256,6 +257,7 @@ let growthView = null;
 let cookView = null;
 let possessionView = null;
 let holdingView = null;
+let bookedView = null;
 let billingView = null;
 let helpingsView = null;
 let perennialView = null;
@@ -470,6 +472,7 @@ function clearFloorView() {
   cookView.dispose();
   possessionView.dispose();
   holdingView.dispose();
+  bookedView.dispose();
   billingView.dispose();
   helpingsView.dispose();
   perennialView.dispose();
@@ -540,9 +543,9 @@ function buildDungeonView({ dungeon, layout }) {
   };
 }
 
-/** On a floor where it gets late, the light and the sky go by how late it is. */
+/** On a floor where it gets late, the light and the sky go by how late it is, and on one with two shows in it by whose light it is. */
 function showHour(isNew = false) {
-  const { hour } = holdingView;
+  const { hour } = bookedView.places.length > 0 ? bookedView : holdingView;
   if (!floor.dungeon || (isNew ? hour === 0 : Math.abs(hour - shownHour) < 0.004)) {
     if (isNew) shownHour = 0;
     return;
@@ -600,7 +603,8 @@ function showFloor() {
   holdingView = new HoldingView({
     scene: pipeline.scene, dungeon: floor.dungeon, holding: game.holding, stations: floorView.stations, materials, isHidden, events: game.events,
   });
-  billingView = new BillingView({ scene: pipeline.scene, dungeon: floor.dungeon, billing: game.billing, isHidden });
+  bookedView = new BookedView({ scene: pipeline.scene, dungeon: floor.dungeon, billing: game.billing, materials, isHidden });
+  billingView = new BillingView({ scene: pipeline.scene, billing: game.billing });
   showHour(true);
   walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
   turfView = new TurfView({ scene: pipeline.scene, turf: game.turf, dungeon: floor.dungeon, doors: floor.interactables.doors, stations: floorView.stations });
@@ -1361,6 +1365,7 @@ function frame(now) {
   safely('cookView', () => cookView.sync({ game, enemies: floor.enemies.enemies }, seconds));
   safely('possessionView', () => possessionView.sync({ contestants: game.contestants, enemies: floor.enemies.enemies }, seconds));
   safely('holdingView', () => holdingView.sync(game.holding, { bodies: game.contestants.map(({ body: each }) => each), pointScale: pipeline.targetHeight / pipeline.isoCamera.viewHeight }, seconds, dt));
+  safely('bookedView', () => bookedView.sync(game.billing, { at: game.local().body, focus: cameraFollow.current }, seconds, dt));
   safely('billingView', () => billingView.sync(game.billing, floor.enemies.enemies, seconds));
   safely('helpingsView', () => helpingsView.sync({ enemies: floor.enemies.enemies }, seconds));
   safely('perennialView', () => perennialView.sync({ enemies: floor.enemies.enemies }, seconds));

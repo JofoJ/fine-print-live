@@ -20,4 +20,5 @@ export const LIVE_SHOPS = {
   12: shop(12, ['beaming_crook', 'last_word', 'moon_hammer', 'swung_shield', 'starweave_robe']),
   13: shop(13, ['last_word', 'folding_sunrise', 'overdue_comeuppance', 'gladiator_harness', 'prophecy_chip']),
   14: shop(14, ['moon_hammer', 'eleven_pound_grudge', 'full_weight_rumor', 'swung_shield', 'starweave_robe']),
+  15: shop(15, ['beaming_crook', 'last_word', 'comet_mallet', 'holo_crown', 'gladiator_harness']),
 };

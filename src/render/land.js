@@ -67,7 +67,14 @@ export function paintLand(world, view) {
     }, soft);
   });
 
-  for (const patch of world.patches) (patch.rx ? oval : rect)(patch.kind, patch);
+  /** Mown round and round something, as far out as `rings` metres, in turns of `wide` metres. */
+  const mown = (channel, { x, z, rings, wide: turn }) => lay(channel, { x: x - rings, z: z - rings, width: rings * 2, depth: rings * 2 }, (px, pz) => {
+    const from = Math.hypot(px - x, pz - z);
+    const at = from % (turn * 2);
+    return from > rings ? -turn : at < turn ? Math.min(at, turn - at) : -Math.min(at - turn, turn * 2 - at);
+  }, 0.5);
+
+  for (const patch of world.patches) (patch.rings ? mown : patch.rx ? oval : rect)(patch.kind, patch);
   for (const { kind, points, half } of world.roads) line(kind, points, half - 0.1);
   for (const river of world.rivers) line('water', river.points, river.half + 0.15, 0.6);
   for (const wood of world.woods) oval('wood', { ...wood, rx: wood.rx + 0.8, rz: wood.rz + 0.8 });

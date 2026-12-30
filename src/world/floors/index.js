@@ -1,9 +1,10 @@
 // The floors of the show, by number. Each is drawn by hand in a file of its own.
 
-import { ARCHIVE_THEME, BACKSTAGE_THEME, BLOCKS_THEME, DEPARTURES_THEME, ESTATE_THEME, EVICTION_THEME, FAIR_THEME, GLASSHOUSE_THEME, HOLDING_THEME, KITCHEN_THEME, LIDO_THEME, LOW_ORBIT_THEME, OFFICE_THEME, UNDERTOW_THEME } from '../themes.js';
+import { ARCHIVE_THEME, BACKSTAGE_THEME, BLOCKS_THEME, BOOKED_THEME, DEPARTURES_THEME, ESTATE_THEME, EVICTION_THEME, FAIR_THEME, GLASSHOUSE_THEME, HOLDING_THEME, KITCHEN_THEME, LIDO_THEME, LOW_ORBIT_THEME, OFFICE_THEME, UNDERTOW_THEME } from '../themes.js';
 import { buildArchive } from './archive.js';
 import { buildBackstage } from './backstage.js';
 import { buildDepartures } from './departures.js';
+import { buildDoubleBooked } from './doubleBooked.js';
 import { buildFairgrounds } from './fairgrounds.js';
 import { buildHoldingOver } from './holdingOver.js';
 import { buildLesserHavenAgain } from './lesserHavenAgain.js';
@@ -36,4 +37,5 @@ export const FLOORS = Object.freeze({
   12: Object.freeze({ number: 12, name: 'Holding Over', place: 'Lesser Haven', build: buildHoldingOver, theme: HOLDING_THEME, shop: 12, gearFloor: 12, fair: true }),
   13: Object.freeze({ number: 13, name: 'The Glasshouse', build: buildTheGlasshouse, theme: GLASSHOUSE_THEME, shop: 13, gearFloor: 13, fair: true }),
   14: Object.freeze({ number: 14, name: 'The Giant\'s Kitchen', build: buildTheGiantsKitchen, theme: KITCHEN_THEME, shop: 14, gearFloor: 14, fair: true }),
+  15: Object.freeze({ number: 15, name: 'Double Booked', place: 'Lesser Haven', build: buildDoubleBooked, theme: BOOKED_THEME, shop: 15, gearFloor: 15, fair: true }),
 });

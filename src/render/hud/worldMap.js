@@ -16,11 +16,11 @@ const ROADS = Object.freeze({ dirt: '#a08664', cobble: '#a9a4b4' });
 const ROOFS = Object.freeze({
   inn: '#8c4a42', shop: '#4c628e', stone: '#b8b2aa', cottage: '#76503f', pavilion: '#7a64c0', aid: '#58b08c', barn: '#a23c38',
   estateWall: '#e6ddcc', gateTower: '#e6ddcc', wizardHouse: '#5a4a9c', clubhouse: '#4c5e54', office: '#5a6080', chapel: '#5a5468', shack: '#8a8f98',
-  flats: '#c49a4c', cases: '#4c5a78', rig: '#a85444', gantry: '#8a6a48',
+  flats: '#c49a4c', cases: '#4c5a78', rig: '#a85444', gantry: '#8a6a48', keepHouse: '#6a3a9c', softShip: '#f07ab4',
 });
 /** The roof of an indoor room, by its style, and how far it goes up to a ridge. */
-const COVERS = Object.freeze({ funhouse: ['#7a64c0', 0], castle: ['#cfc4b0', 0], crypt: ['#7c8078', 0], hall: ['#6a3a9c', 3] });
-const FLAT = Object.freeze(['stone', 'estateWall', 'gateTower', 'office', 'shack', 'cases', 'gantry']);
+const COVERS = Object.freeze({ funhouse: ['#7a64c0', 0], castle: ['#cfc4b0', 0], crypt: ['#7c8078', 0], hall: ['#6a3a9c', 3], wing: ['#fff0ea', 0] });
+const FLAT = Object.freeze(['stone', 'estateWall', 'gateTower', 'office', 'shack', 'cases', 'gantry', 'softShip']);
 
 /** The land under the map, as { canvas, scale, x, y }: a point `p` of `toMap` is at `p * scale + { x, y }` on it. */
 export function paintWorldMap(dungeon) {
@@ -47,9 +47,18 @@ export function paintWorldMap(dungeon) {
     ctx.fillStyle = i % 2 ? 'rgba(74, 122, 92, 0.35)' : 'rgba(16, 34, 38, 0.4)';
     ctx.fillRect(rng.float(x0, x1), rng.float(z0, z1), rng.float(0.2, 0.9), 0.25);
   }
-  for (const { kind, x, z, width: wide, depth: deep, rx, rz } of world.patches) {
+  for (const { kind, x, z, width: wide, depth: deep, rx, rz, rings } of world.patches) {
     ctx.fillStyle = PATCHES[kind];
     ctx.beginPath();
+    if (rings) {
+      [ctx.strokeStyle, ctx.lineWidth] = [PATCHES[kind], wide];
+      for (let from = wide / 2; from < rings; from += wide * 2) {
+        ctx.moveTo(x + from, z);
+        ctx.ellipse(x, z, from, from, 0, 0, Math.PI * 2);
+      }
+      ctx.stroke();
+      continue;
+    }
     if (rx) ctx.ellipse(x, z, rx, rz, 0, 0, Math.PI * 2);
     else ctx.roundRect(x, z, wide, deep, 1);
     ctx.fill();

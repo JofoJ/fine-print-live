@@ -4,7 +4,7 @@
 // its rails, and a crew on the deck below, more of whom come out as more of it is won. Undertow
 // has small crabs, and a roof that has never been seen to. Low Orbit has round things with one eye
 // that were sent to help the crew, and those of its socks that Sock Recovery has not found. The lanes of
-// Holding Over have hens and sheep, which are villageLife.js's. The Glasshouse drips, and has motes that shine: glasshouseLife.js.
+// Holding Over and Double Booked have hens and sheep, which are villageLife.js's. The Glasshouse drips, and has motes that shine: glasshouseLife.js.
 // The Giant's Kitchen has steam, and flour in the light: kitchenLife.js.
 
 import * as THREE from 'three';
@@ -517,7 +517,7 @@ class Socks {
 // ---- All of it ------------------------------------------------------------------------
 
 /** What lives on each look of floor. */
-const LIFE = { office: [Robots, Papers], lido: [Gulls, Crew], undertow: [Crabs, Drips], orbit: [Helpers, Socks], holding: villageLife(takenTiles), glasshouse: [Drips, ...gardenLife], kitchen: kitchenLife };
+const LIFE = { office: [Robots, Papers], lido: [Gulls, Crew], undertow: [Crabs, Drips], orbit: [Helpers, Socks], holding: villageLife(takenTiles), booked: villageLife(takenTiles), glasshouse: [Drips, ...gardenLife], kitchen: kitchenLife };
 
 export class FloorLife {
   /** `onDeck` is the tiles of a ship's lower deck that something stands on. */

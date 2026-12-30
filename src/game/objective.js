@@ -94,7 +94,8 @@ function deskFor(interactables, contestantId) {
 export function objectiveFacts(sim, contestantId = sim.game.localId) {
   const { game, floor, rooms, pickups } = sim;
   const { dungeon, interactables, enemies } = floor;
-  const shut = sim.shortcuts?.shortcuts.find(({ roomId, open }) => roomId !== undefined && !open) ?? null;
+  // What is round the last room opens with the key room, and is nothing to count.
+  const shut = sim.shortcuts?.shortcuts.find(({ roomId, open }) => roomId !== undefined && roomId !== dungeon.exitRoomId && !open) ?? null;
   return {
     season: game.season && { backstage: Boolean(game.season.backstage), goal: rooms.rooms[0].goal && { ...rooms.rooms[0].goal }, reward: { ...game.season.contract.reward }, contracts: game.season.contracts.map(({ reward }) => ({ ...reward })), choosing: deskFor(interactables, contestantId) },
     playing: game.gameState === 'playing' && !game.sandbox && Boolean(dungeon),

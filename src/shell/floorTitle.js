@@ -22,6 +22,7 @@ const FEET = Object.freeze({
   12: 'The lease has ended. Nobody has left.',
   13: 'Please keep to the path. There was a path.',
   14: 'Dinner is at eight. You are early.',
+  15: 'Two shows, one village. Clause had it first.',
 });
 
 export function createFloorTitle(parent) {

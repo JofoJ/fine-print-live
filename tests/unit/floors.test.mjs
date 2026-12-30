@@ -57,7 +57,7 @@ eachFloor('its safe rooms have every station, and a class is signed for from Flo
   const others = dungeon.rooms.filter(({ kind, id }) => kind === 'safe' && id !== dungeon.startRoomId).map(({ id }) => id);
   assert.equal(others[0], dungeon.safeRoomId);
   for (const id of others) assert.deepEqual(stationsOf(id), [...EVERYWHERE].sort(), dungeon.rooms[id].name);
-  assert.equal(others.length, { 6: 4, 9: 4, 12: 3 }[number] ?? 1); // In the towns and by the roads of Lesser Haven.
+  assert.equal(others.length, { 6: 4, 9: 4, 12: 3, 15: 3 }[number] ?? 1); // In the towns and by the roads of Lesser Haven.
 });
 
 eachFloor('every door is two tiles wide, or the edge of open ground, and joins a corridor to its own room, and the last room has one', (_, dungeon) => {
@@ -69,7 +69,10 @@ eachFloor('every door is two tiles wide, or the edge of open ground, and joins a
     if (door.edge) assert.ok(door.width >= 1 && !dungeon.rooms[door.roomId].indoors, name);
     else assert.equal(door.width, 2, name);
   }
-  assert.equal(dungeon.doors.filter(({ roomId }) => roomId === dungeon.exitRoomId).length, 1);
+  // A last room on open ground has edges, and a permit in place of a lock.
+  const last = dungeon.doors.filter(({ roomId }) => roomId === dungeon.exitRoomId);
+  if (last[0].edge) assert.ok(dungeon.shortcuts.some(({ roomId }) => roomId === dungeon.exitRoomId));
+  else assert.equal(last.length, 1);
 });
 
 eachFloor('every room, crate, person, sign and station can be walked to, and stood beside', ({ number }) => {
@@ -124,7 +127,7 @@ eachFloor('one monster has the key, in the room of the mini-boss, and it is to t
   const sim = createSim({ seed: 'floors', floor: number });
   const { dungeon, enemies, interactables } = sim.floor;
   const keepers = [...enemies.enemies.values()].filter(({ keyGuardian }) => keyGuardian);
-  assert.deepEqual(interactables.doors.filter(({ locked }) => locked).map(({ roomId }) => roomId), [dungeon.exitRoomId]);
+  assert.deepEqual(interactables.doors.filter(({ locked }) => locked).map(({ roomId }) => roomId), dungeon.doors.some(({ roomId, edge }) => edge && roomId === dungeon.exitRoomId) ? [] : [dungeon.exitRoomId]);
   if (dungeon.keyRoomId === null) {
     assert.equal(keepers.length, 0);
     assert.ok(sim.game.turf, 'the tower of a turf war: see turf.test.mjs');

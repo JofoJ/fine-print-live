@@ -1,63 +1,23 @@
-// What is drawn of the running order, for the stand-in country of billingHelpers.mjs. It asks the shapes and what shows when. Whether
-// theirs is told from ours at a glance is for a picture to say.
+// What is drawn of the running order in a fight, for the stand-in country of billingHelpers.mjs. Whose a place is, and the van, are
+// asked in doubleBookedFloor.test.mjs.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BillingView, vanStand } from '../../src/render/billingView.js';
-import { floorAtWorld } from '../../src/world/dungeon.js';
-import { BARN, BEANS, FLOCK, KEEPSIDE, LOWER, MILL, country, nameOf, roomIdOf, stand } from './billingHelpers.mjs';
+import { BillingView } from '../../src/render/billingView.js';
+import { BARN, FLOCK, LOWER, country, roomIdOf, stand } from './billingHelpers.mjs';
 
-function viewOf(sim, { isHidden = () => false, billing = sim.game.billing } = {}) {
+function viewOf(sim, { billing = sim.game.billing } = {}) {
   const scene = new THREE.Scene();
-  const view = new BillingView({ scene, dungeon: sim.floor.dungeon, billing, isHidden });
+  const view = new BillingView({ scene, billing });
   const enemies = new Map();
-  /** What shows at a place, `seconds` into the picture. */
+  /** What shows, `seconds` into the picture. */
   const shown = (seconds, state = sim.game.billing) => {
     view.sync(state, enemies, seconds);
-    const { places, ...rest } = view.getInfo();
-    return { ...rest, places: Object.fromEntries(places.map((place, i) => [nameOf(sim, sim.game.billing.places[i].roomId), place])) };
+    return view.getInfo();
   };
   return { view, scene, shown, enemies };
 }
-
-test('a place shows whose it is, and the three headliners have a star over them whoever has them', () => {
-  const sim = country();
-  stand(sim, [[LOWER, 'ours'], [FLOCK, 'theirs']]);
-  const { places } = viewOf(sim).shown(0);
-  assert.deepEqual(places[LOWER], { theirs: false, ours: true, open: false, star: false });
-  assert.deepEqual(places[FLOCK], { theirs: true, ours: false, open: false, star: true });
-  assert.deepEqual(places[KEEPSIDE], { theirs: false, ours: false, open: true, star: false });
-  assert.deepEqual(Object.entries(places).filter(([, { star }]) => star).map(([name]) => name).sort(), [BEANS, FLOCK, MILL].sort());
-});
-
-test('nothing on the ground tells of a place that nobody has seen', () => {
-  const sim = country();
-  stand(sim, [[LOWER, 'ours'], [FLOCK, 'theirs']]);
-  const { places } = viewOf(sim, { isHidden: () => true }).shown(0);
-  for (const [name, { theirs, ours, open }] of Object.entries(places)) assert.deepEqual([theirs, ours, open], [false, false, false], name);
-});
-
-test('the van stands outside each place, with room for it, and drives from the last to the next', () => {
-  const sim = country();
-  const { dungeon } = sim.floor;
-  for (const { roomId } of sim.game.billing.places) {
-    const { x, z } = vanStand(dungeon, roomId);
-    assert.notEqual(sim.rooms.roomAt({ x, z })?.id, roomId, nameOf(sim, roomId));
-    assert.equal(floorAtWorld(dungeon, x, z)?.type, 'corridor', `${nameOf(sim, roomId)}: it stands on the land`);
-  }
-  const { shown } = viewOf(sim);
-  const [first, next] = [BARN, KEEPSIDE].map((name) => roomIdOf(sim, name));
-  const state = (to) => ({ ...sim.game.billing, van: { at: null, to } });
-  const spot = (roomId) => { const { x, z } = vanStand(dungeon, roomId); return { x, z, visible: true }; };
-  assert.deepEqual(shown(0, state(first)).van, spot(first), 'there from the start, with no drive');
-  shown(10, state(next));
-  const { van } = shown(12, state(next));
-  assert.notDeepEqual(van, spot(first));
-  assert.notDeepEqual(van, spot(next));
-  assert.deepEqual(shown(15, state(next)).van, spot(next));
-  assert.equal(shown(16, { ...sim.game.billing, van: { at: null, to: null } }).van.visible, false);
-});
 
 test('there is a light on a star who has walked on, for a while, and none on one who was there', () => {
   const sim = country();

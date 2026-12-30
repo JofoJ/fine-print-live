@@ -41,8 +41,8 @@ export function pieceAt({ variants = [], ...piece }, floor, record) {
     .reduce((now, { from, when, ...change }) => ({ ...now, ...change }), piece);
 }
 
-/** Plots that go out of the lease again, by the letter they have on a chart, and those that come back into it. */
-const LAPSING = Object.freeze({ h: Object.freeze({ from: 6, until: 9 }), c: Object.freeze({ from: 6, until: 9, again: 12 }) });
+/** Plots that go out of the lease again, by the letter they have on a chart, those that come back into it, and those that come into it after Floor 9. */
+const LAPSING = Object.freeze({ h: Object.freeze({ from: 6, until: 9 }), c: Object.freeze({ from: 6, until: 9, again: 12 }), f: Object.freeze({ from: 15 }) });
 
 /** Whether the plot a tile is in is leased on this floor. */
 export function isLeased({ leases, plot }, floor, x, z) {
@@ -206,15 +206,18 @@ function edgesOf(room, floorMap) {
  * What goes round open ground with a `permit`, as a shortcut all along its edges: it opens once so many of the
  * others are cleared, whichever they are. The boss's room is no part of the count. `among` says that some of
  * them have to be rooms that have something, as { with, needs, one, many }: on Floor 12, greens, which `holds` a town.
+ * `behind: 'key'` waits for the room of that role and no other. A room with walls has a shutter a step outside each of its doors.
  */
 function permitsOf(drawn, rooms, doors) {
   return rooms.flatMap(({ id, name }) => {
     const { permit = null } = drawn[id];
     if (!permit) return [];
-    const opensWith = rooms.filter((room) => room.kind === 'sealed' && room.role !== 'exit' && room.id !== id).map((room) => room.id);
-    if (rooms[id].indoors || opensWith.length < permit.needs) throw new Error(`${name} cannot be shut by a permit`);
-    const round = doors.filter(({ roomId }) => roomId === id).map(({ x, z, orientation, width, corridorId }) => ({ x, z, orientation, width, corridorId, edge: true }));
-    const { among, ...rest } = permit;
+    const { among, behind = null, ...rest } = permit;
+    const opensWith = rooms.filter((room) => room.kind === 'sealed' && room.role !== 'exit' && room.id !== id && (!behind || room.role === behind)).map((room) => room.id);
+    if (opensWith.length < permit.needs) throw new Error(`${name} cannot be shut by a permit`);
+    const { indoors = false } = rooms[id];
+    const round = doors.filter(({ roomId }) => roomId === id).map(({ x, z, orientation, width, corridorId, side }) => (indoors
+      ? { x: x - SIDES[side].x, z: z - SIDES[side].z, orientation, width, corridorId } : { x, z, orientation, width, corridorId, edge: true }));
     const named = among && { among: { rooms: rooms.filter((room) => room[among.with]).map((room) => room.id), needs: among.needs, one: among.one, many: among.many } };
     return [{ ...rest, ...named, name, roomId: id, opensWith, doors: round }];
   });

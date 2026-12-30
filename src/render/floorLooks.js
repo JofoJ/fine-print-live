@@ -247,6 +247,24 @@ const LOOKS = Object.freeze({
       town: { edge: 'fence' },
     },
   },
+  // The same country by night, between two shows: the light is the lanterns' where the village has it, and turns pink where the ship does.
+  booked: {
+    wall: 'timberWall',
+    cap: 'timberTrim',
+    floor: 'cobbles',
+    corridor: 'gravelPath',
+    corridorEdge: 'fence',
+    rubble: ['castleWall', 'timberTrim', 'castleWall'],
+    around: { material: 'grass', y: -0.04 },
+    light: { key: 0xc4c0f0, power: 1.05 },
+    late: { key: 0xf0a4dc, power: 1.05 },
+    styles: {
+      wing: { wall: 'theaterCurtain', cap: 'saltTrim', floor: 'stageBoards', rug: { material: 'shipCarpet', by: 1.5 } },
+      open: { edge: 'fence' },
+      stage: { edge: 'fence' },
+      town: { edge: 'fence' },
+    },
+  },
   // A town that went under with its churches on. What is gold went black, and what is lit is lit by candles.
   undertow: {
     wall: 'tideWall',

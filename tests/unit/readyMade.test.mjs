@@ -83,8 +83,13 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     assert.equal(sheet.xp, 0);
 
     const door = interactables.doorInReach(body);
-    assert.ok(door, 'a door is in reach');
-    assert.ok(isBossRoom(dungeon, door.roomId));
+    // One on open ground has an edge and no door, and is walked into.
+    const edge = interactables.doors.find((each) => each.edge && each.roomId === dungeon.exitRoomId);
+    if (edge) assert.ok(interactables.doors.some((each) => isBossRoom(dungeon, each.roomId) && Math.hypot(each.x - body.x, each.z - body.z) < 2), 'its edge is at hand');
+    else {
+      assert.ok(door, 'a door is in reach');
+      assert.ok(isBossRoom(dungeon, door.roomId));
+    }
     const cleared = sim.rooms.rooms.filter(({ state }) => state === 'cleared').map(({ id }) => id);
     for (const { roomId } of enemies.enemies.values()) assert.ok(!cleared.includes(roomId), 'nobody left on the way');
     // Every room on the way can be walked through, back to where a contestant wakes.
@@ -99,9 +104,15 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     for (const other of interactables.doors) if (open.includes(other.roomId)) assert.equal(other.collider, null);
     walksBack(sim);
 
-    press(sim, 'interactPressed');
+    if (edge) {
+      const { intent } = local(sim);
+      Object.assign(intent, { moveX: Math.sin(body.facing), moveZ: Math.cos(body.facing) });
+      stepFor(sim, 0.5);
+      Object.assign(intent, { moveX: 0, moveZ: 0 });
+      assert.equal(sim.rooms.roomAt(body)?.id, dungeon.exitRoomId);
+    } else press(sim, 'interactPressed');
     stepFor(sim, 0.5);
-    assert.equal(sim.rooms.byId(dungeon.exitRoomId).state, 'hold');
+    assert.equal(sim.rooms.byId(dungeon.exitRoomId).state, edge ? 'live' : 'hold');
     assert.deepEqual(paid, []);
   });
 }
