@@ -9,8 +9,8 @@ import { createMaterialLibrary } from '../render/materials.js';
 import { createTextureLibrary } from '../render/textures.js';
 import { el } from './dom.js';
 
-const WIDTH = 220;
-const HEIGHT = 300;
+/** On New Contestant, in CSS pixels. */
+const DEFAULT_SIZE = Object.freeze({ width: 220, height: 300 });
 const TURN_SPEED = 0.6; // radians a second
 /** Three-quarters on, to the side that keeps the raised torch clear of the face and the ears. */
 const FIRST_FACING = -Math.PI / 4;
@@ -48,13 +48,15 @@ function headAndShoulders(rig) {
 }
 
 /**
+ * `width` and `height` are the canvas's, in CSS pixels; the model fills the same share of any height.
  * Null when a WebGL context cannot be made. Otherwise:
  *   canvas                         shows the model once it is in the page
- *   show({ look, race })           the model to turn; `race` is null for none picked
- *   portrait({ look, race }, size) a PNG data URL of the head and shoulders, `size` CSS pixels square
+ *   show({ look, race, wearing })  the model to turn; `race` is null for none picked. `wearing` is the
+ *                                  { sheet, derived } that dresses it, if it has a weapon or a class to show
+ *   portrait({ look, race, wearing }, size) a PNG data URL of the head and shoulders, `size` CSS pixels square
  *   dispose()                      gives everything back, the context too
  */
-export function createModelPreview() {
+export function createModelPreview({ width, height } = DEFAULT_SIZE) {
   const canvas = el('canvas', { 'aria-hidden': 'true', data: { ui: 'preview' } });
   // Asked for here because the renderer reports a refusal as an error.
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
@@ -63,7 +65,7 @@ export function createModelPreview() {
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(WIDTH, HEIGHT, false);
+  renderer.setSize(width, height, false);
 
   const textures = createTextureLibrary();
   const materials = createMaterialLibrary(textures);
@@ -74,13 +76,14 @@ export function createModelPreview() {
 
   let shown = null; // the rig on show
   let facing = FIRST_FACING;
+  let turnSpeed = TURN_SPEED;
   let request = 0;
   let lastTime = null;
   let disposed = false;
 
   function drawShown() {
     shown.update(0, 0, { facing });
-    frame(camera, { y: VIEW_MIDDLE, width: VIEW_HEIGHT * (WIDTH / HEIGHT), height: VIEW_HEIGHT });
+    frame(camera, { y: VIEW_MIDDLE, width: VIEW_HEIGHT * (width / height), height: VIEW_HEIGHT });
     renderer.render(scene, camera);
   }
 
@@ -91,7 +94,7 @@ export function createModelPreview() {
     if (lessMotion.matches) {
       facing = FIRST_FACING;
     } else {
-      facing += TURN_SPEED * Math.min(0.1, (time - (lastTime ?? time)) / 1000);
+      facing += turnSpeed * Math.min(0.1, (time - (lastTime ?? time)) / 1000);
       request = requestAnimationFrame(tick);
     }
     lastTime = time;
@@ -101,7 +104,7 @@ export function createModelPreview() {
   return {
     canvas,
 
-    show({ look, race }) {
+    show({ look, race, wearing = null }) {
       canvas.dataset.look = JSON.stringify(fullLook(look));
       canvas.dataset.race = race ?? '';
       if (shown) {
@@ -110,6 +113,7 @@ export function createModelPreview() {
         shown = new ContestantRig(materials, { look, race });
         scene.add(shown.group);
       }
+      if (wearing) shown.wear(wearing);
       if (request === 0) { // the screen has just opened, or the model stands still
         facing = FIRST_FACING;
         lastTime = null;
@@ -117,9 +121,15 @@ export function createModelPreview() {
       }
     },
 
+    /** Turn this many times as fast. */
+    spin(times) {
+      turnSpeed = TURN_SPEED * times;
+    },
+
     /** Drawn on the same canvas and read before the page can paint it; then the canvas is as it was. */
-    portrait({ look, race }, size = 96) {
+    portrait({ look, race, wearing = null }, size = 96) {
       const sitter = new ContestantRig(materials, { look, race });
+      if (wearing) sitter.wear(wearing);
       try {
         sitter.update(0, 0, { facing: 0 });
         sitter.torchArm.rotation.x = Math.PI; // lowered: held up, it hides an ear or an antenna
@@ -132,7 +142,7 @@ export function createModelPreview() {
       } finally {
         // Also when the picture failed, or the sitter would stand in every one after it.
         sitter.dispose();
-        renderer.setSize(WIDTH, HEIGHT, false);
+        renderer.setSize(width, height, false);
         if (shown) shown.group.visible = true;
         if (shown && canvas.isConnected) drawShown();
       }

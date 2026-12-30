@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 
 import { createApp } from './app.js';
 import { databasePath, openDb } from './db.js';
+import { attachPlay } from './play.js';
 
 // The file holds password hashes, so what this program makes is its owner's alone.
 process.umask(0o077);
@@ -21,6 +22,7 @@ const server = createServer((req, res) => {
   res.on('close', () => console.log(`${req.method} ${req.url.split('?')[0]} ${res.statusCode}`));
   app(req, res);
 });
+attachPlay(server);
 server.listen(Number(process.env.PORT || 8787), () => {
   console.log(`Fine Print: Live on http://localhost:${server.address().port}`);
 });

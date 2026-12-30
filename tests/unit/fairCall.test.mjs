@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { changeSheet } from '../../src/game/contestants.js';
+import { createSim } from '../../src/game/sim.js';
+import { LOOK_ROUND, createFairCall } from '../../src/shell/fairCall.js';
+import { local, stepFor } from './helpers.mjs';
+
+function arriveOn(floor) {
+  const sim = createSim({ seed: 'call', floor });
+  const screen = { free: true };
+  let opened = 0;
+  const call = createFairCall({ sim, free: () => screen.free, open: () => { opened += 1; } });
+  call.arrive();
+  return { sim, screen, opened: (seconds) => { stepFor(sim, seconds); call.sync(); return opened; } };
+}
+
+test('the Career Fair opens for an unsigned contestant, after a look round, and once', () => {
+  const { opened } = arriveOn(2);
+  assert.equal(opened(LOOK_ROUND / 2), 0);
+  assert.equal(opened(LOOK_ROUND), 1);
+  assert.equal(opened(5), 1);
+});
+
+test('it waits for the screen to be free and for the contestant to be in its room', () => {
+  const { sim, screen, opened } = arriveOn(2);
+  screen.free = false;
+  assert.equal(opened(LOOK_ROUND * 2), 0);
+  screen.free = true;
+  const { body } = local(sim);
+  const { x, z } = body;
+  const { stairs } = sim.floor.interactables;
+  body.setPosition(stairs.x, stairs.z);
+  assert.equal(opened(0.1), 0);
+  body.setPosition(x, z);
+  assert.equal(opened(0.1), 1);
+});
+
+test('it never opens on Floor 1, nor for somebody who has signed', () => {
+  assert.equal(arriveOn(1).opened(LOOK_ROUND * 2), 0);
+  const { sim, opened } = arriveOn(2);
+  changeSheet({ game: sim.game, events: sim.game.events }, local(sim), { ...local(sim).sheet, cls: 'bouncer' });
+  assert.equal(opened(LOOK_ROUND * 2), 0);
+});

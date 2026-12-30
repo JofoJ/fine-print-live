@@ -7,36 +7,71 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { CollisionWorld } from '../world/collision.js';
 import { floorAtWorld, generateDungeon, roomAtWorld } from '../world/dungeon.js';
 import { layoutFixtureRoom, layoutFloor } from '../world/floorLayout.js';
-import { buildOffice } from '../world/office.js';
+import { CLAUSES } from './content/live/clauses.js';
+import { updateHouse } from './house.js';
+import { buildChamber } from '../world/floors/chambers.js';
+import { FLOORS } from '../world/floors/index.js';
 import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
-import { AudienceSystem, createAudience } from './audience.js';
+import { AudienceSystem, createAudience, endFight } from './audience.js';
 import { installBeatTracker } from './beats.js';
+import { PLAYERS } from './botPerson.js';
+import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { cancelCast, clearCasting } from './castState.js';
+import { ClassPerks } from './classPerks.js';
 import { inLiveRoom, updateCasting } from './casting.js';
+import { runCommand } from './commands.js';
 import { CombatSystem } from './combat.js';
 import { ContestantBody } from './contestantBody.js';
-import { CLASSES, GEAR, hasId, liveRecord } from './content/index.js';
+import { CLASSES, GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
 import { changeSheet, createContestant } from './contestants.js';
 import { ATTACK_ID } from './derive.js';
+import { updateDowned } from './downed.js';
 import { EnemySystem } from './enemies.js';
 import { FieldSystem } from './fields.js';
 import { Game } from './game.js';
+import { holdPresses } from './heldPress.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
+import { resizeMonsters } from './party.js';
+import { MAX_CARRIED } from './pack.js';
+import { installParcelPrizes } from './parcels.js';
+import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
+import { installGearDrops } from './gearDrops.js';
+import { EncoreSystem } from './encore.js';
+import { GearPowers } from './gearPowers.js';
+import { watchLastItem } from './lastItem.js';
+import { PlacedSystem } from './placed.js';
 import { RoomSystem } from './rooms.js';
+import { useStation } from './safeRooms.js';
+import { isBackstage, keepArrangement, refillBackstage, useBackstage } from './backstage.js';
+import { STARTS, openWayTo, readySheet } from './readyMade.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
+import { installCrowd, updateCrowd } from './crowd.js';
+import { installDares, updateDares } from './dares.js';
+import { canPay, takePrice } from './price.js';
+import { openRematch, pickReruns, settleRun, watchRun } from './afterRun.js';
+import { newFile, readFile } from './seasonFile.js';
+import { GUESTS, LEAVE_SECONDS, SEASON_STOPS, drawBackstage, drawSeason, nextRoom, roomOf, seasonSheet, spendPoints } from './season.js';
+import { installSeasonRewards } from './seasonRewards.js';
 import { SKILLS } from './skills.js';
+import { SponsorSystem } from './sponsors.js';
+import { standInFor } from './standIns.js';
+import { updateTerm } from './term.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 
-const LOCAL_ID = 'c1';
+/** The id of the contestant at each place in the list, from 0. */
+const idAt = (index) => `c${index + 1}`;
 /** The highest level a contestant may be given. */
 export const MAX_LEVEL = 50;
 const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
+/** In a season it is only a beat before the results card, which waits. */
+const RUN_LOST_SECONDS = 1.8;
+const START_APART = 1.2;
 const SANDBOX_MP_PER_SECOND = 6;
 const SANDBOX_LOADOUT = Object.freeze(['hot_coffee', 'localized_weather', 'extension_cord', 'stapler']);
 
@@ -85,14 +120,23 @@ function buildNavGrid(collision, bounds, dungeon) {
   for (let iz = 0; iz < navGrid.rows; iz += 1) {
     for (let ix = 0; ix < navGrid.cols; ix += 1) {
       const center = navGrid.cellToWorld(ix, iz);
-      if (!floorAtWorld(dungeon, center.x, center.z)) navGrid.setBlocked(ix, iz, true);
+      const open = floorAtWorld(dungeon, center.x, center.z)
+        && collision.isFree(center.x, center.z, navGrid.clearance, { as: 'monster' }); // Nobody walks over low furniture.
+      if (!open) navGrid.setBlocked(ix, iz, true);
     }
   }
   return navGrid;
 }
 
-/** The floors a sim can be asked for: one made from the seed, or the drawn office. */
-const MAPS = Object.freeze({ generated: generateDungeon, office: buildOffice });
+/** What a sim can be asked for: a floor made from the seed, the show's own floors, of which the office is the first, or The Season. */
+const MAPS = Object.freeze(['generated', 'office', 'season']);
+
+/** One of the show's floors, with every monster in it one that Live can run. */
+function buildShowFloor(number, seed) {
+  const dungeon = FLOORS[number].build({ seed });
+  for (const room of dungeon.rooms) room.monsters = room.monsters.map(standInFor);
+  return dungeon;
+}
 
 /** Block the free cells around a point; returns them so they can be freed. */
 function blockNavCircle(navGrid, x, z, radius) {
@@ -156,7 +200,7 @@ function placeDummies({ start, collision, navGrid }) {
 function pickedContestant(picked) {
   if (picked === null) return { name: null, look: null, sheet: newSheet(), bare: true };
   const {
-    name, race, look, cls = null, level = 1, gear = [],
+    name, race, look, cls = null, level = 1, gear = [], sheet = {}, file = null,
   } = picked;
   const problem = checkContestantName(name) ?? (race === null ? null : checkRace(race)) ?? checkLook(look);
   if (problem) throw new TypeError(problem);
@@ -169,9 +213,16 @@ function pickedContestant(picked) {
   return {
     name: name.trim(),
     look: fullLook(look),
-    sheet: sheetAtLevel({ race, cls, level, gear: owned }),
+    sheet: readySheet(sheetAtLevel({ race, cls, level, gear: owned }), sheet),
+    file,
     bare: race === null && cls === null && level === 1 && owned.length === 0,
   };
+}
+
+/** The sheet with three of every live item that is used in a fight. */
+function withKit(sheet) {
+  const fighting = Object.values(ITEMS).filter(({ live, use }) => live && use !== 'video');
+  return { ...sheet, items: Object.fromEntries(fighting.map(({ id }) => [id, MAX_CARRIED])) };
 }
 
 /** The sheet of a sandbox's own contestant: every live skill, four of them at hand. */
@@ -184,57 +235,99 @@ function sandboxSheet(sheet) {
  * Assemble a game and load its floor.
  *
  * `seed` is required and read as text, so 12345 and '12345' are the same run.
- * `map` is 'generated' or 'office'. `fixture` loads the hand-built test room, and
+ * `floor` is the number of the floor to start on, and going down from it leads to the next.
+ * `map` is 'office' for the show's own floors, or 'generated', a floor made from the seed with
+ * nothing below it. 'season' is The Season, a run of single rooms for a contestant with a class: see
+ * season.js. Its first room pays an Addendum of `sponsor`, or of one drawn, and `term` puts a clock on it. With `backstage` it starts in
+ * the room before that, where the class, the sponsor and the Term are picked: see backstage.js. With neither given, the floor is a generated one. `fixture` loads the hand-built test room, and
  * `monsters` stands that many skeletons in it, up to four; it does nothing on a floor.
- * `ai` lets the bot play; to change that later, replace `sim.ai.enabled`. In a
+ * `foes` are kinds of live monster to stand there instead, with no dummies about.
+ * `ai` lets the bot play, and 'person' or 'firstTimer' has it play as one of them does, for measuring; to change that later, replace `sim.ai.enabled`. In a
  * `sandbox` MP refills by itself and five dummies stand about to be hit. `contestant`
  * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
- * a `level` and the `gear` it owns if it has them. A sandbox given none of race, class,
- * level and gear knows every live skill; any other contestant knows what it has earned.
+ * a `level` and the `gear` it owns if it has them, and a `sheet` of choices made already
+ * (see readyMade.js), and for a season the `file` its earlier runs left (see seasonFile.js). A sandbox given none of race, class, level and gear knows every live
+ * skill; any other contestant knows what it has earned.
+ * `startAt` is where on its first floor: 'entrance', or the door of the 'keeper' or the 'boss'.
+ * With `kit` 'all', as in every sandbox, it has three of each item that is used in a fight.
+ * For more than one, give `contestants`, a list of the same, and `local`, the place in it
+ * of the one this screen plays. The place changes no rule.
  */
 export function createSim({
-  seed, map = 'generated', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
+  seed, floor: firstFloor = null, map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
+  foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0, sponsor = null, term = false, backstage = false,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
-  if (!Object.hasOwn(MAPS, map)) throw new TypeError(`No such map: ${map}`);
+  if (!MAPS.includes(map)) throw new TypeError(`No such map: ${map}`);
+  if (firstFloor !== null && !Object.hasOwn(FLOORS, firstFloor)) throw new TypeError(`No such floor: ${firstFloor}`);
+  if (!STARTS.includes(startAt)) throw new TypeError(`No such start: ${startAt}`);
   if (!Number.isInteger(monsters) || monsters < 0 || monsters > MAX_MONSTERS) {
     throw new TypeError(`Monsters must be a whole number from 0 to ${MAX_MONSTERS}`);
   }
 
+  if (foes.length > MAX_MONSTERS || !foes.every((kind) => hasId(LIVE_MONSTERS, kind))) throw new TypeError(`No such foes: ${foes}`);
+
   const game = new Game({ seed: String(seed) });
   game.sandbox = Boolean(sandbox);
+  const cast = contestants.map(pickedContestant);
+  if (map === 'season') {
+    for (const each of cast) each.file = each.file ? readFile(each.file) : newFile();
+    const rematch = openRematch(cast);
+    game.season = backstage ? drawBackstage(game.runSeed, 1, { term, rematch }) : drawSeason(game.runSeed, 1, { sponsor, term, rematch });
+  }
   const { events } = game;
   const collision = new CollisionWorld();
   const combat = new CombatSystem({ events, game, collision });
   const fields = new FieldSystem({ combat, collision, events });
-  const rooms = new RoomSystem({ game, combat, collision, events });
+  const rooms = new RoomSystem({ game, combat, collision, events, guests: GUESTS });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
   const ctx = { game, combat, events, collision, fields, rooms };
-  const { bare, ...picked } = pickedContestant(contestant);
-  if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
-  game.addContestant(createContestant({
-    id: LOCAL_ID,
-    body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events }),
-    ...picked,
-  }));
-  game.localId = LOCAL_ID;
+  cast.forEach(({ bare, ...picked }, index) => {
+    const id = idAt(index);
+    if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
+    if (game.season && !picked.sheet.cls) throw new TypeError('A season needs a class');
+    if (game.season) picked.sheet = seasonSheet(picked.sheet, picked.file);
+    if (kit === 'all') picked.sheet = withKit(picked.sheet);
+    game.addContestant(createContestant({
+      id,
+      body: new ContestantBody({ id, collision, ctx, events }),
+      ...picked,
+    }));
+  });
+  game.localId = idAt(local);
+  game.floorNumber = firstFloor ?? 1;
 
   const pickupSeed = deriveSeed(game.runSeed, 'pickups');
   const lootSeed = deriveSeed(game.runSeed, 'loot');
-  const pickups = new PickupSystem({ events, game, seed: pickupSeed });
-  const loot = new LootSystem({ events, pickups, seed: lootSeed });
+  const pickups = new PickupSystem({ events, ctx, seed: pickupSeed });
   installBeatTracker(game);
-  const audience = new AudienceSystem({ game, rooms, events });
+  const audience = new AudienceSystem({ ctx, game, rooms, events });
+  // After the audience, which judges a clear by the Health it was won with: the pay may bring a level, and full bars.
+  const loot = new LootSystem({ events, pickups, ctx, seed: lootSeed });
+  watchLastItem(ctx);
+  const perks = new PerkRules({ game, rooms, combat, pickups, events });
+  const gearDrops = installGearDrops(ctx, { isDrawn: () => !fixture && map === 'office' });
+  installParcelPrizes(ctx);
+  const sponsors = new SponsorSystem({ ctx, audience });
+  const classPerks = new ClassPerks(ctx, { pickups });
+  const gearPowers = new GearPowers(ctx);
+  const encores = new EncoreSystem(ctx);
+  const perkSeed = deriveSeed(game.runSeed, 'perks');
+  combat.rng = new RNG(perkSeed);
 
   let floor = null;
+  const placed = new PlacedSystem({ ctx, events, collision, getNavGrid: () => floor?.navGrid ?? null });
+  ctx.placed = placed;
+  ctx.pickups = pickups;
   const ai = new AIController({
     game,
     getFloor: () => floor,
     pickups,
     collision,
     fields,
-    enabled: () => aiEnabled,
+    enabled: () => Boolean(aiEnabled),
     seed: deriveSeed(game.runSeed, 'ai'),
+    person: Object.hasOwn(PLAYERS, String(aiEnabled)) ? aiEnabled : null,
   });
   const startingMode = () => (ai.enabled() ? 'attract' : 'player');
   game.mode = startingMode();
@@ -244,31 +337,43 @@ export function createSim({
     if (!floor) return;
     floor.enemies.dispose();
     pickups.clear();
+    placed.clear();
     fields.clear();
     combat.targets.clear();
     collision.clear();
     game.hitPause = 0;
+    game.lastPause = { seconds: 0, until: 0 };
     floor = null;
   }
 
-  function placeContestants({ x, z }, facing) {
-    for (const contestant of game.contestants) {
+  /** The first stands on the spot and each other beside it, or on it too where there is no room. */
+  function besideStart(index, { x, z }) {
+    const { radius } = game.contestants[index].body;
+    const spots = [{ x: x + index * START_APART, z }, { x: x - index * START_APART, z }, { x, z: z + index * START_APART }];
+    return spots.find((spot) => collision.isFree(spot.x, spot.z, radius)) ?? { x, z };
+  }
+
+  /** Stand everyone at a start. `fill` fills their bars, as all but the next room of a season does. */
+  function placeContestants({ x, z }, facing, { fill = true } = {}) {
+    for (const [index, contestant] of game.contestants.entries()) {
       const { body, intent } = contestant;
       cancelCast(contestant);
       body.dead = false;
       body.slowed = 0;
-      body.refreshBars({ fill: true });
+      body.refreshBars({ fill });
       clearIntent(intent);
-      body.setPosition(x, z, facing);
+      const beside = index === 0 ? { x, z } : besideStart(index, { x, z });
+      body.setPosition(beside.x, beside.z, facing);
     }
   }
 
   /** Set the sandbox's dummies up; returns the id and the spot of each. */
   function spawnDummies(start, navGrid) {
-    return placeDummies({ start, collision, navGrid }).map(({ x, z, name, weak, resist }) => {
-      const { id } = combat.spawnDummy({ x, z, hp: DUMMY_HP, radius: DUMMY_RADIUS, name, weak, resist });
-      return { id, x, z };
-    });
+    return placeDummies({ start, collision, navGrid }).map(spawnDummy);
+  }
+  function spawnDummy({ x, z, name, weak, resist }) {
+    const { id } = combat.spawnDummy({ x, z, hp: DUMMY_HP, radius: DUMMY_RADIUS, name, weak, resist });
+    return { id, x, z };
   }
 
   /** Stand a dummy that has been dead long enough up again on its spot. */
@@ -279,10 +384,23 @@ export function createSim({
     }
   }
 
-  function loadFloor() {
+  /** The seed of one of this floor's generators. The first floor's are named without their number. */
+  const seedOf = (name) => deriveSeed(game.runSeed, name, ...(game.season ? ['season', game.season.run, game.season.stop]
+    : game.floorNumber === 1 ? [] : [game.floorNumber]));
+
+  function makeFloor(from) {
+    if (game.season) {
+      const { contract, contracts } = game.season;
+      return buildChamber({ arena: roomOf(game.season), monsters: contract.monsters, later: contract.later, goal: contract.goal, terms: CLAUSES[contract.clause]?.room, contracts: contracts.length, seed: from });
+    }
+    return map === 'generated' ? generateDungeon({ seed: from }) : buildShowFloor(game.floorNumber, from);
+  }
+
+  /** `next` is for the next room of a season: nobody's bars are filled, and no floor has changed. */
+  function loadFloor({ next = false } = {}) {
     disposeFloor();
-    const floorSeed = fixture ? null : deriveSeed(game.runSeed, 'floor');
-    const dungeon = fixture ? null : MAPS[map]({ seed: floorSeed });
+    const floorSeed = fixture ? null : seedOf('floor');
+    const dungeon = fixture ? null : makeFloor(floorSeed);
     const layout = fixture ? layoutFixtureRoom() : layoutFloor(dungeon);
     const plans = layout.plans ?? null;
 
@@ -305,12 +423,13 @@ export function createSim({
       game,
       dungeon,
       plans,
-      seed: deriveSeed(game.runSeed, 'enemies'),
+      seed: seedOf('enemies'),
       ctx,
     });
     enemies.populateFloor();
     if (fixture) {
-      for (const spot of ROOM_MONSTERS.slice(0, monsters)) enemies.spawnEnemy('skeleton', spot);
+      const kinds = foes.length > 0 ? foes : Array(monsters).fill('skeleton');
+      kinds.forEach((kind, i) => enemies.spawnEnemy(kind, ROOM_MONSTERS[i]));
     }
     for (const { body } of game.contestants) {
       body.onTorchSweep = (payload) => enemies.applyTorchRecoil(payload);
@@ -324,11 +443,12 @@ export function createSim({
       contestants: game.contestants,
       events,
       game,
-      seed: deriveSeed(game.runSeed, 'traps'),
+      seed: seedOf('traps'),
     });
 
     game.floorSeed = floorSeed;
     game.hasKey = false;
+    game.nextFloor = null;
     game.boss = enemies.getBossInfo();
     floor = {
       fixture,
@@ -341,18 +461,86 @@ export function createSim({
       chestCells, // chest id -> nav cells to free when it opens
       time: 0, // seconds since this floor loaded
       stairsHold: 0, // seconds spent on the stairs so far
-      dummies: game.sandbox ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
+      dummies: game.sandbox && foes.length === 0 ? spawnDummies(layout.start, navGrid) : (dungeon?.dummies ?? []).map(spawnDummy), // { id, x, z } of each there is to practise on
     };
     rooms.load({ dungeon, interactables, enemies });
-    placeContestants(layout.start, 0);
-    events.emit('floorChanged', fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id });
+    const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
+      : openWayTo(startAt, { game, rooms, floor });
+    placeContestants(start, start.facing ?? 0, { fill: !next });
+    if (next) {
+      events.emit('chamberChanged', { stop: game.season.stop + 1, floorSeed });
+      rooms.updateCrossings(game.contestants); // It is live before it is seen: they are inside.
+      return;
+    }
+    events.emit('floorChanged', {
+      floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
+    });
+  }
+
+  /**
+   * On to the next room of a season. Health, MP, cooldowns and what a perk does once a run
+   * are as they were; what lay about goes along, and what ailed anyone does not.
+   */
+  function nextChamber() {
+    pickups.takeAll(game.contestants);
+    for (const contestant of game.contestants) {
+      cancelCast(contestant);
+      combat.clearStatuses(contestant.body);
+    }
+    game.season = nextRoom(game.runSeed, game.season);
+    loadFloor({ next: true });
+  }
+
+  /** The `run`th run of the season from its first room, with the sheets they begin with and nothing of what went before. */
+  function beginRun(run, { sponsor: paying, term: timed }) {
+    game.season = { ...drawSeason(game.runSeed, run, { sponsor: paying, term: timed, rematch: openRematch(game.contestants) }), began: game.time };
+    startOver();
+  }
+
+  /** Another run, in other rooms, with the same sponsor and the Term as it was. */
+  const nextRun = () => beginRun(game.season.run + 1, { sponsor: game.season.sponsor, term: game.season.term !== null });
+
+  /** Out of Backstage, by the door of whoever pays for the first room. */
+  function goOn() {
+    const { run, contracts, leaving, backstage: picked } = game.season;
+    for (const contestant of game.contestants) keepArrangement(contestant);
+    beginRun(run, { sponsor: contracts[leaving.contract].reward.sponsor, term: picked.term });
+  }
+
+  /** The seed of a generator that starts over with each run. Each run of a season has its own. */
+  const runSeedOf = (first) => (game.season && game.season.run > 1 ? deriveSeed(first, game.season.run) : first);
+
+  /**
+   * Take everyone to the entrance of a floor. What they are and carry goes with them: the sheet,
+   * gold, items and the audience. Bars are full, and nothing of a fight is left on them.
+   */
+  function goToFloor(number) {
+    if (fixture || map !== 'office' || !Object.hasOwn(FLOORS, number)) throw new RangeError(`No floor ${number} to go to`);
+    disposeFloor();
+    game.floorNumber = Number(number);
+    game.deathCard = null;
+    game.gameState = 'playing';
+    game.mode = startingMode();
+    game.controlIdleSeconds = 0;
+    for (const contestant of game.contestants) {
+      clearCasting(contestant);
+      combat.clearStatuses(contestant.body);
+    }
+    loadFloor();
+  }
+
+  /** The run again, from the floor and the sheets it started with. */
+  function startOver() {
+    game.floorNumber = firstFloor ?? 1;
+    for (const contestant of game.contestants) changeSheet(ctx, contestant, contestant.firstSheet);
+    restartFloor();
   }
 
   /** Start the run again on the same floor, with the same drops. */
   function restartFloor() {
     disposeFloor();
     game.slain = 0;
-    game.gold = 0;
+    game.deaths = 0;
     game.deathCard = null;
     game.gameState = 'playing';
     game.mode = startingMode();
@@ -361,13 +549,16 @@ export function createSim({
       const { body } = contestant;
       clearCasting(contestant);
       contestant.audience = createAudience();
-      body.potions = 0;
+      contestant.downedBy = null;
+      changeSheet(ctx, contestant, { ...contestant.sheet, gold: game.season ? contestant.firstSheet.gold : 0 });
       combat.clearStatuses(body);
       body.setTorchTier(0);
     }
-    pickups.rng = new RNG(pickupSeed);
-    loot.rng = new RNG(lootSeed);
-    combat.shake = 0;
+    pickups.rng = new RNG(runSeedOf(pickupSeed));
+    loot.rng = new RNG(runSeedOf(lootSeed));
+    combat.rng = new RNG(runSeedOf(perkSeed));
+    combat.openings = {};
+    combat.pulled = {};
     combat.hitCount = 0;
     combat.killCount = 0;
     combat.blockedCount = 0;
@@ -375,6 +566,39 @@ export function createSim({
     combat.lastHit = null;
     loadFloor();
     events.emit('runStarted', { seed: game.runSeed });
+  }
+
+  /**
+   * After a death: everyone stands up in the safe room the floor starts from. The rooms
+   * they were fighting in are as if never opened; cleared ones stay cleared, and what
+   * lies about stays there. Carried gold and unopened Parcels are gone, and nothing else.
+   */
+  function wake() {
+    if (fixture) {
+      restartFloor();
+      return;
+    }
+    if (game.season) {
+      endRun(false);
+      return;
+    }
+    for (const { id, state } of rooms.rooms) if (state === 'live') rooms.reset(id);
+    fields.clear();
+    game.boss = floor.enemies.getBossInfo();
+    game.deathCard = null;
+    game.gameState = 'playing';
+    game.mode = startingMode();
+    game.controlIdleSeconds = 0;
+    for (const contestant of game.contestants) {
+      clearCasting(contestant);
+      contestant.downTime = 0;
+      combat.clearStatuses(contestant.body);
+      // The fight they were being watched in is over, and pays nothing.
+      endFight(contestant.audience);
+      changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0, parcels: [] });
+    }
+    placeContestants(floor.layout.start, 0);
+    events.emit('contestantsWoke', { roomId: floor.dungeon.startRoomId });
   }
 
   // ---- Events that change state ----------------------------------------------
@@ -396,17 +620,57 @@ export function createSim({
     const level = contestant.derived.skillLevels[skillId];
     if (level > before) events.emit('skillLevelUp', { id, skillId, level });
   });
-  events.on('keyDropped', ({ x, z }) => {
-    if (!game.hasKey && !pickups.key) pickups.spawnKey(x, z);
+  if (game.season) {
+    events.on('levelUp', ({ id }) => {
+      const contestant = game.contestants.find((entry) => entry.id === id);
+      changeSheet(ctx, contestant, spendPoints(contestant.sheet));
+    });
+    events.on('doorOpened', ({ doorId }) => {
+      const { way, contract } = floor.interactables.doors.find(({ id }) => id === doorId);
+      if (way !== 'out') return;
+      game.season.leaving = { seconds: LEAVE_SECONDS, contract };
+      if (contract === null) return;
+      takePrice(ctx, game.season.contracts[contract].price);
+      events.emit('contractSigned', { contract });
+    });
+    watchRun(ctx);
+    installCrowd(ctx);
+    installDares(ctx); // Before the pay, which one that is met may better.
+    installSeasonRewards(ctx); // After what the monsters in the room were worth.
+  }
+  events.on('stationUsed', ({ id, station, cls }) => {
+    const contestant = game.contestants.find((each) => each.id === id);
+    if (isBackstage(game)) useBackstage(ctx, contestant, { station, cls });
+    else useStation(ctx, contestant, station);
   });
-  events.on('contestantDied', ({ id }) => {
-    cancelCast(game.contestants.find((contestant) => contestant.id === id));
+  events.on('contestantLeft', () => {
+    const count = game.contestants.length;
+    resizeMonsters(floor.enemies.enemies.values(), count + 1, count);
+  });
+  /** Bring up the death card, if everyone is down. `x` and `z` are where the last one fell. */
+  function endIfAllDown({ x, z }) {
     if (game.gameState !== 'playing' || game.contestants.some(({ body }) => !body.dead)) return;
+    const seconds = game.season ? RUN_LOST_SECONDS : DEATH_CARD_SECONDS;
     game.gameState = 'deathCard';
     game.mode = startingMode();
     game.controlIdleSeconds = 0;
-    game.deathCard = { slain: game.slain, timeLeft: DEATH_CARD_SECONDS, total: DEATH_CARD_SECONDS };
+    game.deaths += 1;
+    game.deathCard = {
+      slain: game.slain,
+      roomId: rooms.roomAt({ x, z })?.id ?? null,
+      lost: Object.fromEntries(game.contestants.map((contestant) => [contestant.id, contestant.sheet.gold])),
+      timeLeft: seconds,
+      total: seconds,
+    };
     for (const { intent } of game.contestants) clearIntent(intent);
+  }
+  events.on('contestantDied', ({ id, x, z }) => {
+    cancelCast(game.contestants.find((contestant) => contestant.id === id));
+    endIfAllDown({ x, z });
+  });
+  // The one who left may have been the last one standing.
+  events.on('contestantLeft', () => {
+    if (game.contestants.length > 0) endIfAllDown(game.contestants[0].body);
   });
 
   // ---- Fixed-step systems, in the order they run -----------------------------
@@ -422,7 +686,12 @@ export function createSim({
 
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
+    updateHouse(ctx);
+    for (const contestant of game.contestants) holdPresses(contestant, dt);
+    encores.update(dt); // First, as an act that has the body lets nothing be cast.
     updateCasting(ctx, game.contestants, dt);
+    classPerks.update(dt);
+    gearPowers.update(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -431,16 +700,20 @@ export function createSim({
       body.update(dt, time, intent);
       if (game.sandbox && body.alive) body.mp = Math.min(body.maxMp, body.mp + SANDBOX_MP_PER_SECOND * dt);
     }
+    if (isBackstage(game)) refillBackstage(game.contestants, dt);
   });
 
-  game.addSystem(() => {
+  game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
-    rooms.updateCrossings(game.contestants);
+    rooms.updateCrossings(game.contestants, dt);
+    // Once the rooms know who has walked in: what is asked for on that step is asked for in a live room.
+    for (const contestant of game.contestants) runCommand(ctx, contestant);
   });
 
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     fields.update(dt, ctx);
+    placed.update(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -478,8 +751,14 @@ export function createSim({
   });
 
   // After everything that can kill a monster, so a room clears on that step.
-  game.addSystem(() => {
-    if (game.gameState === 'playing') rooms.updateClears(game.contestants);
+  game.addSystem((dt) => {
+    if (game.gameState === 'playing') {
+      updateTerm(ctx, dt);
+      updateCrowd(ctx, dt); // Whoever it sends in is there before the room could clear.
+      updateDares(ctx, dt);
+      rooms.updateClears(game.contestants, dt);
+      updateDowned(ctx, game.contestants, dt);
+    }
     // The rooms with nothing in them to fight, safe ones included.
     game.clearedRooms = rooms.rooms
       .filter(({ state }) => state === 'safe' || state === 'cleared')
@@ -489,6 +768,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     audience.update(dt);
+    sponsors.update(dt);
   });
 
   // Only while playing: gold is final once floorCleared has reported it.
@@ -502,32 +782,72 @@ export function createSim({
     floor.interactables.update(dt, game.contestants, {
       hasKey: game.hasKey,
       stairsOpen: rooms.byId(floor.dungeon?.exitRoomId)?.state === 'cleared',
+      maySign: (contract) => game.contestants.every((each) => each.body.dead || canPay(game.season.contracts[contract]?.price ?? null, each)),
     });
 
     // Standing on the stairs ends the floor after a short, readable beat.
     if (floor.interactables.stairs?.inside) {
       floor.stairsHold += dt;
       if (floor.stairsHold >= STAIRS_HOLD_SECONDS) {
-        game.gameState = 'results';
-        for (const { intent } of game.contestants) clearIntent(intent);
-        events.emit('floorCleared', { floorSeed: game.floorSeed, gold: game.gold, slain: game.slain });
+        endFloor(map === 'office' && FLOORS[game.floorNumber + 1] ? game.floorNumber + 1 : null);
       }
     } else {
       floor.stairsHold = 0;
     }
   });
 
+  /** A run of the season is over, one way or the other. The results card says which, and waits. */
+  function endRun(won) {
+    const earned = settleRun(game, won);
+    game.season = { ...game.season, leaving: null, over: { won, seconds: game.time - game.season.began, earned } };
+    game.deathCard = null;
+    events.emit('runEnded', { won });
+    if (won) {
+      endFloor(null);
+      return;
+    }
+    game.gameState = 'results';
+    game.nextFloor = null;
+    for (const { intent } of game.contestants) clearIntent(intent);
+  }
+
+  /** The floor is over: say what comes next, or that nothing does. */
+  function endFloor(nextFloor) {
+    game.gameState = 'results';
+    for (const { intent } of game.contestants) clearIntent(intent);
+    game.nextFloor = nextFloor;
+    events.emit('floorCleared', { floor: game.floorNumber, nextFloor, floorSeed: game.floorSeed, slain: game.slain });
+  }
+
+  // Through the way out: into the next room of the season, or past the last of them.
+  if (game.season) {
+    game.addSystem((dt) => {
+      const { season } = game;
+      if (game.gameState !== 'playing' || season.leaving === null) return;
+      season.leaving.seconds -= dt;
+      if (season.leaving.seconds > EPSILON) return;
+      if (season.backstage) goOn();
+      else if (season.stop + 1 < SEASON_STOPS) nextChamber();
+      else endRun(true);
+    });
+  }
+
   // The results card waits for anyone to press interact. The press that is held
   // as the floor ends does not count: the system above has just cleared it.
   game.addSystem(() => {
     if (game.gameState !== 'results') return;
-    if (game.contestants.some(({ intent }) => intent.interactPressed)) restartFloor();
+    const again = game.season !== null && pickReruns(game.contestants);
+    if (!again && !game.contestants.some(({ intent }) => intent.interactPressed)) return;
+    if (game.season) nextRun();
+    else if (game.nextFloor !== null) goToFloor(game.nextFloor);
+    else if (map === 'generated') restartFloor();
+    else startOver();
   });
 
   game.addSystem((dt) => {
     if (game.gameState !== 'deathCard' || !game.deathCard) return;
     game.deathCard.timeLeft = Math.max(0, game.deathCard.timeLeft - dt);
-    if (game.deathCard.timeLeft <= 0) restartFloor();
+    if (game.deathCard.timeLeft <= 0) wake();
   });
 
   // ---- Play actions ----------------------------------------------------------
@@ -570,6 +890,7 @@ export function createSim({
   registerPress('dodge', 'dodgePressed');
   registerPress('potion', 'restorativePressed');
   registerPress('interact', 'interactPressed');
+  registerPress('encore', 'encorePressed');
 
   loadFloor();
 
@@ -579,14 +900,24 @@ export function createSim({
     combat,
     fields,
     rooms,
+    perks,
+    sponsors,
     pickups,
+    placed,
+    /** What has been lobbed into a room, as [{ itemId }]. */
+    placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,
+    gearPowers,
+    encores,
+    gearDrops,
     ai,
     get floor() {
       return floor;
     },
     loadFloor,
     restartFloor,
+    wake,
+    goToFloor,
     /** Run fn(dt, time) first in every step the game is not frozen by a hit. */
     onBeforeStep(fn) {
       if (typeof fn !== 'function') throw new TypeError('onBeforeStep requires a function');

@@ -47,8 +47,7 @@ async function brightnessAt(page, point) {
 const roomsBeyondStart = ({ rooms, startRoomId }) => rooms.map(({ id }) => id).filter((id) => id !== startRoomId);
 
 const restart = (page) => page.evaluate(async () => {
-  window.__game.act('testDamageHero', { amount: 9999 });
-  window.__game.act('advance', { seconds: 4.1 });
+  window.__game.act('testRestartFloor');
   // Two frames: one draws the new floor, and by the next all of the old one is gone.
   for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
 });
@@ -74,6 +73,7 @@ test('a room is dark until its door opens, and shows whole in one frame', async 
     };
     requestAnimationFrame(watch);
   }, roomId);
+  await page.waitForFunction(() => window.__frames.length > 0); // the dark is seen before the press
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__watched);
 
@@ -117,6 +117,29 @@ test('a room that was open is dark again on a restart', async ({ page }) => {
   assertClean(diag);
 });
 
+test('a room its contestants died in is dark again when they wake', async ({ page }) => {
+  const diag = await openFile(page, { query: '?seed=rooms' });
+  const others = roomsBeyondStart(await view(page));
+  const { roomId, inside } = await standAtSealedDoor(page);
+  const states = await page.evaluate(async ([id, spot]) => {
+    const { act, state } = window.__game;
+    act('interact');
+    act('advance', { seconds: 0.1 });
+    act('testPlaceHero', spot);
+    act('advance', { seconds: 0.1 });
+    const live = state().rooms.find((room) => room.id === id).state;
+    act('testDamageHero', { amount: 9999 });
+    act('advance', { seconds: 4.1 });
+    for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
+    return [live, state().rooms.find((room) => room.id === id).state, state().gameState];
+  }, [roomId, inside]);
+  expect(states).toEqual(['live', 'unseen', 'playing']);
+  const woken = await view(page);
+  expect(woken.hiddenRooms).toEqual(others);
+  expect(woken.drawnEnemies).toBe(0);
+  assertClean(diag);
+});
+
 test('a shut door says that E opens it, and a locked or a barred one says why it will not', async ({ page }) => {
   await openFile(page, { query: '?seed=rooms' });
   /** What the HUD says, after pressing Interact this many times, a step apart. */
@@ -128,7 +151,7 @@ test('a shut door says that E opens it, and a locked or a barred one says why it
     const { doorHint, toast, toastQueue, visibleText } = window.__game.telemetry().hud;
     return { hint: doorHint?.text ?? null, toast: toast?.text ?? null, queued: toastQueue.length, visibleText };
   }, presses);
-  expect((await hud()).hint).toBe(null);
+  expect((await hud()).hint).not.toBe('E  OPEN'); // There is no door at hand yet, only the cot everyone starts beside.
 
   await standAtSealedDoor(page, { needsKey: true });
   const locked = 'LOCKED. SOMEONE HERE HAS THE KEY.';

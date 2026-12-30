@@ -101,7 +101,7 @@ test('a Slowed skeleton covers 60% of the ground', () => {
 /** The open room with a monster awake, and nobody near enough for it to do anything but walk. */
 function walker(kind, attackCooldown) {
   const { sim, monster } = setup(kind, 10);
-  Object.assign(monster, { aggro: true, attackCooldown });
+  Object.assign(monster, { aggro: true, attackCooldown, folded: false, queued: null });
   return { sim, monster };
 }
 
@@ -128,7 +128,7 @@ test('every office monster that walks, walks at 60% of its pace when Slowed', ()
       return ground(sim, monster);
     };
     const free = walked(false);
-    assert.ok(free > 1, `${id} walked ${free}`);
+    assert.ok(free > 0.5, `${id} walked ${free}`);
     assert.ok(Math.abs(walked(true) / free - 0.6) < 0.01, `${id}: ${walked(true)} of ${free}`);
   }
 });

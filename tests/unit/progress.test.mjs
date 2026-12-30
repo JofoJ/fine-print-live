@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { SKILLS } from '../../src/game/content/index.js';
 import { awardXp, changeSheet } from '../../src/game/contestants.js';
 import { equip } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
@@ -93,7 +94,7 @@ test('a perk reaches the body', () => {
 test('createSim refuses what it cannot make', () => {
   const make = (picked) => () => practiceSim({ contestant: { name: 'Ok', race: 'human', look: LOOK, ...picked } });
   const refused = [
-    { race: 'animatronic' }, { cls: 'bouncer' }, { cls: 'constructor' }, { cls: ['electrician'] },
+    { race: 'animatronic' }, { cls: 'dog_walker' }, { cls: 'constructor' }, { cls: ['electrician'] },
     { level: 0 }, { level: 51 }, { level: 1.5 }, { level: '3' }, { level: null },
     { gear: 'support_rock' }, { gear: null }, { gear: { support_rock: 1 } },
   ];
@@ -111,7 +112,7 @@ test('a sandbox given a race knows only what it has earned, and a guest knows ev
     assert.ok(setup({ race: null, ...picked }).me.derived.known.length < 5, JSON.stringify(picked));
   }
   const guest = setup({ race: null }).me;
-  assert.equal(guest.derived.known.length, 35);
+  assert.equal(guest.derived.known.length, Object.values(SKILLS).filter(({ live }) => live).length);
   assert.deepEqual(guest.sheet.loadout, ['hot_coffee', 'localized_weather', 'extension_cord', 'stapler']);
 });
 
@@ -458,7 +459,7 @@ test('a weapon changed in the pause after a swing gives its own next step', () =
   while (body.attack) sim.game.step();
   press(sim, 'attackPressed');
   sim.game.step();
-  const blade = swingsFor({ kind: 'blade', type: 'sharp', stat: 'brawn', power: 1.15 });
+  const blade = swingsFor({ kind: 'blade', type: 'sharp', stat: 'brawn', power: 1.02, pace: 0.85 });
   assert.equal(body.attack.step, 1);
   assert.equal(body.attack.record, blade[1]);
 });
@@ -514,7 +515,8 @@ test('a command that is not allowed changes nothing and is refused', () => {
   for (const value of malformed) {
     seen.length = 0;
     command(value);
-    assert.deepEqual(seen, [{ event: 'commandRejected', id: 'c1', type: value.type }], JSON.stringify(value));
+    const reason = { spendPoints: 'points', equip: 'gear', setLoadout: 'slots' }[value.type];
+    assert.deepEqual(seen, [{ event: 'commandRejected', id: 'c1', type: value.type, reason }], JSON.stringify(value));
     assert.deepEqual(me.sheet, before, JSON.stringify(value));
   }
 });
@@ -524,18 +526,23 @@ test('a slot that cannot be read as a string is refused once, and the game goes 
   command(JSON.parse('{"type":"setLoadout","slots":[{"toString":1,"valueOf":1},null,null,null]}'));
   const { tick } = sim.game;
   sim.game.step();
-  assert.deepEqual(seen, [{ event: 'commandRejected', id: 'c1', type: 'setLoadout' }]);
+  assert.deepEqual(seen, [{ event: 'commandRejected', id: 'c1', type: 'setLoadout', reason: 'slots' }]);
   assert.deepEqual([sim.game.tick, me.intent.command], [tick + 1, null]);
 });
 
-test('outside a sandbox no points are spent and no gear changed', () => {
-  const { me, seen, command } = setup({ level: 3, gear: ['support_rock'] }, { sandbox: false });
+test('outside a sandbox no points are spent away from a cot, and no gear changed during a cast', () => {
+  const { sim, me, seen, command } = setup({ level: 3, gear: ['support_rock'] }, { sandbox: false });
   const before = structuredClone(me.sheet);
   command({ type: 'spendPoints', points: { brawn: 1 } });
+  press(sim, 'skillPressed', 0);
+  sim.game.step();
   command({ type: 'equip', slot: 'trinket1', gearId: null });
-  assert.deepEqual(seen.map(({ event, type }) => [event, type]),
-    [['commandRejected', 'spendPoints'], ['commandRejected', 'equip']]);
+  assert.deepEqual(seen.map(({ event, type, reason }) => [event, type, reason]),
+    [['commandRejected', 'spendPoints', 'away'], ['commandRejected', 'equip', 'casting']]);
   assert.deepEqual(me.sheet, before);
+  stepFor(sim, 1);
+  command({ type: 'equip', slot: 'trinket1', gearId: null });
+  assert.deepEqual(me.sheet.equipped, {});
 });
 
 // ---- Gear while something is running ----------------------------------------------

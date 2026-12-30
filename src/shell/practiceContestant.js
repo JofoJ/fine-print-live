@@ -1,7 +1,8 @@
 // What the practice room's address asks for: a race, a class, a level, gear and
 // monsters. An address can hold anything, so what is not understood is left out.
 
-import { CLASSES, GEAR, RACES, liveRecord } from '../game/content/index.js';
+import { CLASSES, GEAR, RACES, hasId, liveRecord } from '../game/content/index.js';
+import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { raceById } from '../game/races.js';
 import { MAX_LEVEL, MAX_MONSTERS } from '../game/sim.js';
 
@@ -23,5 +24,6 @@ export function practiceContestant(params) {
     level: whole(params.get('level'), 1, MAX_LEVEL, 1),
     gear: id('gear').split(',').map((part) => part.trim()).filter((part) => liveRecord(GEAR, part)),
     monsters: whole(params.get('monsters'), 0, MAX_MONSTERS, 0),
+    foes: id('foe').split(',').map((part) => part.trim()).filter((part) => hasId(LIVE_MONSTERS, part)).slice(0, MAX_MONSTERS),
   };
 }

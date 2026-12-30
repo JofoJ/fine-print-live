@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PENDING_LINE, raceCard } from '../../src/shell/raceCard.js';
+import { raceCard } from '../../src/shell/raceCard.js';
 import { RACE_IDS, RACES } from '../../src/game/races.js';
 import { SKILLS } from '../../src/game/skills.js';
 
@@ -13,6 +13,13 @@ test('a card carries the race and its perk', () => {
   }
 });
 
+test('a race says in one short line what it is like to play', () => {
+  for (const id of RACE_IDS) {
+    const { gist } = raceCard(id);
+    assert.ok(gist.length > 10 && gist.length <= 36, `${id}: ${gist}`);
+  }
+});
+
 test('the stat line has the changes, largest first', () => {
   assert.deepEqual(RACE_IDS.map((id) => raceCard(id).statLine), [
     'Brawn +1  Reflex +1  Grit +1  Smarts +1  Charm +1',
@@ -21,12 +28,6 @@ test('the stat line has the changes, largest first', () => {
     'Smarts +3  Reflex +2  Grit −1',
     'Grit +2  Smarts +2  Brawn +1  Charm −1',
   ]);
-});
-
-test('a perk that nothing shows yet says so', () => {
-  assert.equal(PENDING_LINE, 'Benefit pending. The Show will advise when it takes effect.');
-  assert.deepEqual(RACE_IDS.map((id) => raceCard(id).pending),
-    [PENDING_LINE, PENDING_LINE, null, null, PENDING_LINE]);
 });
 
 test('a card names the skill the race starts with in slot 2', () => {

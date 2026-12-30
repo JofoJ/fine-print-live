@@ -2,7 +2,12 @@ import { EventBus } from '../core/events.js';
 import { clearEdges } from '../core/intent.js';
 import { FIXED_STEP } from '../core/loop.js';
 import { RNG, normalizeSeed } from '../core/rng.js';
+import { arenaById } from '../world/floors/chambers.js';
+import { roomOf } from './season.js';
 import { restingViewers } from './audience.js';
+
+/** Seconds after one hit pause in which only a longer one counts. */
+const PAUSE_APART = 0.15;
 
 export const GAME_VERSION = '0.1.0';
 
@@ -28,9 +33,10 @@ export class Game {
     this.gameState = 'playing';
     this.goal = 'idle';
 
-    this.depth = 1;
-    this.gold = 0;
+    this.floorNumber = 1;
+    this.nextFloor = null; // where the stairs of the floor just cleared lead, or null: the run is over
     this.slain = 0;
+    this.deaths = 0; // times everyone was down at once
     this.floorSeed = null;
     this.currentRoom = null;
     this.clearedRooms = [];
@@ -45,6 +51,8 @@ export class Game {
     this.audioEnabled = false;
     this.hasKey = false;
     this.hitPause = 0;
+    this.lastPause = { seconds: 0, until: 0 }; // the longest of late, and until when it counts
+    this.season = null; // the run of The Season, from season.js, or null on the show's floors
     this.sandbox = false; // a room to practise in, where MP refills
     this.nextCastId = 1; // numbers every skill cast
     this.telemetryProvider = null;
@@ -81,6 +89,14 @@ export class Game {
     return contestant;
   }
 
+  /** One has left the game for good. The rest play on without it. */
+  removeContestant(id) {
+    const index = this.contestants.findIndex((contestant) => contestant.id === id);
+    if (index < 0) return;
+    const [{ name }] = this.contestants.splice(index, 1);
+    this.events.emit('contestantLeft', { id, name });
+  }
+
   /** The contestant this screen plays and follows, or null. */
   local() {
     return this.contestants.find(({ id }) => id === this.localId) ?? null;
@@ -107,11 +123,18 @@ export class Game {
     }
   }
 
-  /** Freeze simulation systems briefly to sell impact (hit-stop). */
+  /**
+   * Freeze simulation systems briefly to sell impact (hit-stop). Only for one alone: it
+   * stops everybody, and nobody should stumble at each hit another contestant lands. Soon
+   * after a pause only a longer one counts, so that a flurry of blows does not stutter.
+   */
   triggerHitPause(seconds) {
+    if (this.contestants.length > 1) return this.hitPause;
     const value = Number(seconds);
     if (Number.isFinite(value) && value > 0) {
+      if (this.time < this.lastPause.until && value <= this.lastPause.seconds) return this.hitPause;
       this.hitPause = Math.max(this.hitPause, value);
+      this.lastPause = { seconds: value, until: this.time + this.hitPause + PAUSE_APART };
     }
     return this.hitPause;
   }
@@ -133,7 +156,7 @@ export class Game {
   state() {
     return {
       version: this.version,
-      contestants: this.contestants.map(({ id, name, look, body, sheet, derived, cooldowns, cast, audience }) => ({
+      contestants: this.contestants.map(({ id, name, look, body, sheet, derived, cooldowns, cast, audience, encore }) => ({
         id,
         name,
         race: sheet.race,
@@ -154,26 +177,40 @@ export class Game {
         level: body.level,
         xp: sheet.xp,
         unspent: sheet.unspent,
+        gold: sheet.gold,
+        banked: sheet.banked,
+        items: { ...sheet.items },
+        locker: { ...sheet.locker },
+        belt: { ...sheet.belt },
+        gear: { ...sheet.gear },
+        equipped: { ...sheet.equipped },
         stats: { ...body.stats },
-        potions: body.potions,
         dead: body.dead,
         loadout: [...sheet.loadout],
         known: [...derived.known],
         skillLevels: { ...derived.skillLevels },
         cooldowns: { ...cooldowns },
-        cast: cast ? { skillId: cast.skillId, phase: cast.phase } : null,
+        encore: { charge: encore.charge, act: encore.act?.act ?? null },
+        cast: cast ? { skillId: cast.skillId, itemId: cast.itemId ?? null, phase: cast.phase } : null,
         audience: {
           viewers: audience.viewers,
-          resting: restingViewers(audience.subscribers),
-          subscribers: audience.subscribers,
+          resting: restingViewers(sheet.subscribers) * derived.viewsMult,
+          subscribers: sheet.subscribers,
           pending: audience.pending,
           peak: audience.peak,
         },
       })),
       localId: this.localId,
-      depth: this.depth,
-      gold: this.gold,
+      season: this.season && {
+        run: this.season.run, backstage: this.season.backstage && { ...this.season.backstage }, over: this.season.over, stop: this.season.stop + 1, stops: this.season.stops.length, kind: arenaById(roomOf(this.season)).kind, reward: this.season.contract.reward, clause: this.season.contract.clause, rematch: this.season.contract.rematch ? this.season.rematch : null, goal: this.season.contract.goal, term: this.season.term && { ...this.season.term }, contracts: this.season.contracts,
+        vote: this.season.vote && { ...this.season.vote }, verdict: this.season.verdict, act: this.season.act && { ...this.season.act }, dare: this.season.dare && { ...this.season.dare }, favors: [...this.season.favors],
+      },
+      floorNumber: this.floorNumber,
+      nextFloor: this.nextFloor,
+      gold: this.local()?.sheet.gold ?? 0, // the local contestant's own purse
+      banked: this.local()?.sheet.banked ?? 0,
       slain: this.slain,
+      deaths: this.deaths,
       goal: this.goal,
       mode: this.mode,
       gameState: this.gameState,
@@ -188,7 +225,7 @@ export class Game {
       progressAge: Number(this.progressAge.toFixed(4)),
       beats: { ...this.beats },
       deathCard: this.deathCard
-        ? { ...this.deathCard, timeLeft: Number(this.deathCard.timeLeft.toFixed(3)) }
+        ? { ...this.deathCard, goldLost: this.deathCard.lost?.[this.localId] ?? 0, timeLeft: Number(this.deathCard.timeLeft.toFixed(3)) }
         : null,
       lastToast: this.lastToast,
       hasKey: this.hasKey,

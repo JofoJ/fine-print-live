@@ -1,11 +1,11 @@
 import { normalizeMove } from '../core/intent.js';
-import { resolveAttack } from './attacks.js';
+import { bentFacing, resolveAttack } from './attacks.js';
 import { derive } from './derive.js';
 import { newSheet } from './sheet.js';
 import { CARRIED } from './shapes.js';
 import { STAMINA, dodgeCooldown, dodgeCost } from './stats.js';
 import { hasStatus } from './statuses.js';
-import { paceOf } from './pace.js';
+import { houseMult, paceOf, strikePaceOf } from './pace.js';
 import { swingsFor } from './swings.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
@@ -32,11 +32,10 @@ export const HURT = Object.freeze({
   knockback: 2.6,
 });
 
-export const POTION = Object.freeze({
-  duration: 0.45,
-  heal: 30,
-  maxPotions: 3,
-});
+const COMBO_KEPT = 0.3; // seconds after a swing in which another goes on with the combo
+const DIAGONAL_LET_GO = 0.08; // seconds one key of a diagonal may stay down after the other
+
+const STOOD_UP_SAFE = 1; // seconds nothing hurts one who has just got up
 
 /** Each bar and its maximum. */
 const BARS = Object.freeze([['hp', 'maxHp'], ['mp', 'maxMp'], ['stamina', 'maxStamina']]);
@@ -97,8 +96,18 @@ export class ContestantBody {
     this.statuses = {};
     this.regen = null;
     this.slowed = 0;
+    this.momentum = 0; // a share more damage, until the next fight
+    this.stored = 0; // what its Shield has soaked up, for a skill that releases it
+    this.grudge = false; // it holds a hit against somebody, for the next skill that strikes to carry
+    this.grudgeSkill = null; // the skill that carries one now
+    this.charged = null; // the damage type of its next hit, whatever that is made with
+    this.freeRoll = 0; // its next roll costs nothing, and goes this many times as far
+    this.cheated = false; // the once-a-fight perk that keeps it up is spent
+    this.vow = null; // { share, time }: what someone has promised to stand it up at
+    this.rush = 0;
     this.attack = null; // its `record` is the swing under way, which may no longer be one of `swings`
     this.dodge = null;
+    this.turnTo = null; // { facing, asked, time }: the way the move keys last asked for, until it faces that way
     this.dodgeCooldown = 0;
     this.comboStep = 0;
     this.comboResetTimer = 0;
@@ -107,9 +116,6 @@ export class ContestantBody {
     this.flinchDuration = HURT.flinch;
     this.torchTier = 0;
     this.onTorchSweep = null;
-    this.potions = 0;
-    this.maxPotions = POTION.maxPotions;
-    this.drink = null;
     // Set by the casting system: null, 'rooted' or 'free', and how the cast looks.
     this.hold = null;
     this.castPose = null;
@@ -135,9 +141,9 @@ export class ContestantBody {
     this.vz = 0;
     this.facing = facing;
     this.lastSpeed = 0;
+    this.turnTo = null;
     this.attack = null;
     this.dodge = null;
-    this.drink = null;
     this.flinchTime = 0;
     this.hurtInvuln = 0;
     this.dodgeCooldown = 0;
@@ -147,19 +153,50 @@ export class ContestantBody {
     return this.getInfo();
   }
 
+  /** Get up where it lies, with this much Health, and safe for a moment. */
+  standUp(hp) {
+    this.dead = false;
+    this.hp = hp;
+    this.setPosition(this.x, this.z);
+    this.hurtInvuln = STOOD_UP_SAFE;
+  }
+
   /** Put the body on a free spot, whatever it is doing; it goes on doing it. */
   moveTo(x, z) {
     this.x = x;
     this.z = z;
   }
 
+  /** Nothing can hit it for this long: it has just been somewhere else. */
+  slipAway(seconds) {
+    this.hurtInvuln = Math.max(this.hurtInvuln, seconds);
+  }
+
   get alive() {
     return !this.dead;
   }
 
-  /** Whether something else has the body, so that no cast can start or go on. */
+  /** Whether a swing has the body and has not landed. */
+  get swinging() {
+    return this.attack !== null && this.attack.time < this.attack.record.windup + this.attack.record.active;
+  }
+
+  /** Whether something has the body that no cast can break off: a swing that has landed gives way. */
+  get taken() {
+    return this.dead || this.swinging || Boolean(this.dodge)
+      || this.flinchTime > 0 || hasStatus(this, 'stunned');
+  }
+
+  /** Break off a swing that has landed, for a cast. The combo goes on after it. */
+  endSwing() {
+    if (!this.attack) return;
+    this.attack = null;
+    this.comboResetTimer = COMBO_KEPT;
+  }
+
+  /** Whether something else has the body, so that no cast can go on. */
   get busy() {
-    return this.dead || Boolean(this.attack || this.dodge || this.drink)
+    return this.dead || Boolean(this.attack || this.dodge)
       || this.flinchTime > 0 || hasStatus(this, 'stunned');
   }
 
@@ -199,6 +236,8 @@ export class ContestantBody {
     this.resist = [...derived.resist];
     this.immune = [...derived.immune];
     this.dodgeDiscount = derived.dodgeDiscount;
+    this.steady = derived.steady;
+    this.rollMult = derived.rollMult;
     this.mods = structuredClone(derived.mods);
     this.swings = swingsFor(derived.attack);
   }
@@ -220,6 +259,11 @@ export class ContestantBody {
     return true;
   }
 
+  /** Pay in Health. It never takes the last point, and is no hit. */
+  bleed(cost) {
+    this.hp = Math.max(1, this.hp - cost);
+  }
+
   /** The Stamina there will be after `step` more seconds of not spending any, and how long that makes it. */
   #refilledStamina(step) {
     const staminaIdle = Math.min(STAMINA.regenDelay, this.staminaIdle + step);
@@ -227,9 +271,15 @@ export class ContestantBody {
     return { staminaIdle, stamina: Math.min(this.maxStamina, this.stamina + STAMINA.regenPerSecond * step) };
   }
 
+  /** The Stamina a roll takes. */
+  dodgePrice() {
+    if (this.freeRoll > 0) return 0;
+    return dodgeCost(this.stats, this.dodgeDiscount) * houseMult(this, 'dodgeCost');
+  }
+
   /** Whether the cooldown and the Stamina allow a roll in the coming `update(dt)`, which counts both on first. */
   canRollWithin(dt) {
-    return this.dodgeCooldown - dt <= 0 && this.#refilledStamina(dt).stamina >= dodgeCost(this.stats, this.dodgeDiscount);
+    return this.dodgeCooldown - dt <= 0 && this.#refilledStamina(dt).stamina >= this.dodgePrice();
   }
 
   isInvulnerable() {
@@ -251,16 +301,23 @@ export class ContestantBody {
 
   /**
    * The body's half of `CombatSystem.hurt`, the only caller: lose the Health and
-   * react to it. A `dot` hit is a status tick, which interrupts nothing.
+   * react to it. A `dot` hit is a status tick, which interrupts nothing. `standAt` is
+   * the share of its Health it stands up at if this would down it. A steady body is
+   * neither pushed nor stopped, and is safe for as long after a hit as any other.
    */
-  takeDamage(damage, { dirX, dirZ, knockback, dot }) {
+  takeDamage(damage, { dirX, dirZ, knockback, dot, standAt = 0 }) {
     this.hp = Math.max(0, this.hp - damage);
+    if (this.hp <= 0 && standAt > 0) this.hp = Math.max(1, Math.round(standAt * this.maxHp));
     this.dead = this.hp <= 0;
     if (!this.dead && dot) return;
+    if (!this.dead && this.steady) {
+      this.drink = null;
+      this.hurtInvuln = HURT.invuln;
+      return;
+    }
 
     this.attack = null;
     this.dodge = null;
-    this.drink = null;
     this.comboResetTimer = 0;
     this.lastSpeed = 0;
     if (this.dead) {
@@ -270,6 +327,7 @@ export class ContestantBody {
       this.vz = 0;
       return;
     }
+    this.turnTo = null;
     this.action = 'flinch';
     this.hurtInvuln = HURT.invuln;
     this.flinchTime = HURT.flinch;
@@ -306,48 +364,37 @@ export class ContestantBody {
     return payload;
   }
 
-  #startDrink() {
-    this.potions = Math.max(0, this.potions - 1);
-    this.drink = { time: 0, duration: POTION.duration };
-    this.attack = null;
-    this.dodge = null;
-    this.comboResetTimer = 0;
-    this.vx = 0;
-    this.vz = 0;
-    this.lastSpeed = 0;
-    this.action = 'drink';
-    this.events?.emit('potionDrunk', { id: this.id, hp: this.hp, potions: this.potions, x: this.x, z: this.z });
-    this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
-  }
-
-  #updateDrink(step) {
-    this.drink.time += step;
-    this.vx = 0;
-    this.vz = 0;
-    this.lastSpeed = 0;
-    this.action = 'drink';
-    this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
-    if (this.drink.time >= this.drink.duration) {
-      this.hp = Math.min(this.maxHp, this.hp + POTION.heal);
-      this.drink = null;
-      this.action = 'idle';
-      this.events?.emit('potionHealed', { id: this.id, hp: this.hp, x: this.x, z: this.z });
-    }
-  }
-
   /** Turn to the held move direction: a swing or a cast goes the way the contestant faces. */
   faceMove(intent) {
     this.facing = this.moveFacing(intent);
+    this.turnTo = null;
   }
 
   /** The way `faceMove` would turn the body. */
   moveFacing(intent) {
     const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
-    return Math.hypot(move.x, move.z) > this.tuning.minMoveInput ? Math.atan2(move.x, move.z) : this.facing;
+    if (Math.hypot(move.x, move.z) > this.tuning.minMoveInput) return Math.atan2(move.x, move.z);
+    return this.turnTo ? this.turnTo.facing : this.facing;
+  }
+
+  /**
+   * Keep the way the move keys ask for, so that a tap turns the body all the way round and what
+   * follows it goes that way. The two keys of a diagonal are never let go at once: what is left
+   * of one for a moment is not a new way to face.
+   */
+  #askTurn(move, step) {
+    const asked = Math.atan2(move.x, move.z);
+    const apart = (from) => Math.abs(Math.atan2(Math.sin(asked - from), Math.cos(asked - from)));
+    const { turnTo } = this;
+    const time = turnTo && apart(turnTo.asked) < 0.01 ? turnTo.time + step : step;
+    const settles = !turnTo || time >= DIAGONAL_LET_GO || apart(turnTo.facing) > Math.PI / 3;
+    this.turnTo = { facing: settles ? asked : turnTo.facing, asked, time };
   }
 
   #startAttack(stepIndex) {
+    this.turnTo = null;
     const record = this.swings[stepIndex];
+    this.facing = bentFacing(this.ctx, { source: this, record, origin: this, facing: this.facing });
     this.attack = {
       record,
       step: stepIndex,
@@ -373,7 +420,8 @@ export class ContestantBody {
     });
   }
 
-  #updateAttack(step, intent) {
+  #updateAttack(dt, intent) {
+    const step = dt * strikePaceOf(this);
     const attack = this.attack;
     const definition = attack.record;
     const activeStart = definition.windup;
@@ -446,7 +494,7 @@ export class ContestantBody {
         this.#startAttack(nextStep);
       } else {
         this.attack = null;
-        this.comboResetTimer = 0.3;
+        this.comboResetTimer = COMBO_KEPT;
         this.action = 'idle';
         this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
       }
@@ -455,7 +503,7 @@ export class ContestantBody {
 
   /** Whether a dodge can start now; if so, its Stamina is spent. */
   #payForDodge() {
-    return this.dodgeCooldown <= 0 && this.spend('stamina', dodgeCost(this.stats, this.dodgeDiscount));
+    return this.dodgeCooldown <= 0 && this.spend('stamina', this.dodgePrice());
   }
 
   #startDodge(move, moving) {
@@ -465,14 +513,17 @@ export class ContestantBody {
       dx = move.x;
       dz = move.z;
     } else {
-      dx = Math.sin(this.facing);
-      dz = Math.cos(this.facing);
+      const ahead = this.moveFacing(null);
+      dx = Math.sin(ahead);
+      dz = Math.cos(ahead);
     }
+    this.turnTo = null;
     const length = Math.hypot(dx, dz) || 1;
     dx /= length;
     dz /= length;
     this.facing = Math.atan2(dx, dz);
-    this.dodge = { time: 0, duration: DODGE.duration, dirX: dx, dirZ: dz };
+    this.dodge = { time: 0, duration: DODGE.duration, dirX: dx, dirZ: dz, far: this.freeRoll || 1 };
+    this.freeRoll = 0;
     this.dodgeCooldown = dodgeCooldown(this.stats);
     this.attack = null;
     this.comboResetTimer = 0;
@@ -493,7 +544,7 @@ export class ContestantBody {
     const dodge = this.dodge;
     dodge.time += step;
     const progress = Math.min(1, dodge.time / dodge.duration);
-    const speed = DODGE.speed * (1 - 0.35 * progress);
+    const speed = DODGE.speed * this.rollMult * dodge.far * (1 - 0.35 * progress);
     this.vx = dodge.dirX * speed;
     this.vz = dodge.dirZ * speed;
 
@@ -583,7 +634,6 @@ export class ContestantBody {
   #updateStunned(step) {
     this.attack = null;
     this.dodge = null;
-    this.drink = null;
     this.comboResetTimer = 0;
     if (this.flinchTime > 0) {
       this.#updateFlinch(step);
@@ -621,11 +671,6 @@ export class ContestantBody {
       return this.getInfo();
     }
 
-    if (this.drink) {
-      this.#updateDrink(step);
-      return this.getInfo();
-    }
-
     if (this.flinchTime > 0) {
       this.#updateFlinch(step);
       return this.getInfo();
@@ -651,10 +696,6 @@ export class ContestantBody {
     const casting = this.hold !== null;
 
     // Combat actions take priority over movement. A cast leaves only the roll.
-    if (!casting && intent?.restorativePressed && this.potions > 0 && this.hp < this.maxHp) {
-      this.#startDrink();
-      return this.getInfo();
-    }
     if (intent?.dodgePressed && this.#payForDodge()) {
       this.#startDodge(move, moving);
       return this.getInfo();
@@ -718,6 +759,13 @@ export class ContestantBody {
         : Math.atan2(move.x, move.z);
       this.facing = approachAngle(this.facing, faceTarget, this.tuning.turnResponse, step);
       this.facing = Math.atan2(Math.sin(this.facing), Math.cos(this.facing));
+    }
+    if (moving && !casting) {
+      this.#askTurn(move, step);
+    } else if (this.turnTo && !casting) {
+      const { facing } = this.turnTo;
+      this.facing = approachAngle(this.facing, facing, this.tuning.turnResponse, step);
+      if (Math.abs(Math.atan2(Math.sin(facing - this.facing), Math.cos(facing - this.facing))) < 0.01) this.turnTo = null;
     }
 
     if (distance > 1e-5) {
@@ -814,10 +862,6 @@ export class ContestantBody {
       } : null,
       torchTier: this.torchTier,
       torchRecoilRadius: Number(this.getTorchRecoilRadius().toFixed(4)),
-      potions: this.potions,
-      maxPotions: this.maxPotions,
-      drinking: Boolean(this.drink),
-      drinkProgress: this.drink ? Number(Math.min(1, this.drink.time / this.drink.duration).toFixed(4)) : 0,
       dodge: this.dodge ? {
         time: Number(this.dodge.time.toFixed(4)),
         duration: this.dodge.duration,

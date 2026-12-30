@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fullLook } from '../game/looks.js';
+import { buildGarb, buildWeapon } from './contestantKit.js';
 import { buildParts } from './contestantParts.js';
 
 const TAU = Math.PI * 2;
@@ -67,6 +68,9 @@ const HEAD_SCALE = 1.14;
 /** How high a leap is drawn at its middle. */
 const LEAP_HEIGHT = 1;
 const PARTS = ['build', 'hair', 'hat', 'top', 'legs', 'extra', 'race'];
+
+/** The kinds of weapon that go straight out; the rest swing. */
+const THRUSTS = ['fists', 'spear', 'ranged'];
 
 /** `update()` turns the cloak and the mantle by this much, as it did the seven-sided ones they were made for. */
 const CLOAK_TURN = Math.PI / 7;
@@ -145,6 +149,10 @@ export class ContestantRig {
       this.body.add(this.parts[name]);
     }
     this.#buildCloak();
+    this.float = new THREE.Group(); // what hangs in the air by its wearer
+    this.body.add(this.float);
+    this.kit = { key: null, meshes: [] };
+    this.weaponKind = 'blade';
     this.worn = { geometries: [], materials: new Map() };
     this.setAppearance({ look, race });
 
@@ -176,6 +184,7 @@ export class ContestantRig {
 
   /** Build the model again for a look and a race. The pose and the limbs stay as they are. */
   setAppearance({ look = null, race = null } = {}) {
+    this.#dropKit(); // Part of it may hang from the cloak; `wear` puts it back.
     this.#removeWorn();
     this.look = fullLook(look ?? { body: 0, color: 0 });
     this.race = race;
@@ -197,6 +206,45 @@ export class ContestantRig {
     buildParts(this.look, this.race, (part, limb, hex, pieces, options) => {
       mountFor(part, limb).add(this.#makeWorn(limb, hex, pieces, options));
     });
+  }
+
+  /**
+   * Put on what a contestant's sheet gives it: the weapon it attacks with and the marks of
+   * its class. Built again only when either has changed, so it can be called each frame.
+   */
+  wear({ sheet, derived }) {
+    const { attack } = derived;
+    const key = `${sheet.cls} ${attack.weapon} ${attack.kind} ${attack.type}`;
+    if (key === this.kit.key) return;
+    this.#dropKit();
+    this.kit.key = key;
+    for (const piece of [...this.sword.children]) {
+      if (piece === this.swordTip) continue;
+      piece.geometry?.dispose();
+      this.sword.remove(piece);
+    }
+    const add = (limb, hex, pieces, { glow = false, castShadow = false } = {}) => {
+      const material = new THREE.MeshStandardMaterial({
+        color: hex, roughness: 0.55, metalness: 0.1, ...(glow && { emissive: hex, emissiveIntensity: 0.75 }),
+      });
+      const geometry = mergePieces(pieces);
+      if (limb === 'cloak') geometry.rotateY(Math.PI - CLOAK_TURN);
+      const mesh = makeMesh(geometry, material, { castShadow });
+      this[limb].add(mesh);
+      this.kit.meshes.push(mesh);
+    };
+    this.swordTip.position.set(0, buildWeapon(attack, add), 0);
+    this.weaponKind = attack.kind;
+    buildGarb(sheet.cls, add);
+  }
+
+  #dropKit() {
+    for (const mesh of this.kit.meshes) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    this.kit = { key: null, meshes: [] };
   }
 
   #makeWorn(limb, hex, pieces, { castShadow = false } = {}) {
@@ -235,6 +283,7 @@ export class ContestantRig {
 
   /** Frees everything the rig made. The library's materials are not the rig's to free. */
   dispose() {
+    this.#dropKit();
     this.#removeWorn();
     this.group.traverse((node) => { if (node.isMesh) node.geometry.dispose(); });
     this.group.removeFromParent();
@@ -322,6 +371,8 @@ export class ContestantRig {
     this.lastAction = action;
     this.lastSpeed = speed;
     this.group.rotation.y = facing;
+    this.float.position.y = 0.035 * Math.sin(time * 2.2);
+    this.float.rotation.y = 0.12 * Math.sin(time * 1.3);
 
     if (Number.isFinite(anim.walkPhase)) {
       this.walkPhase = anim.walkPhase;
@@ -382,6 +433,14 @@ export class ContestantRig {
         armZ = -0.1 * w + 0.25 * s - 0.15 * r;
         yaw = 0.18 * w - 0.36 * s + 0.18 * r;
         lean = 0.16 * s - 0.04 * r;
+      }
+
+      if (THRUSTS.includes(this.weaponKind)) {
+        // Drawn back, then straight out in front: a jab, a stab or a shot.
+        armX = 0.85 * w - 2.2 * s + 1.35 * r;
+        swordX = 2.35 - 1.6 * w + 2.15 * s - 0.55 * r;
+        armZ = (index === 1 ? 0.22 : -0.12) * s * (1 - r);
+        yaw = 0.45 * w - 0.85 * s + 0.4 * r;
       }
 
       this.swordArm.rotation.x = armX;

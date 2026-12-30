@@ -14,16 +14,12 @@ const TONES = {
   bog_goblin: { main: '#5ac86e', shade: '#35914c' },
 };
 
-/** The perks that nothing in the game can show yet. */
-const PENDING = ['read_the_terms', 'five_finger', 'swamp_gut'];
-
 function perkOf(id) {
   const {
     name, text, resist = [], weak = [], immune = [], dodge = 0, xpMult = 1, priceMult = 1,
   } = PERKS[id];
   return {
     id, name, text, resist, weak, immune, dodgeDiscount: dodgeDiscountOf(dodge), xpMult, priceMult,
-    pending: PENDING.includes(id),
   };
 }
 

@@ -1,10 +1,11 @@
 // Doors, chests, people, signs and stairs triggers. Pure simulation logic: colliders
 // and events only, so the view layer and tests can inspect plain state.
 
+import { roomAtWorld } from '../world/dungeon.js';
 import { hasStatus } from './statuses.js';
 
 /** How far off Interact works on each kind of thing, to its centre. */
-const REACH = Object.freeze({ door: 2.2, chest: 1.7, station: 2.0, person: 1.8, sign: 1.6 });
+const REACH = Object.freeze({ door: 2.2, chest: 1.7, station: 2.0, person: 1.8, sign: 1.6, offer: 1.5 });
 /** How much further off than that a contestant may drift before a speaker stops. */
 const EARSHOT = 0.6;
 const DOOR_SECONDS = 0.35;
@@ -30,6 +31,7 @@ export class InteractableSystem {
     this.stations = [];
     this.speakers = []; // people and signs: { kind, id, name, lines, roomId, x, z, facing }
     this.reading = {}; // contestant id -> { id, line } of the speaker they are listening to
+    this.offers = []; // one to be taken by each contestant: { id, gearId, addendum, skillId or redraw, roomId, x, z, takenBy }
     this.stairs = null;
     this.eventCounts = {};
     this.lastEvent = null;
@@ -38,7 +40,7 @@ export class InteractableSystem {
 
     const lockedDoor = dungeon.doors.find((door) => door.roomId === dungeon.exitRoomId) ?? null;
     for (const door of dungeon.doors) {
-      const open = door.roomId === dungeon.startRoomId;
+      const open = door.way === 'in' || door.roomId === dungeon.startRoomId;
       const entity = {
         id: door.id,
         kind: 'door',
@@ -50,10 +52,12 @@ export class InteractableSystem {
         orientation: door.orientation,
         width: door.width,
         locked: door === lockedDoor,
-        barred: false, // Shut for a fight: Interact does not open it.
+        barred: door.way === 'out', // Shut for a fight: Interact does not open it.
         state: open ? 'open' : door === lockedDoor ? 'locked' : 'closed',
         openProgress: open ? 1 : 0,
         collider: null, // It has one whenever it is shut.
+        ...(door.way && { way: door.way }), // Of a chamber: 'in', or 'out' to the next one.
+        ...(door.way === 'out' && { contract: door.contract }), // which of the season's contracts it is signed for by
       };
       if (!open) this.#addDoorBlocker(entity);
       this.doors.push(entity);
@@ -73,7 +77,7 @@ export class InteractableSystem {
           z: slot.z,
           rotation: slot.rotation ?? 0,
           loot: slot.loot ?? null, // What a drawn floor says it holds.
-          sealed: Boolean(slot.loot) && dungeon.rooms[plan.roomId].kind === 'sealed', // Until its room is cleared.
+          sealed: dungeon.rooms[plan.roomId].kind === 'sealed', // Until its room is cleared.
           opened: false,
           state: 'closed',
           openProgress: 0,
@@ -92,7 +96,7 @@ export class InteractableSystem {
     }
 
     this.stations = planList.flatMap(({ roomId, stations = [] }) => (
-      stations.map(({ kind, x, z }) => ({ kind: 'station', station: kind, roomId, x, z }))));
+      stations.map(({ kind, cls, x, z }) => ({ kind: 'station', station: kind, roomId, x, z, ...(cls && { cls }) }))));
 
     const exitPlan = planList.find((plan) => plan.roomId === dungeon.exitRoomId);
     if (exitPlan?.stairsSlot) {
@@ -103,6 +107,7 @@ export class InteractableSystem {
         radius: 1.0,
         ready: false, // Whether stepping on them ends the floor.
         inside: false,
+        waiting: false, // Some are on them and the rest are not.
         triggeredCount: 0,
       };
     }
@@ -131,6 +136,8 @@ export class InteractableSystem {
     door.locked = false;
     door.state = 'opening';
     this.#removeBlocker(door);
+    // One contract is signed, and the rest are void.
+    if (door.way === 'out') for (const other of this.doors) if (other !== door && other.way === 'out') other.barred = true;
     this.#emit(wasLocked ? 'doorUnlocked' : 'doorOpened', {
       doorId: door.id, roomId: door.roomId, x: door.x, z: door.z,
     });
@@ -155,12 +162,27 @@ export class InteractableSystem {
     for (const door of this.#doorsOf(roomId)) door.barred = true;
   }
 
-  /** Unbar and open every door of a room, with no event for each, and unseal its crates. */
+  /** Unbar a room and leave it shut, but for one door that then stands open. */
+  unbarRoom(roomId, openDoorId = null) {
+    this.shutRoom(roomId);
+    for (const door of this.#doorsOf(roomId)) {
+      door.barred = false;
+      if (door.id !== openDoorId) continue;
+      door.state = 'opening';
+      this.#removeBlocker(door);
+    }
+  }
+
+  /**
+   * Unbar and open every door of a room, with no event for each, and unseal its crates. Of a
+   * chamber's, the way in stays barred, and the ways out are left shut for Interact to open one.
+   */
   openRoom(roomId) {
     for (const chest of this.chests) if (chest.roomId === roomId) chest.sealed = false;
     for (const door of this.#doorsOf(roomId)) {
+      if (door.way === 'in') continue;
       door.barred = false;
-      if (!door.collider) continue;
+      if (!door.collider || door.way) continue;
       door.locked = false;
       door.state = 'opening';
       this.#removeBlocker(door);
@@ -178,23 +200,36 @@ export class InteractableSystem {
     return this.getInfo();
   }
 
-  /** What a press from this body acts on now: the nearest thing in reach, or null. */
+  /**
+   * What a press from this body acts on now: the nearest thing in reach, or null. A
+   * station has to be in the same room as the body, and gives way to a shut door.
+   */
   #pressTarget(body) {
     if (body.dead || hasStatus(body, 'stunned')) return null;
     const { x, z } = body;
     let nearest = null;
     let gap = Infinity;
+    const roomId = this.stations.length ? roomAtWorld(this.dungeon, x, z)?.id : null;
     const things = [
-      ...this.doors.filter(({ collider }) => collider), ...this.chests.filter(({ opened }) => !opened), ...this.stations,
+      ...this.doors.filter(({ collider }) => collider),
+      ...this.chests.filter(({ opened }) => !opened),
+      ...this.stations.filter((station) => station.roomId === roomId),
       ...this.speakers,
+      ...this.offers.filter((offer) => !this.hasChosen(offer.roomId, body.id)),
     ];
     for (const thing of things) {
       const distance = Math.hypot(x - thing.x, z - thing.z);
       if (distance >= REACH[thing.kind] || distance >= gap) continue;
+      if (nearest?.kind === 'door' && thing.kind === 'station') continue;
       nearest = thing;
       gap = distance;
     }
     return nearest;
+  }
+
+  /** Whatever a press from this body would act on now, or null. */
+  thingInReach(body) {
+    return this.#pressTarget(body);
   }
 
   /** The shut door a press from this body would try to open now, or null. A barred one opens to nobody. */
@@ -203,14 +238,49 @@ export class InteractableSystem {
     return thing?.kind === 'door' && !thing.barred ? thing : null;
   }
 
+  /** Lay out what the contestants may each take one of, as [{ gearId, x, z }], or with an `addendum` { id, rarity } or a `skillId` for the gear. */
+  offer(roomId, choices) {
+    this.offers.push(...choices.map((choice) => ({
+      id: `offer-${roomId}-${choice.gearId ?? choice.skillId ?? choice.addendum?.id ?? 'redraw'}`, kind: 'offer', roomId, ...choice, takenBy: [],
+    })));
+  }
+
+  /** Bar or unbar every way out of a chamber that is still shut. */
+  barWaysOut(barred) {
+    for (const door of this.doors) if (door.way === 'out' && door.collider) door.barred = barred;
+  }
+
+  /** Whether a contestant has taken its one from what a room offers. */
+  hasChosen(roomId, contestantId) {
+    return this.offers.some((offer) => offer.roomId === roomId && offer.takenBy.includes(contestantId));
+  }
+
+  /** Take away one kind of thing that a room offers, or all of it. */
+  withdraw(roomId, test = () => true) {
+    this.offers = this.offers.filter((offer) => offer.roomId !== roomId || !test(offer));
+  }
+
+  /** Take away what each room offers where `isDone` says so of those who have chosen, by id. */
+  dropOffers(isDone) {
+    const done = [...new Set(this.offers.map(({ roomId }) => roomId))].filter((roomId) => (
+      isDone(this.offers.filter((offer) => offer.roomId === roomId).flatMap(({ takenBy }) => takenBy))));
+    this.offers = this.offers.filter(({ roomId }) => !done.includes(roomId));
+  }
+
+  /** What is on offer that a press from this body would take, or null. */
+  offerInReach(body) {
+    const thing = this.#pressTarget(body);
+    return thing?.kind === 'offer' ? thing : null;
+  }
+
   /** The person or sign a press from this body would start, or null. */
   speakerInReach(body) {
     const thing = this.#pressTarget(body);
     return thing?.lines ? thing : null;
   }
 
-  /** Do what a press asks of a thing. A station takes the press, and has nothing to do for it yet. */
-  #use(thing, { hasKey }) {
+  /** Do what a press asks of a door or a chest. */
+  #use(thing, { hasKey, maySign }) {
     const { id, roomId, x, z } = thing;
     if (thing.kind === 'chest' && thing.sealed) {
       this.#emit('chestSealed', { chestId: id, roomId });
@@ -221,6 +291,7 @@ export class InteractableSystem {
       this.#emit('chestOpened', { chestId: id, roomId, x, z, ...(thing.loot && { loot: { ...thing.loot } }) });
     } else if (thing.kind === 'door') {
       if (thing.barred) this.#emit('doorBarred', { doorId: id, roomId });
+      else if (thing.way === 'out' && !maySign(thing.contract)) this.#emit('signRefused', { doorId: id, contract: thing.contract });
       else if (thing.locked && !hasKey) this.#emit('doorLocked', { doorId: id, roomId, x, z });
       else this.#openDoor(thing);
     }
@@ -260,8 +331,9 @@ export class InteractableSystem {
   /**
    * `stairsOpen` is whether the stairs may work yet. Once they may, they wait until no
    * living contestant is on them, so that nobody leaves the floor by standing still.
+   * `maySign` says whether what a season's door asks for its contract can be paid.
    */
-  update(dt, contestants, { hasKey = false, stairsOpen = true } = {}) {
+  update(dt, contestants, { hasKey = false, stairsOpen = true, maySign = () => true } = {}) {
     if (this.fixture) return this.getInfo();
     const step = clampStep(dt);
     const living = contestants.filter(({ body }) => !body.dead);
@@ -271,9 +343,23 @@ export class InteractableSystem {
     // One press does one thing, and two contestants at one door open it once.
     const pressed = contestants.filter(({ intent }) => intent.interactPressed);
     const targets = pressed.map(({ id, body }) => ({ id, thing: this.#pressTarget(body) }));
-    for (const { id, thing } of targets) if (thing?.lines) this.#listen(id, thing);
+    for (const { id, thing } of targets) {
+      if (thing?.lines) this.#listen(id, thing);
+      if (thing?.kind === 'station') this.#emit('stationUsed', { id, roomId: thing.roomId, station: thing.station, ...(thing.cls && { cls: thing.cls }) });
+    }
+    for (const { id, thing } of targets) {
+      if (thing?.kind !== 'offer') continue;
+      if (thing.redraw) {
+        this.#emit('redrawAsked', { id, roomId: thing.roomId });
+        continue;
+      }
+      thing.takenBy.push(id);
+      this.#emit('offerTaken', {
+        id, roomId: thing.roomId, ...(thing.addendum ? { addendum: { ...thing.addendum } } : thing.skillId ? { skillId: thing.skillId } : { gearId: thing.gearId }),
+      });
+    }
     for (const thing of new Set(targets.map(({ thing: target }) => target))) {
-      if (thing && !thing.lines) this.#use(thing, { hasKey });
+      if (thing && !thing.lines && !['station', 'offer'].includes(thing.kind)) this.#use(thing, { hasKey, maySign });
     }
     this.#dropLines(contestants);
 
@@ -297,7 +383,12 @@ export class InteractableSystem {
       const occupied = near(this.stairs, this.stairs.radius);
       if (!stairsOpen) this.stairs.ready = false;
       else if (!occupied) this.stairs.ready = true;
-      const inside = this.stairs.ready && occupied;
+      // They take everybody who is alive, or nobody.
+      const inside = this.stairs.ready && occupied && contestants.every(({ body }) => (
+        body.dead || Math.hypot(body.x - this.stairs.x, body.z - this.stairs.z) < this.stairs.radius));
+      const waiting = this.stairs.ready && occupied && !inside;
+      if (waiting && !this.stairs.waiting) this.#emit('stairsWaiting', { x: this.stairs.x, z: this.stairs.z });
+      this.stairs.waiting = waiting;
       if (inside && !this.stairs.inside) {
         this.stairs.inside = true;
         this.stairs.triggeredCount += 1;
@@ -335,6 +426,7 @@ export class InteractableSystem {
         openProgress: Number(door.openProgress.toFixed(4)),
         blocking: Boolean(door.collider),
       })),
+      offers: this.offers.map(({ id, roomId, x, z, gearId = null, skillId = null, addendum = null, redraw = null, rerun = false }) => ({ id, roomId, x, z, gearId, skillId, addendum: addendum && { ...addendum }, redraw: redraw && { ...redraw }, rerun })),
       chests: this.chests.map((chest) => ({
         id: chest.id,
         roomId: chest.roomId,

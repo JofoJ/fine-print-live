@@ -104,7 +104,7 @@ test('standing on the stairs ends the floor', async ({ page }) => {
   expect(brief.gameState).toBe('playing');
   expect(after.gameState).toBe('results');
   expect(after.floorSeed).toBe(before.floorSeed);
-  const card = ['FLOOR CLEARED', 'GOLD 7', 'SLAIN 0', 'SUBSCRIBERS 0', 'MOST WATCHED 200', 'FLOOR 2 IS UNDER CONSTRUCTION.', 'PRESS E TO RUN IT AGAIN'];
+  const card = ['FLOOR CLEARED', 'GOLD 7', 'SLAIN 0', 'SUBSCRIBERS 0', 'MOST WATCHED 200', 'PRESS E TO RUN IT AGAIN'];
   const top = text.indexOf(card[0]);
   expect(text.slice(top, top + card.length)).toEqual(card);
   await page.waitForTimeout(200);
@@ -119,7 +119,7 @@ test('standing on the stairs ends the floor', async ({ page }) => {
   expect(again.text).not.toContain('FLOOR CLEARED');
 });
 
-test('dying rebuilds the same floor with gold and kills reset', async ({ page }) => {
+test('dying wakes the contestant on the same floor without the gold carried', async ({ page }) => {
   await openFile(page, { query: '?seed=again' });
   const { before, dead, after, plans } = await page.evaluate(() => {
     const { act, state, telemetry } = window.__game;
@@ -139,7 +139,7 @@ test('dying rebuilds the same floor with gold and kills reset', async ({ page })
   expect(after.floorSeed).toBe(before.floorSeed);
   expect(plans[1]).toBe(plans[0]);
   expect(after.gold).toBe(0);
-  expect(after.slain).toBe(0);
+  expect(dead.deathCard.goldLost).toBe(7);
   expect(after.contestants[0].hp).toBe(after.contestants[0].maxHp);
 });
 
@@ -344,35 +344,5 @@ test('nonsense in the address still opens the practice room', async ({ page }) =
   const me = await page.evaluate(() => window.__game.state().contestants[0]);
   expect([me.race, me.cls, me.level]).toEqual([null, null, 1]);
   await page.waitForTimeout(300);
-  assertClean(diag);
-});
-
-test('Escape opens Commercial Break, which holds the floor until it closes', async ({ page }) => {
-  const diag = await openTestRoom(page);
-  const tick = () => page.evaluate(() => window.__game.state().tick);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Commercial Break' })).toBeVisible();
-  const held = await tick();
-  await page.waitForTimeout(300);
-  expect(await tick()).toBe(held);
-
-  // A held Escape acts once, and Tab stays inside the break.
-  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', repeat: true })));
-  await expect(page.getByRole('dialog', { name: 'Commercial Break' })).toBeVisible();
-  for (let i = 0; i < 5; i += 1) await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => Boolean(document.activeElement?.closest('#pause')))).toBe(true);
-
-  // A key pressed under the menu is not an attack once it closes.
-  await page.keyboard.press('KeyJ');
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: /Screen shake/ }).click();
-  await expect(page.getByRole('button', { name: 'Screen shake: Reduced' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await expect.poll(tick).toBeGreaterThan(held);
-  expect(await page.evaluate(() => window.__game.telemetry().pause.settings.shake)).toBe('reduced');
-  const { attack, comboStep } = await page.evaluate(() => window.__game.telemetry().movement);
-  expect([attack, comboStep]).toEqual([null, 0]);
   assertClean(diag);
 });

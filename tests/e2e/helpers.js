@@ -6,6 +6,7 @@ import { expect } from 'playwright/test';
 
 import { createApp } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
+import { attachPlay } from '../../server/play.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const BUILT_FILE = path.join(ROOT, 'dist', 'fine-print-live.html');
@@ -158,7 +159,10 @@ export async function startStaticServer() {
 /** The real server on a free port, with a database that lives as long as it does. `db` is that database. */
 export async function startGameServer() {
   const db = openDb();
-  return { db, ...await listen(createServer(createApp({ db, pagePath: BUILT_FILE }))) };
+  const server = createServer(createApp({ db, pagePath: BUILT_FILE }));
+  const play = attachPlay(server);
+  const listening = await listen(server);
+  return { db, ...listening, close: () => { play.close(); return listening.close(); } };
 }
 
 async function listen(server) {
@@ -220,4 +224,65 @@ export async function canvasInfo(page) {
       hasWebGL2: Boolean(context),
     };
   });
+}
+
+/** What stands Backstage: the marks, the desk and the clock by `station`, and the doors by who pays. */
+export const backstageThings = (page) => page.evaluate(() => {
+  const { interactables: { stations }, world: { dungeon: { doors } } } = window.__game.telemetry();
+  const { contracts } = window.__game.state().season;
+  return {
+    stations, doors: doors.filter(({ way }) => way === 'out').map(({ x, z, contract }) => ({ x, z, sponsor: contracts[contract].reward.sponsor })),
+  };
+});
+
+/** Stand before one of the things Backstage: a class's mark, 'file', 'clock' or a sponsor's door. */
+export async function standAt(page, what) {
+  const { stations, doors } = await backstageThings(page);
+  const door = doors.find(({ sponsor }) => sponsor === what);
+  const thing = door ?? stations.find(({ station, cls }) => (cls ?? station) === what);
+  const [dx, dz] = ['file', 'clock'].includes(what) ? [1.1, 0] : [0, 1.2];
+  await page.evaluate((at) => window.__game.act('testPlaceHero', at), { x: thing.x + dx, z: thing.z + dz });
+}
+
+/** From Backstage to the first room, as this class and with this sponsor. */
+export async function goOn(page, { cls = 'bouncer', sponsor = 'duchess' } = {}) {
+  await page.waitForFunction(() => window.__game?.state().season?.kind === 'backstage' && document.getElementById('ui'));
+  if (await page.evaluate(() => window.__game.state().contestants[0].cls) !== cls) {
+    await standAt(page, cls);
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction((now) => window.__game.state().contestants[0].cls === now, cls);
+  }
+  await standAt(page, sponsor);
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => window.__game.state().season.stop === 1);
+}
+
+/**
+ * Walk to within `reach` of a point as a player would: `steer(x, y)` leans to the right by `x` and up the screen by `y`, each
+ * from -1 to 1, and is called with two noughts to stop.
+ */
+export async function walkTo(page, { x, z }, steer, reach = 1.3) {
+  for (let i = 0; i < 200; i += 1) {
+    const body = await page.evaluate(() => { const { x: bx, z: bz } = window.__game.state().contestants[0]; return { bx, bz }; });
+    const [dx, dz] = [x - body.bx, z - body.bz];
+    const gap = Math.hypot(dx, dz);
+    if (gap <= reach) {
+      await steer(0, 0);
+      return;
+    }
+    await steer((dx - dz) / gap / Math.SQRT2, -(dx + dz) / gap / Math.SQRT2);
+    await page.waitForTimeout(40);
+  }
+  await steer(0, 0);
+  throw new Error(`never got to ${x}, ${z}`);
+}
+
+/** Steers with W, A, S and D. */
+export function keySteering(page) {
+  const down = new Set();
+  return async (x, y) => {
+    const wanted = new Set([x > 0.38 && 'KeyD', x < -0.38 && 'KeyA', y > 0.38 && 'KeyW', y < -0.38 && 'KeyS'].filter(Boolean));
+    for (const code of [...down]) if (!wanted.has(code)) { await page.keyboard.up(code); down.delete(code); }
+    for (const code of wanted) if (!down.has(code)) { await page.keyboard.down(code); down.add(code); }
+  };
 }

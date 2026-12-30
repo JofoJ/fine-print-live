@@ -49,10 +49,10 @@ const TABLE = {
   'charm_offensive': ['mp', 12, 8, 0.25, 0.1, 0.25, true],
   'loophole': ['mp', 13, 8, 0.3, 0, 0.2, true],
   'damp_smite': ['stamina', 10, 6, 0.2, 0.1, 0.25, false],
-  'bolt_from_the_blue': ['mp', 9, 4, 0.3, 0, 0.2, true],
-  'static_cling': ['mp', 9, 6, 0.25, 0, 0.15, true],
-  'forked_lightning': ['mp', 14, 8, 0.35, 0, 0.25, true],
-  'jump_start': ['mp', 12, 14, 0.2, 0, 0.1, true],
+  'bolt_from_the_blue': ['mp', 6, 2, 0.3, 0, 0.2, true],
+  'static_cling': ['mp', 7, 4, 0.25, 0, 0.15, true],
+  'forked_lightning': ['mp', 11, 5, 0.35, 0, 0.25, true],
+  'jump_start': ['mp', 8, 14, 0.2, 0, 0.1, true],
   'plasma_lance': ['mp', 16, 9, 0.4, 0, 0.3, true],
   'handheld_emp': ['mp', 14, 10, 0.25, 0.1, 0.2, true],
   'unsafe_voltage': ['mp', 20, 14, 0.35, 0, 0.2, true],
@@ -126,9 +126,9 @@ function withRecords(records, fn) {
   }
 }
 
-test('there are thirty-five skills, each named to fit and paid for one way', () => {
-  const records = Object.values(SKILLS);
-  assert.deepEqual(Object.keys(SKILLS).sort(), Object.keys(TABLE).sort());
+test('the thirty-five first skills are as the plan has them, each named to fit and paid for one way', () => {
+  const records = Object.values(SKILLS).filter(({ cls }) => cls === null || cls === 'electrician');
+  assert.deepEqual(records.map(({ id }) => id).sort(), Object.keys(TABLE).sort());
   for (const record of records) {
     const { id, name, pays, cost, cooldown, windup, active, recovery, rooted, shape, effects } = record;
     assert.ok(name.length <= 26, name);
@@ -152,9 +152,9 @@ test('every skill is learned by level or by a stat, or else from a training vide
   const others = records.filter(({ learnAt, learnStat, cls }) => !learnAt && !learnStat && cls === null);
   assert.deepEqual(others.map(({ id, video }) => [id, video]).sort(),
     [['damp_smite', false], ['localized_weather', true], ['phase_step', true]]);
-  // A class's skills come from the class alone, and only the Electrician has live ones.
+  // A class's skills come from the class alone.
   const classed = records.filter(({ cls }) => cls !== null);
-  assert.deepEqual(classed.map(({ id }) => id), [...CLASSES.electrician.skills]);
+  assert.deepEqual(classed.map(({ id }) => id), Object.values(CLASSES).filter(({ live }) => live).flatMap(({ skills }) => skills));
   assert.ok(classed.every(({ learnAt, learnStat }) => !learnAt && !learnStat));
 });
 
@@ -819,7 +819,10 @@ test('no skill paid in Stamina keeps its caster Shielded all the time', () => {
     shielding.push(id);
     assert.ok(gaps > 0, `${id} never let its Shield run out`);
   }
-  assert.deepEqual(shielding.sort(), ['last_one_standing', 'make_a_scene', 'phase_step']);
+  assert.deepEqual(shielding.sort(), [
+    'attention_beacon', 'blink_strike', 'bulwark', 'last_one_standing', 'lie_in_wait', 'make_a_scene', 'phase_step',
+    'safe_passage', 'scar_tissue', 'several_of_me', 'shadowstep', 'stand_there', 'stoke', 'volunteer_target', 'wrong_dimension',
+  ]);
 });
 
 // ---- Allies --------------------------------------------------------------------
@@ -840,7 +843,7 @@ test('a stand-in ally is hurt, healed and downed like any target, with no word o
   assert.deepEqual(combat.downed('contestant'), [beside]);
   assert.deepEqual(combat.downed('monster'), []);
   body.dead = true;
-  assert.deepEqual(combat.downed('contestant'), [beside], 'no body is listed');
+  assert.deepEqual(combat.downed('contestant').map(({ id }) => id), ['c1', beside.id], 'a contestant who is down is listed');
 });
 
 test('a stand-in ally may have Grit', () => {
@@ -861,9 +864,10 @@ test('revive stands a downed target up with a share of its Health and no statuse
   assert.deepEqual(seen.revived, [{ targetId: beside.id, hp: 240 }]);
   combat.revive(beside, 1);
   combat.revive(dummy(0, 3), 1);
+  assert.deepEqual([beside.hp, seen.revived.length], [240, 1], 'the living are left alone');
   body.dead = true;
-  combat.revive(body, 1);
-  assert.deepEqual([beside.hp, seen.revived.length, body.dead], [240, 1, true], 'the living and bodies are left alone');
+  combat.revive(body, 0.5);
+  assert.deepEqual([body.dead, body.hp, body.isInvulnerable(), seen.revived.length], [false, 32, true, 2], 'a contestant gets up, safe for a moment');
   combat.hurt(beside, { amount: 999, type: 'blunt', x: 0, z: 0 });
   combat.revive(beside, 0);
   assert.equal(beside.hp, 1);
@@ -902,7 +906,7 @@ test('a cast can revive, cleanse and strip', () => {
 
 // ---- Set pieces ----------------------------------------------------------------
 
-test('lightning on a Soaked foe is Conducted, to the caster too if it is Soaked', () => {
+test('lightning on a Soaked foe is Conducted, and never to the caster, Soaked or not', () => {
   const { sim, body, cast, until, dummy } = setup('localized_weather', 'extension_cord');
   const target = dummy(0, 3);
   const combos = [];
@@ -913,7 +917,7 @@ test('lightning on a Soaked foe is Conducted, to the caster too if it is Soaked'
   sim.combat.applyStatus(body, 'soaked', 9);
   cast(1);
   until(() => target.hp < 600, 'struck');
-  assert.deepEqual([target.hp, body.hp, combos], [564, body.maxHp - 18, ['conducted']]);
+  assert.deepEqual([target.hp, body.hp, combos], [564, body.maxHp, ['conducted']]);
 });
 
 test('a foe the lightning Stunned is Kicked While Down by the shield bash', () => {

@@ -78,7 +78,16 @@ function addressOf(req) {
   return req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
 }
 
+/** Wrong passwords a minute for one username, and new accounts a minute for the whole server. */
+const USERNAME_FAILURES = 20;
+const NEW_ACCOUNTS = 30;
+
 export function createApp({ db, pagePath = null, now = Date.now, throttle = createThrottle() }) {
+  // A client can write its own address in the header. These two do not depend on it.
+  const byUsername = createThrottle({ limit: USERNAME_FAILURES });
+  const newAccounts = createThrottle({ limit: NEW_ACCOUNTS });
+  const tooMany = () => new Refusal(429, 'rate_limited', 'Too many attempts. Try again in a minute.');
+
   function signedIn(req) {
     const account = accountForToken(db, bearerToken(req), now());
     if (!account) throw new Refusal(401, 'bad_token', 'Sign in again.');
@@ -102,20 +111,31 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
     'GET /fine-print-live.html': page,
     'GET /api/health': () => [200, { ok: true }],
 
-    'POST /api/register': async (req) => answerFor(await register(db, await readCredentials(req), now()), 201),
+    'POST /api/register': async (req) => {
+      const credentials = await readCredentials(req);
+      const at = now();
+      if (newAccounts.blocked('all', at)) throw tooMany();
+      newAccounts.fail('all', at);
+      const result = await register(db, credentials, at);
+      if (!result.ok) newAccounts.forgive('all', at);
+      return answerFor(result, 201);
+    },
 
     'POST /api/login': async (req) => {
       const credentials = await readCredentials(req);
       const address = addressOf(req);
       const at = now();
-      if (throttle.blocked(address, at)) {
-        throw new Refusal(429, 'rate_limited', 'Too many attempts. Try again in a minute.');
-      }
+      const username = credentials.username.toLowerCase();
+      if (throttle.blocked(address, at) || byUsername.blocked(username, at)) throw tooMany();
       // Counted before the check is awaited, or guesses sent at once would all get through.
       throttle.fail(address, at);
+      byUsername.fail(username, at);
       const result = await login(db, credentials, at);
       // Only its own count: signing in to one account must not buy more guesses at another.
-      if (result.ok) throttle.forgive(address, at);
+      if (result.ok) {
+        throttle.forgive(address, at);
+        byUsername.forgive(username, at);
+      }
       return answerFor(result, 200);
     },
 

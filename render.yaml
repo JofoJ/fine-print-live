@@ -2,7 +2,7 @@ services:
   - type: web
     name: fine-print-live-server
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run server
     healthCheckPath: /api/health
@@ -10,8 +10,5 @@ services:
       - key: NODE_VERSION
         value: 22.17.1
       - key: DB_PATH
-        value: /var/data/fine-print-live.db
-    disk:
-      name: fine-print-live-data
-      mountPath: /var/data
-      sizeGB: 1
+        # The free plan has no disk: accounts last until the service next restarts or sleeps.
+        value: /tmp/fine-print-live/fine-print-live.db

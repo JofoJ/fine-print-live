@@ -2,7 +2,10 @@
 // monsters as targets, hit-pause, camera shake, knockback and hit flashes.
 
 import { comboFor } from './combos.js';
+import { impactOf, lastPush } from './impact.js';
+import { houseOf } from './house.js';
 import { tickPace } from './pace.js';
+import { pullOf, strikeOf } from './perkFactors.js';
 import { canReach, moverOf } from './shapes.js';
 import {
   DAMAGE_TYPES, KEPT_BY_CLEANSE, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, takenFactor,
@@ -17,25 +20,34 @@ const INFECTED_SECONDS = 9;
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
 
+/** What a target does about a hit on its way in. A decoy takes it, and has done its job. */
+function guardOf(target, hit) {
+  if (target.kind !== 'decoy') return target.onIncomingHit?.(hit) ?? null;
+  target.struck = true;
+  return { blocked: true };
+}
+
 export class CombatSystem {
   constructor({ events = null, game = null, collision = null } = {}) {
     this.events = events;
     this.game = game;
     this.collision = collision;
     this.targets = new Map();
+    /**
+     * What may keep a contestant up, asked in order when a hit would down one:
+     * (contestant, { dot }) => the share of maximum Health to stand at, or 0.
+     */
+    this.lastStands = [];
     this.nextTargetId = 1;
-    this.shake = 0;
     this.time = 0;
     this.lastHit = null;
     this.hitCount = 0;
     this.killCount = 0;
     this.blockedCount = 0;
     this.comboCounts = [0, 0, 0];
-  }
-
-  triggerPauseAndShake(hitPause, shake) {
-    if (this.game && hitPause > 0) this.game.triggerHitPause(hitPause);
-    if (shake > 0) this.shake = Math.max(this.shake, shake);
+    this.rng = null; // the dice of the perks, given by the sim
+    this.pulled = {}; // "who pulled target" -> when, for a perk that pays for a pull
+    this.openings = {}; // "striker target" -> when it last hit it, for a perk that counts first hits
   }
 
   spawnDummy({
@@ -86,17 +98,20 @@ export class CombatSystem {
     });
   }
 
-  /** The dead targets on a side. A contestant's body is no target: standing one up is co-op's. */
+  /** Everyone on a side who is down, contestants first. */
   downed(side) {
-    return [...this.targets.values()].filter((target) => target.side === side && !target.alive);
+    const bodies = (this.game?.contestants ?? []).map(({ body }) => body);
+    return [...bodies, ...this.targets.values()].filter((target) => target.side === side && !target.alive);
   }
 
   /** Stand a downed target up where it fell, with a share of its maximum Health and no statuses. */
   revive(target, share) {
-    if (target.alive || !this.targets.has(target.id)) return;
+    const isContestant = typeof target.standUp === 'function';
+    if (target.alive || !(isContestant || this.targets.has(target.id))) return;
     this.clearStatuses(target);
     const hp = Math.max(1, Math.round(share * target.maxHp));
-    Object.assign(target, { hp, alive: true, vx: 0, vz: 0, hitFlash: 0, stagger: 0, deadTimer: 0, lastHitBy: null });
+    if (isContestant) target.standUp(hp);
+    else Object.assign(target, { hp, alive: true, vx: 0, vz: 0, hitFlash: 0, stagger: 0, deadTimer: 0, lastHitBy: null });
     this.events?.emit('revived', { targetId: target.id, hp });
   }
 
@@ -126,8 +141,10 @@ export class CombatSystem {
 
   applyStatus(target, id, seconds, options) {
     if (target.held) return false;
+    const longer = id !== 'stunned' && options?.source && options.source.side !== target.side
+      ? options.source.mods?.statusSeconds ?? 0 : 0;
     const wasBurning = hasStatus(target, 'burning');
-    if (!applyStatus(target, id, seconds, options)) return false;
+    if (!applyStatus(target, id, seconds + longer, options)) return false;
     this.events?.emit('statusApplied', { targetId: target.id, id, seconds: target.statuses[id].time });
     if (wasBurning && !hasStatus(target, 'burning')) this.#emitEnded(target, 'burning');
     return true;
@@ -157,6 +174,7 @@ export class CombatSystem {
     const ids = Object.keys(target.statuses);
     target.regen = null;
     target.slowed = 0;
+    if (target.rush) target.rush = 0;
     clearStatuses(target);
     for (const id of ids) this.#emitEnded(target, id);
   }
@@ -175,7 +193,7 @@ export class CombatSystem {
    */
   heal(target, amount, seconds = 0) {
     const whole = Math.round(amount);
-    if (!target.alive || !(whole > 0)) return;
+    if (!target.alive || !(whole > 0) || !houseOf(this.game).healing) return;
     if (seconds > 0) {
       const { regen } = target;
       if (regen && regen.perSecond * regen.time >= whole) return;
@@ -198,7 +216,7 @@ export class CombatSystem {
     const points = Math.floor(regen.owed + EPSILON);
     regen.owed = Math.max(0, regen.owed - points);
     regen.time -= dt;
-    target.hp = Math.min(target.maxHp, target.hp + points);
+    if (houseOf(this.game).healing) target.hp = Math.min(target.maxHp, target.hp + points);
     if (target.hp >= target.maxHp) regen.owed = 0;
     if (over) target.regen = null;
   }
@@ -227,7 +245,7 @@ export class CombatSystem {
    * passes i-frames and guards, moves nobody and sets off no combo, and only weakness
    * and resistance change its amount; `bypassGuard` passes guards alone. A `flat` hit
    * skips what the source's statuses do to damage. A `spread` hit is Conducted's: its
-   * amount is only rounded, and it sets off no combo. Nothing hurts a monster that is
+   * amount is only rounded, and it sets off no combo. A `soft` hit makes no monster flinch. A `proc` is a piece of gear's, and says so. Nothing hurts a monster that is
    * `held`. Returns null if nothing happened.
    */
   hurt(target, {
@@ -242,9 +260,12 @@ export class CombatSystem {
     hitPause = 0,
     shake = 0,
     dot = false,
+    soft = false,
     bypassGuard = false,
     flat = false,
     spread = false,
+    crit = false,
+    proc = false,
   }) {
     if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
     if (!target.alive || target.held || !(amount > 0)) return null;
@@ -255,6 +276,11 @@ export class CombatSystem {
       return null;
     }
 
+    // A charge goes into the first hit of its holder's own.
+    if (source?.charged && !dot && !proc && !spread) {
+      type = source.charged;
+      source.charged = null;
+    }
     const direction = this.#pushDirection(target, source, x, z);
     const result = {
       targetId: target.id,
@@ -266,24 +292,26 @@ export class CombatSystem {
       guardBroken: false,
       killed: false,
       combo: null,
+      crit: false,
     };
-    const emit = (name) => {
+    let felt = { hitPause, shake: dot ? 0 : shake };
+    const emit = (name, more) => {
       const payload = {
-        ...result, kind: target.kind, x: target.x, z: target.z, ...direction, heavy, comboStep, dot,
+        ...result, kind: target.kind, x: target.x, z: target.z, ...direction, heavy, comboStep, dot, shake: felt.shake, ...(proc && { proc }), ...more,
       };
       this.lastHit = payload;
       this.events?.emit(name, payload);
     };
 
     // A monster may block the hit, lose its guard to it, or burst whatever it deals.
-    const guard = dot ? null : target.onIncomingHit?.({ x, z, heavy, bypassGuard });
+    const guard = dot ? null : guardOf(target, { x, z, heavy, bypassGuard });
     if (guard?.blocked) {
       result.blocked = true;
       target.hitFlash = Math.max(target.hitFlash, 0.55);
       target.vx += direction.dirX * knockback * 0.2;
       target.vz += direction.dirZ * knockback * 0.2;
       this.blockedCount += 1;
-      this.triggerPauseAndShake(Math.min(hitPause, 0.03), shake * 0.5);
+      this.game?.triggerHitPause(Math.min(hitPause, 0.03));
       emit('blocked');
       return result;
     }
@@ -293,22 +321,27 @@ export class CombatSystem {
     if (combo) result.combo = combo.id;
     if (combo?.id === 'steamed') result.noBurning = true;
     let scaled = amount;
-    if (!spread) scaled *= typeFactor(target, type);
+    if (proc && spread) scaled *= pullOf(this, source, target);
+    if (!spread) scaled *= typeFactor(target, type) * houseOf(this.game).dealt; // What spreads has had both.
     if (!spread && !dot) {
       scaled *= (flat ? 1 : dealtFactor(source)) * takenFactor(target);
       if (combo) scaled *= combo.factor * (source?.mods?.comboMult ?? 1);
+      const strike = strikeOf(this, source, target, { crit, swung: comboStep !== null });
+      scaled *= strike.factor;
+      result.crit = strike.crit;
     }
     const worth = Math.max(1, Math.round(scaled + EPSILON));
     // Only the Health that comes off. A lethal guard takes it all.
     result.damage = guard?.lethal ? target.hp : Math.min(worth, target.hp);
-    if (!dot) this.triggerPauseAndShake(hitPause, shake);
-
     if (isContestant) {
-      target.takeDamage(result.damage, { ...direction, knockback, dot });
+      if (!dot) this.game?.triggerHitPause(hitPause);
+      const standAt = result.damage >= target.hp ? this.#lastStand(target, { dot }) : 0;
+      target.takeDamage(result.damage, { ...direction, knockback, dot, standAt });
       result.killed = !target.alive;
       this.events?.emit('contestantHit', {
-        id: target.id, ...result, hp: target.hp, x: target.x, z: target.z, ...direction, dot,
+        id: target.id, ...result, hp: target.hp, x: target.x, z: target.z, ...direction, dot, shake: felt.shake,
       });
+      if (standAt > 0) this.events?.emit('stoodUp', { id: target.id, hp: target.hp, x: target.x, z: target.z });
       if (result.killed) {
         this.clearStatuses(target);
         this.events?.emit('contestantDied', { id: target.id, x: target.x, z: target.z });
@@ -319,14 +352,23 @@ export class CombatSystem {
 
     const overkill = !dot && worth >= target.hp * OVERKILL_FACTOR;
     target.hp = Math.max(0, target.hp - result.damage);
+    result.killed = target.hp <= 0;
     target.hitFlash = 1;
     target.lastHitBy = result.sourceId;
     if (!dot) {
-      target.stagger = Math.max(target.stagger, heavy ? 0.5 : 0.24);
-      target.vx += direction.dirX * knockback;
-      target.vz += direction.dirZ * knockback;
+      if (!soft) target.stagger = Math.max(target.stagger, heavy ? 0.5 : 0.24);
+      const { killed } = result;
+      const boss = Boolean(target.boss);
+      const push = killed ? lastPush({ knockback, overkill, boss }) : knockback;
+      target.vx += direction.dirX * push;
+      target.vz += direction.dirZ * push;
+      // What a contestant does is felt for what it did; a trap's blow, and the ticks of
+      // what stands on the floor, for what they ask.
+      if (source?.side === 'contestant' && !soft) {
+        felt = impactOf({ ...felt, share: result.damage / target.maxHp, crit: result.crit, killed, overkill, boss });
+      }
+      if (!soft) this.game?.triggerHitPause(felt.hitPause);
     }
-    result.killed = target.hp <= 0;
     this.hitCount += 1;
     if (comboStep !== null && comboStep < this.comboCounts.length) this.comboCounts[comboStep] += 1;
     if (result.killed) {
@@ -335,8 +377,9 @@ export class CombatSystem {
       this.killCount += 1;
       target.onDeath?.();
     }
-    emit('hit');
+    emit('hit', { overkill });
     if (result.killed) {
+      const { statuses } = target;
       this.clearStatuses(target);
       this.events?.emit('kill', {
         targetId: target.id,
@@ -350,10 +393,22 @@ export class CombatSystem {
         heavy,
         unpaid: Boolean(target.unpaid),
         overkill,
+        statuses, // as it had them
       });
     }
     if (combo) this.#followCombo(combo, target, result, source);
     return result;
+  }
+
+  /** The share of its Health a contestant about to go down stands up at, or 0. The first to give one is the only one used. */
+  #lastStand(body, blow) {
+    const contestant = this.game?.contestants?.find((entry) => entry.body === body);
+    if (!contestant) return 0;
+    for (const stand of this.lastStands) {
+      const share = stand(contestant, blow);
+      if (share > 0) return share;
+    }
+    return 0;
   }
 
   /** The `combo` event, and what a combo does besides its damage factor. */
@@ -364,13 +419,13 @@ export class CombatSystem {
     if (id === 'steamed' || id === 'flare_up') this.removeStatus(target, on);
     if (id === 'infected') this.applyStatus(target, 'poisoned', INFECTED_SECONDS, { source });
     if (id !== 'conducted') return;
-    const share = CONDUCT_SHARE * (source?.mods?.spreadMult ?? 1);
+    const spread = source?.mods?.spreadMult ?? 1;
     for (const other of this.combatants()) {
-      if (other === target || !hasStatus(other, 'soaked')) continue;
+      if (other === target || other.side === source?.side || !hasStatus(other, 'soaked')) continue;
       if (Math.hypot(other.x - x, other.z - z) > CONDUCT_RANGE) continue;
       if (!canReach(this.collision, { x, z }, other)) continue;
       this.hurt(other, {
-        amount: damage * share, type: 'shock', source, x, z, bypassGuard: true, spread: true,
+        amount: damage * CONDUCT_SHARE * spread, type: 'shock', source, x, z, bypassGuard: true, spread: true,
       });
     }
   }
@@ -394,7 +449,7 @@ export class CombatSystem {
         let nx = target.x + target.vx * step;
         let nz = target.z + target.vz * step;
         if (this.collision) {
-          const resolved = this.collision.resolveCircle(nx, nz, target.radius, { as: moverOf(target) });
+          const resolved = this.collision.moveCircle(target, { x: nx, z: nz }, target.radius, { as: moverOf(target) });
           nx = resolved.x;
           nz = resolved.z;
           for (const contact of resolved.contacts) {
@@ -421,19 +476,6 @@ export class CombatSystem {
     }
   }
 
-  /** Presentation-only shake decay, called from the render frame. */
-  decayShake(dt) {
-    this.shake = Math.max(0, this.shake - Math.max(0, dt) * 2.4);
-  }
-
-  getShakeOffset(time) {
-    const amount = this.shake * this.shake;
-    return {
-      x: (Math.sin(time * 73.1) * 0.12 + Math.sin(time * 41.7) * 0.06) * amount,
-      y: (Math.cos(time * 67.3) * 0.09 + Math.sin(time * 53.9) * 0.04) * amount,
-    };
-  }
-
   targetInfo(target) {
     return {
       id: target.id,
@@ -455,13 +497,14 @@ export class CombatSystem {
   }
 
   /**
-   * Hits, counts and targets as plain data. The renderer decays `shake`, so it
-   * is left out. Monsters are listed by id; EnemySystem's snapshot holds them.
+   * Hits, counts and targets as plain data. Monsters are listed by id; EnemySystem's
+   * snapshot holds them.
    */
   snapshot() {
-    const { events, game, collision, shake, targets, ...state } = this;
+    const { events, game, collision, targets, lastStands, rng, ...state } = this;
     return structuredClone({
       ...state,
+      rng: rng?.snapshot() ?? null,
       targets: [...targets.values()].map((target) => (target.isEnemy ? target.id : target)),
     });
   }
@@ -471,7 +514,6 @@ export class CombatSystem {
       targets: [...this.targets.values()].map((target) => this.targetInfo(target)),
       targetCount: this.targets.size,
       aliveTargets: [...this.targets.values()].filter((target) => target.alive).length,
-      shake: Number(this.shake.toFixed(4)),
       hitCount: this.hitCount,
       blockedCount: this.blockedCount,
       killCount: this.killCount,

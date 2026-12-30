@@ -62,8 +62,8 @@ The frame is the contract, not the office. It is the same on every floor.
 | Floor | Name | Looks like | Its monsters and boss |
 |---|---|---|---|
 | 1 | Orientation | An endless abandoned office park | Workplace horrors: interns, a possessed shredder, motivational posters. Boss: the Regional Manager. |
-| 2 | The Food Court | A rotting mega-mall where the mascots went feral | Boss: the Combo Meal, a mascot amalgam. |
-| 3 | The Fairgrounds | A county fair stuck at midnight | Boss: the Ringmaster. Holds the Career Fair. |
+| 2 | The Lido Deck | A budget cruise ship, the *Non-Refundable*, that never docks | Cruise staff and what the buffet became: an Appetizer Pusher, a Feral Towel Animal, a Karaoke Machine. Mini-boss: the Lifeguard. Boss: the Cruise Director. |
+| 3 | The Fairgrounds | A county fair stuck at midnight | Mini-boss: the Ride Operator. Boss: the Ringmaster. |
 | 4 | The Archive | An infinite library whose shelves rearrange | Boss: the Head Librarian. |
 
 A floor's theme is used on that floor only. It does not leak into what the
@@ -141,13 +141,14 @@ thing.
 | Contestants on File | The screen that lists an account's contestants |
 | New Contestant | The screen where a contestant is made |
 | File Unavailable | The screen a signed-in player sees when their contestants cannot be loaded |
+| Rerun | The Season: an Addendum from a lost run, on offer again in the next first room |
+| Rematch | The Season: a door to the kind of monster that downed you, for a bounty |
+| Your File | The Season: what the show has on a contestant's runs, and the desk Backstage that shows it |
+| Backstage | The Season: the room between runs, the show's own place and on no floor. Boards, red velvet, brass, bulbs |
+| Mark | The Season: where a class stands Backstage. Step up to one to be it |
+| Royalties | The Season: what a run pays, for subscribers. Spent Backstage |
+| Retainer | The Season: a small advantage bought with Royalties. One comes along on a run |
 | Sign here | The button that starts the floor with the picked contestant |
-| Contestant Agreement | The sign-in form, Form 9412 |
-| Schedule A | The contestants on file, annexed to Form 9412 |
-| Up next | The card between Sign here and the floor |
-| Commercial Break | The menu Escape opens over the floor; the floor waits while it is up |
-| Back to the show | Closes Commercial Break |
-| Forfeit the episode | Leaves the floor for the screens; it takes two presses |
 
 The rank names and the major quest names are Claude's proposals. They are in
 use and Jake has not objected, but he has not ruled on them either. Contestants
@@ -315,11 +316,22 @@ where the detail lives.
   Claude's proposals. Audience and sponsors design.
 - 2026-12-23. Fine Print: Live runs to Floor 18, and getting out is the goal.
   Jake. Only the four floors above have themes. Audience and sponsors design.
-- 2026-12-29. The screens before the floor are paper (the contract) on a dark
-  studio, and the HUD is a broadcast's graphics. Jake chose the direction.
-  The names Contestant Agreement, Schedule A, Up next, Commercial Break, Back
-  to the show and Forfeit the episode are Claude's proposals. A break is the
-  show cutting away, so it fits every floor.
+- 2026-12-24. Fine Print: Live's sponsors and subscriber perks are built with the
+  names of that design. A Parcel comes from a mini-boss, a boss, a rated room or a
+  sponsor. Claude's: what each starting race's perk adds in Live, the wording of
+  what three sponsors like, and Clause's lines for the show. Built overnight.
+- 2026-12-26. The Season's rooms have goals and some of its doors have a price. The
+  mini-boss and the boss stay as they are. Jake. Claude's, open to change: Stand Your
+  Ground, Stop the Courier, Nobody Quits, the Interoffice Courier and Perseverance,
+  Framed.
+- 2026-12-26. The Season's crowd acts: Dare, The Vote, Help, Trouble and Crowd
+  Favorite. Jake. A vote lands in the next fight, and Trouble on nobody under 25%
+  Health. Claude's, open to change: Walk-Ons, Blackout, Spilled Drinks, Jeers,
+  Applause, and Clause's lines for them.
+- 2026-12-27. Backstage is a room, a safe one, and looks unlike the floors. A class is
+  picked there, and what carries over is dealt with there. The Season adds the Phase
+  Runner, Psion, Tidecaller, War Bard and Void Assassin. One purse of Royalties. Jake.
+  Claude's, open to change: its look, the marks, and Clause's lines for taking one.
 
 ## Sources
 

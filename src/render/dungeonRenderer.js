@@ -1,10 +1,15 @@
 import * as THREE from 'three';
 import { RNG, deriveSeed } from '../core/rng.js';
+import { tileKey } from '../world/dungeon.js';
 import { summarizePlan } from '../world/templates.js';
 import { WallCutaway } from './cutaway.js';
+import { lookOf, styleOf } from './floorLooks.js';
+import { housePieces } from './house.js';
+import { FURNITURE, TURNING, furnish } from './furniture.js';
 import { StaticMeshBuilder } from './geometry.js';
-import { OFFICE_FURNITURE, furnish } from './officeFurniture.js';
-import { glowMaterial, solidMaterial } from './paint.js';
+import { edgePieces } from './openEdges.js';
+import { glowMaterial, merged, solidMaterial } from './paint.js';
+import { LOWER_DECK, shipOutside } from './shipOutside.js';
 import {
   addBanner,
   addBarrel,
@@ -18,27 +23,72 @@ import {
   addRubble,
 } from './props.js';
 
-/** The materials of each look a theme can have. */
-const PALETTES = Object.freeze({
-  dungeon: {
-    wall: 'stoneWall',
-    cap: 'stoneLight',
-    floor: 'flagstone',
-    corridor: 'flagstone',
-    rubble: ['stoneWall', 'stoneDark', 'stoneLight'],
-  },
-  office: {
-    wall: 'officeWall',
-    cap: 'officeTrim',
-    floor: 'carpet',
-    corridor: 'linoleum',
-    rubble: ['officeWall', 'officeTrim', 'officeWall'],
-  },
-});
-
 function shrinkRange(min, max, shrink) {
   if (max - min > shrink * 2 + 0.5) return [min + shrink, max - shrink];
   return [(min + max) / 2, (min + max) / 2];
+}
+
+/** A wall is made of what the room beside it is, or else of what corridors are. */
+function wallStyle(wall, floorMap, styles, corridorStyle) {
+  let found = null;
+  for (let dz = -1; dz <= 1; dz += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const tile = floorMap.get(tileKey(wall.x + dx, wall.z + dz));
+      if (tile?.type !== 'room') continue;
+      if (dx === 0 || dz === 0) return styles[tile.id];
+      found = styles[tile.id];
+    }
+  }
+  return found ?? corridorStyle;
+}
+
+/** Towers whose tops are all below the floor, on blocks `BLOCK` metres apart. */
+function addTowers(builder, { wall, roof }, y, { minX, maxX, minZ, maxZ }, margin) {
+  const BLOCK = 7;
+  const rng = new RNG('towers');
+  for (let z = minZ - margin; z < maxZ + margin; z += BLOCK) {
+    for (let x = minX - margin; x < maxX + margin; x += BLOCK) {
+      const [width, depth, height] = [rng.float(3.6, 5.6), rng.float(3.6, 5.6), rng.float(3, -y - 2.5)];
+      const at = [x + rng.float(-0.6, 0.6), y + height / 2, z + rng.float(-0.6, 0.6)];
+      builder.addBox(wall, [width, height, depth], at, { uvScale: [1, Math.round(height) / 4], castShadow: false });
+      builder.addBox(roof, [width + 0.2, 0.2, depth + 0.2], [at[0], y + height + 0.1, at[2]], { castShadow: false });
+    }
+  }
+}
+
+/** The night outside, as far as the camera can see past the last room. */
+function addSurroundings(builder, { material, y, towers }, bounds) {
+  const { minX, maxX, minZ, maxZ } = bounds;
+  const margin = 24 - y; // the lower it is, the more of it is in view
+  if (towers) addTowers(builder, towers, y, bounds, margin);
+  const width = maxX - minX + margin * 2;
+  const depth = maxZ - minZ + margin * 2;
+  builder.addPlane(material, width, depth, [(minX + maxX) / 2, y, (minZ + maxZ) / 2], {
+    rotation: [-Math.PI / 2, 0, 0], uvScale: [width / 6, depth / 6], castShadow: false, receiveShadow: true,
+  });
+}
+
+/**
+ * The light of a lamp, painted: real ones cost every surface on the screen, and a floor may have dozens.
+ * `pool` is how wide it is on the ground, and `y` how high its glow in the air is, if it has one.
+ */
+function addHalo(builder, { x, z, halo: { y = null, pool = 5.4, glow = 'lampGlow', ground = 0 } }) {
+  const painted = { kind: 'basic', castShadow: false, receiveShadow: false, renderOrder: 1 };
+  builder.addPlane(glow, pool, pool, [x, ground + 0.014, z], { ...painted, rotation: [-Math.PI / 2, 0, 0] });
+  if (y === null) return;
+  const facing = new THREE.PlaneGeometry(2.6, 2.6).lookAt(new THREE.Vector3(12, 16, 12)); // the camera
+  builder.add(glow, facing, { ...painted, position: [x + 0.3, y + 0.4, z + 0.3] });
+}
+
+/** The deck below the rooms and the side of the ship under it, down to the sea. */
+function addShip(builder, { size, halos }, { deck, side, y }) {
+  const { minX, maxX, minZ, maxZ } = size;
+  const [width, depth, tall] = [maxX - minX, maxZ - minZ, LOWER_DECK - y];
+  const [x, z] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
+  builder.addPlane(deck, width, depth, [x, LOWER_DECK, z], { rotation: [-Math.PI / 2, 0, 0], uvScale: [width / 4, depth / 4], castShadow: false });
+  builder.addPlane(side, width, tall, [x, y + tall / 2, maxZ], { uvScale: [width / 4, 1], castShadow: false });
+  builder.addPlane(side, depth, tall, [maxX, y + tall / 2, z], { rotation: [0, Math.PI / 2, 0], uvScale: [depth / 4, 1], castShadow: false });
+  for (const at of halos) addHalo(builder, { ...at, halo: { ground: LOWER_DECK + 0.5, pool: 6 } });
 }
 
 function addWallGeometry(builder, wall, palette) {
@@ -72,15 +122,45 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   };
   const lightsByRoom = new Map();
   const { plans, walls, tallWalls, bounds } = layout;
-  const palette = PALETTES[dungeon.theme.look ?? 'dungeon'];
+  const palette = lookOf(dungeon.theme);
+  const styles = dungeon.rooms.map((room) => styleOf(palette, room));
+  const drop = palette.drop ?? 1.3; // how far down the side of the floor goes
+  /** The two sides the camera can see of what is below a piece of floor. */
+  const addSkirt = (builder, width, depth, x, z) => {
+    const side = (wide, from, at, turn) => {
+      const plane = new THREE.PlaneGeometry(wide, drop);
+      const uv = plane.getAttribute('uv');
+      // By where it is, so that the picture runs on from one piece to the next.
+      for (let i = 0; i < uv.count; i += 1) uv.setXY(i, (from + uv.getX(i) * wide) / 4, (uv.getY(i) * drop) / 4);
+      builder.add(palette.skirt, plane, { position: at, rotation: [0, turn, 0], castShadow: false });
+    };
+    const y = -0.5 - drop / 2;
+    side(width, x - width / 2, [x, y, z + depth / 2], 0);
+    side(depth, -(z + depth / 2), [x + width / 2, y, z], Math.PI / 2);
+  };
+  const corridorStyle = styleOf(palette);
+  const styleOfWall = (wall) => {
+    const style = wallStyle(wall, dungeon.floorMap, styles, corridorStyle);
+    if (!style.open) return style;
+    const isOpen = dungeon.rooms.some(({ x, z, width, depth }) => (style.open.includes('south') && wall.z === z + depth && wall.x >= x)
+      || (style.open.includes('east') && wall.x === x + width && wall.z >= z));
+    return isOpen ? style : { ...style, edge: 'wall' };
+  };
 
   // Floor slabs for every room and corridor.
   for (const room of dungeon.rooms) {
-    builderFor([room.id]).addBox(palette.floor, [room.width, 0.5, room.depth], [room.cx, -0.25, room.cz], {
+    builderFor([room.id]).addBox(styles[room.id].floor, [room.width, 0.5, room.depth], [room.cx, -0.25, room.cz], {
       uvScale: [room.width / 4, room.depth / 4],
       castShadow: false,
       receiveShadow: true,
     });
+    const { rug } = styles[room.id];
+    if (rug) {
+      const [width, depth] = [room.width - rug.by * 2, room.depth - rug.by * 2];
+      builderFor([room.id]).addPlane(rug.material, width, depth, [room.cx, 0.008, room.cz], {
+        rotation: [-Math.PI / 2, 0, 0], uvScale: [width / 4, depth / 4], castShadow: false, receiveShadow: true,
+      });
+    }
   }
   for (const corridor of dungeon.corridors) {
     builderFor([]).addBox(palette.corridor, [corridor.width, 0.5, corridor.depth], [
@@ -92,9 +172,28 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       castShadow: false,
       receiveShadow: true,
     });
+    if (palette.skirt) {
+      const { x, z, width, depth } = corridor;
+      addSkirt(builderFor([]), width, depth, x + width / 2, z + depth / 2);
+    }
   }
 
-  for (const wall of walls) addWallGeometry(builderFor(wall.rooms), wall, palette);
+  const open = []; // the walls that are a rail or a fence instead
+  for (const wall of walls) {
+    const style = styleOfWall(wall);
+    if (style.edge === 'wall') addWallGeometry(builderFor(wall.rooms), wall, style);
+    else {
+      open.push({ ...wall, edge: style.edge });
+      builderFor(wall.rooms).addBox(style.floor, [1, 0.5, 1], [wall.x + 0.5, -0.25, wall.z + 0.5], {
+        uvScale: [0.25, 0.25], castShadow: false, receiveShadow: true,
+      });
+    }
+    const showsSide = [[1, 0], [0, 1]].some(([dx, dz]) => !dungeon.wallSet.has(tileKey(wall.x + dx, wall.z + dz)));
+    if (palette.skirt && showsSide) addSkirt(builderFor(wall.rooms), 1, 1, wall.x + 0.5, wall.z + 0.5);
+  }
+  if (palette.around) addSurroundings(builderFor([]), palette.around, bounds);
+  const ship = palette.around?.ship ? shipOutside(dungeon, bounds) : null;
+  if (ship) addShip(builderFor([]), ship, { ...palette.around.ship, y: palette.around.y });
 
   // Per-room template plans become props and lights.
   for (const room of dungeon.rooms) {
@@ -103,6 +202,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     const rng = new RNG(deriveSeed(dungeon.seed, 'room-props', dungeon.depth, room.id));
     const flameSlots = [];
     const coldAccents = [];
+    const lamps = [];
 
     for (let i = 0; i < plan.torchSpots.length; i += 1) {
       const spot = plan.torchSpots[i];
@@ -195,9 +295,14 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       }
     }
 
-    lightsByRoom.set(room.id, { flameSlots, coldAccents });
+    for (const prop of plan.props) {
+      if (prop.light) lamps.push({ x: prop.x, z: prop.z, ...prop.light });
+      if (prop.halo) addHalo(builder, prop);
+    }
+    lightsByRoom.set(room.id, { flameSlots, coldAccents, lamps });
   }
 
+  const drifting = palette.around?.drifts ? materials.get(palette.around.material).map : null;
   const root = new THREE.Group();
   root.name = 'DungeonWorld';
   const meshes = [];
@@ -212,28 +317,68 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     built.group.visible = false;
     roomParts.push({ rooms, group: built.group });
   }
-  // Painted furniture, one or two meshes for each room.
+  // Painted furniture, one or two meshes for each room, and one or two for the corridors.
   const paints = { solid: solidMaterial(), glow: glowMaterial() };
-  for (const { roomId, props } of plans.values()) {
-    const pieces = props.filter(({ type }) => OFFICE_FURNITURE.includes(type));
-    if (pieces.length === 0) continue;
-    const group = new THREE.Group();
-    group.name = `Furniture:${roomId}`;
-    for (const [paintName, geometry] of Object.entries(furnish(pieces))) {
+  const turning = []; // { mesh, speed }
+  const addPainted = (group, shapes, [x, z] = [0, 0]) => {
+    for (const [paintName, geometry] of Object.entries(shapes)) {
       if (!geometry) continue;
       const mesh = new THREE.Mesh(geometry.toNonIndexed(), paints[paintName]);
       geometry.dispose();
+      mesh.position.set(x, 0, z);
       mesh.castShadow = paintName === 'solid';
       mesh.receiveShadow = mesh.castShadow;
       group.add(mesh);
       meshes.push(mesh);
     }
-    propCount += pieces.length;
-    group.visible = false;
+    return group.children;
+  };
+  if (ship) {
+    const group = new THREE.Group();
+    group.name = 'LowerDeck';
+    addPainted(group, { solid: merged(ship.solid), glow: merged(ship.glow) });
     root.add(group);
-    roomParts.push({ rooms: [roomId], group });
   }
-  const cutaway = new WallCutaway({ tallWalls, materials, wall: palette.wall, cap: palette.cap, parent: root });
+  if (palette.around?.house) {
+    const group = new THREE.Group();
+    group.name = 'House';
+    const { solid, glow } = housePieces(bounds);
+    addPainted(group, { solid: merged(solid), glow: merged(glow) });
+    for (const mesh of group.children) mesh.castShadow = false;
+    root.add(group);
+  }
+  const places = [
+    ...[...plans.values()].map(({ roomId, props }) => ({ rooms: [roomId], props })), { rooms: [], props: [] },
+  ];
+  for (const { rooms, props } of places) {
+    const pieces = props.filter(({ type }) => FURNITURE.includes(type));
+    const edges = open.filter((wall) => wall.rooms.join() === rooms.join());
+    if (pieces.length + edges.length === 0) continue;
+    const group = new THREE.Group();
+    group.name = `Furniture:${rooms.join()}`;
+    addPainted(group, furnish(pieces.filter(({ type }) => !TURNING[type]), edgePieces(edges, dungeon)));
+    for (const piece of pieces.filter(({ type }) => TURNING[type])) {
+      const own = new THREE.Group();
+      group.add(own);
+      for (const mesh of addPainted(own, furnish([{ ...piece, x: 0, z: 0 }]), [piece.x, piece.z])) {
+        turning.push({ mesh, speed: TURNING[piece.type] });
+      }
+    }
+    propCount += pieces.length;
+    root.add(group);
+    if (rooms.length === 0) continue;
+    group.visible = false;
+    roomParts.push({ rooms, group });
+  }
+  const cutaway = new WallCutaway({
+    tallWalls: tallWalls.flatMap((wall) => {
+      const { edge, wall: plain, upper, every, cap } = styleOfWall(wall);
+      if (edge !== 'wall') return [];
+      return [{ ...wall, wall: (wall.x + wall.z) % every === 0 ? upper : plain, cap }];
+    }),
+    materials,
+    parent: root,
+  });
 
   let staticTriangles = 0;
   for (const mesh of meshes) staticTriangles += mesh.geometry.getAttribute('position').count / 3;
@@ -257,6 +402,11 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       else seenRooms.delete(roomId);
       for (const { rooms, group } of roomParts) group.visible = rooms.some((id) => seenRooms.has(id));
       cutaway.setRoomSeen(roomId, seen);
+    },
+    /** What moves by itself: the sea, and the carousel. */
+    animate(time) {
+      for (const { mesh, speed } of turning) mesh.rotation.y = time * speed;
+      drifting?.offset.set((time * 0.012) % 1, Math.sin(time * 0.35) * 0.02);
     },
     hiddenRooms: () => dungeon.rooms.map(({ id }) => id).filter((id) => !seenRooms.has(id)),
     dispose() {

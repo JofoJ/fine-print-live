@@ -12,6 +12,7 @@ import {
   crateCollider,
   deskCollider,
   partitionCollider,
+  pieceCollider,
   pillarCollider,
   roundCollider,
   stationCollider,
@@ -110,11 +111,11 @@ export function layoutFloor(dungeon) {
     plans.set(room.id, plan);
     for (const spot of plan.torchSpots) colliders.push(brazierCollider(spot.x, spot.z));
     for (const prop of plan.props) {
-      const collider = PROP_COLLIDERS[prop.type];
+      const collider = prop.solid ? pieceCollider : PROP_COLLIDERS[prop.type];
       if (collider) colliders.push(collider(prop));
     }
-    for (const { x, z, facing } of plan.stations) {
-      colliders.push(stationCollider(x, z, { ...STATION_SIZE, facing }));
+    for (const { x, z, facing, size = STATION_SIZE } of plan.stations) {
+      colliders.push(stationCollider(x, z, { ...size, facing: size.width === size.depth ? 0 : facing }));
     }
   }
 
@@ -129,7 +130,8 @@ export function layoutFloor(dungeon) {
     if (!allTrapSlots.some((slot) => slot.type === 'spikes')) allTrapSlots[allTrapSlots.length - 1].type = 'spikes';
   }
 
-  const { wake } = plans.get(dungeon.startRoomId).stations.find(({ kind }) => kind === 'cot');
+  // A floor starts at the cot of its first room, and a chamber just inside the way in.
+  const start = dungeon.entry ?? plans.get(dungeon.startRoomId).stations.find(({ kind }) => kind === 'cot').wake;
 
   return {
     plans,
@@ -137,7 +139,7 @@ export function layoutFloor(dungeon) {
     walls,
     tallWalls,
     bounds: { ...dungeon.bounds },
-    start: { ...wake },
+    start: { ...start },
   };
 }
 

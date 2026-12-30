@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fixturesOf } from './fixtures.js';
 import { requireIsHidden } from './hidden.js';
+import { glowMaterial, solidMaterial } from './paint.js';
 
 function mergedBoxes(specs) {
   const geometries = specs.map(({ size, position, rotation = [0, 0, 0] }) => {
@@ -43,8 +45,8 @@ function easeOutCubic(t) {
  * from InteractableSystem each frame and animates open progress.
  */
 export class InteractableView {
-  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
-  constructor({ system, materials, scene, isHidden }) {
+  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. `look` is the floor's. */
+  constructor({ system, materials, scene, isHidden, look = 'dungeon' }) {
     this.system = system;
     this.isHidden = requireIsHidden(isHidden, 'InteractableView');
     this.materials = materials;
@@ -56,6 +58,8 @@ export class InteractableView {
     if (scene) scene.add(this.group);
     if (!system || system.fixture) return;
 
+    this.fixtures = fixturesOf(look);
+    this.paints = this.fixtures && { solid: solidMaterial(), glow: glowMaterial() };
     const mat = {
       wood: materials.get('wood'),
       iron: materials.get('iron'),
@@ -71,6 +75,19 @@ export class InteractableView {
     this.sync();
   }
 
+  /** Painted shapes as one or two meshes in a group. */
+  #painted({ solid, glow }) {
+    const group = new THREE.Group();
+    for (const [name, geometry] of [['solid', solid], ['glow', glow]]) {
+      if (!geometry) continue;
+      const mesh = new THREE.Mesh(geometry, this.paints[name]);
+      mesh.castShadow = name === 'solid';
+      mesh.receiveShadow = mesh.castShadow;
+      group.add(mesh);
+    }
+    return group;
+  }
+
   #buildDoor(door, mat) {
     const group = new THREE.Group();
     group.name = `DoorView:${door.id}`;
@@ -81,7 +98,14 @@ export class InteractableView {
     let lockPosition;
     let openAngle = -1.85;
 
-    if (door.orientation === 'vertical') {
+    if (this.fixtures) {
+      const vertical = door.orientation === 'vertical';
+      group.position.set(door.x - (vertical ? 0 : width / 2), 0, door.z - (vertical ? width / 2 : 0));
+      const leaf = this.#painted(this.fixtures.door(width));
+      if (vertical) leaf.rotation.y = -Math.PI / 2;
+      panel.add(leaf);
+      lockPosition = vertical ? [0.1, 1.05, width / 2 - 0.05] : [width / 2 - 0.05, 1.05, 0.1];
+    } else if (door.orientation === 'vertical') {
       group.position.set(door.x, 0, door.z - width / 2);
       panel.add(makeBox(mat.wood, [thickness, height, width - 0.1], [0, height / 2, width / 2]));
       panel.add(makeMergedBoxes(mat.iron, [0.5, 1.55].map((y) => ({
@@ -113,6 +137,14 @@ export class InteractableView {
     group.position.set(chest.x, 0, chest.z);
     group.rotation.y = chest.rotation ?? 0;
 
+    if (this.fixtures) {
+      const lid = this.#painted(this.fixtures.lid());
+      lid.position.set(0, 0.55, -0.31);
+      group.add(this.#painted(this.fixtures.crate()), lid);
+      this.group.add(group);
+      return { entity: chest, group, lid };
+    }
+
     group.add(makeBox(mat.wood, [0.9, 0.52, 0.62], [0, 0.31, 0]));
     group.add(makeMergedBoxes(mat.iron, [0.16, 0.45].map((y) => ({
       size: [0.94, 0.075, 0.66],
@@ -133,6 +165,13 @@ export class InteractableView {
     const group = new THREE.Group();
     group.name = 'StairsView';
     group.position.set(stairs.x, 0, stairs.z);
+
+    if (this.fixtures) {
+      group.add(this.#painted(this.fixtures.stairs()));
+      this.group.add(group);
+      this.stairsGroup = group;
+      return;
+    }
 
     // Dark stairwell with five descending steps and low side rails (merged by material).
     group.add(makeBox(mat.stoneDark, [1.72, 0.04, 1.72], [0, 0.025, 0], { castShadow: false }));
@@ -156,6 +195,7 @@ export class InteractableView {
   dispose() {
     if (this.group.parent) this.group.parent.remove(this.group);
     this.group.traverse((object) => object.geometry?.dispose());
+    for (const material of Object.values(this.paints ?? {})) material.dispose();
     this.doorViews = [];
     this.chestViews = [];
   }

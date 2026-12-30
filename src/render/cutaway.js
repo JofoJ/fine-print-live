@@ -43,12 +43,13 @@ function scaledBoxUVs(geometry, u, v) {
  * A wall that touches only rooms, none of them seen yet, is not drawn at all.
  */
 export class WallCutaway {
-  constructor({ tallWalls, materials, wall = 'stoneWall', cap = 'stoneLight', parent, config = CUTAWAY_CONFIG }) {
+  constructor({ tallWalls, materials, wall: plainWall = 'stoneWall', cap: plainCap = 'stoneLight', parent, config = CUTAWAY_CONFIG }) {
     this.config = { ...config };
     this.walls = tallWalls.map((wall) => ({
       x: wall.x + 0.5,
       z: wall.z + 0.5,
       rooms: wall.rooms,
+      materials: [wall.wall ?? plainWall, wall.cap ?? plainCap],
       cut: 1,
       target: 1,
     }));
@@ -58,36 +59,42 @@ export class WallCutaway {
     this.dirty = true;
     this.lastHero = { x: 0, z: 0 };
 
-    if (this.count === 0) {
-      this.extensions = null;
-      this.caps = null;
-      return;
+    this.sets = []; // one pair of meshes for each pair of materials
+    this.dummy = new THREE.Object3D();
+    for (const wall of this.walls) {
+      const key = wall.materials.join();
+      let set = this.sets.find((one) => one.key === key);
+      if (!set) {
+        set = { key, materials: wall.materials, walls: [] };
+        this.sets.push(set);
+      }
+      wall.set = set;
+      wall.slot = set.walls.push(wall) - 1;
     }
+    for (const set of this.sets) this.#createMeshes(set, materials);
+    /** The first pair's, for tests. */
+    this.extensions = this.sets[0]?.extensions ?? null;
+    for (let i = 0; i < this.count; i += 1) this.#writeInstance(i);
+  }
 
+  #createMeshes(set, materials) {
+    const [wall, cap] = set.materials.map((name) => materials.get(name));
     const extensionGeometry = scaledBoxUVs(new THREE.BoxGeometry(1, TALL_EXTENSION, 1), 0.5, 0.7);
     extensionGeometry.translate(0, TALL_EXTENSION / 2, 0);
-    this.extensions = new THREE.InstancedMesh(extensionGeometry, materials.get(wall), this.count);
-    this.extensions.name = 'TallWallExtensions';
-    this.extensions.castShadow = true;
-    this.extensions.receiveShadow = true;
-    this.extensions.frustumCulled = false;
-    this.extensions.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-
     const capGeometry = new THREE.BoxGeometry(1.05, 0.1, 1.05);
     capGeometry.translate(0, 0.05, 0);
-    this.caps = new THREE.InstancedMesh(capGeometry, materials.get(cap), this.count);
-    this.caps.name = 'TallWallCaps';
-    this.caps.castShadow = false;
-    this.caps.receiveShadow = true;
-    this.caps.frustumCulled = false;
-    this.caps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-
-    this.dummy = new THREE.Object3D();
-    parent.add(this.extensions);
-    parent.add(this.caps);
-    for (let i = 0; i < this.count; i += 1) this.#writeInstance(i);
-    this.extensions.instanceMatrix.needsUpdate = true;
-    this.caps.instanceMatrix.needsUpdate = true;
+    set.extensions = new THREE.InstancedMesh(extensionGeometry, wall, set.walls.length);
+    set.extensions.name = 'TallWallExtensions';
+    set.extensions.castShadow = true;
+    set.caps = new THREE.InstancedMesh(capGeometry, cap, set.walls.length);
+    set.caps.name = 'TallWallCaps';
+    set.caps.castShadow = false;
+    for (const mesh of [set.extensions, set.caps]) {
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.parent.add(mesh);
+    }
   }
 
   #isHidden({ rooms }) {
@@ -103,11 +110,11 @@ export class WallCutaway {
   }
 
   #writeInstance(index) {
-    if (!this.extensions || !this.caps) return;
     const wall = this.walls[index];
+    const { set: { extensions, caps }, slot } = wall;
     if (this.#isHidden(wall)) {
-      this.extensions.setMatrixAt(index, ZERO_MATRIX);
-      this.caps.setMatrixAt(index, ZERO_MATRIX);
+      extensions.setMatrixAt(slot, ZERO_MATRIX);
+      caps.setMatrixAt(slot, ZERO_MATRIX);
       return;
     }
     const cut = wall.cut;
@@ -116,7 +123,7 @@ export class WallCutaway {
     this.dummy.scale.set(1, Math.max(cut, 0.0001), 1);
     this.dummy.rotation.set(0, 0, 0);
     this.dummy.updateMatrix();
-    this.extensions.setMatrixAt(index, this.dummy.matrix);
+    extensions.setMatrixAt(slot, this.dummy.matrix);
 
     if (cut < 0.02) {
       this.dummy.position.set(wall.x, LOW_HEIGHT, wall.z);
@@ -126,7 +133,7 @@ export class WallCutaway {
       this.dummy.scale.set(1, 1, 1);
     }
     this.dummy.updateMatrix();
-    this.caps.setMatrixAt(index, this.dummy.matrix);
+    caps.setMatrixAt(slot, this.dummy.matrix);
   }
 
   /**
@@ -157,17 +164,19 @@ export class WallCutaway {
     }
 
     if (changed || this.dirty) {
-      this.extensions.instanceMatrix.needsUpdate = true;
-      this.caps.instanceMatrix.needsUpdate = true;
+      for (const { extensions, caps } of this.sets) {
+        extensions.instanceMatrix.needsUpdate = true;
+        caps.instanceMatrix.needsUpdate = true;
+      }
       this.dirty = false;
     }
     return this.getInfo();
   }
 
   dispose() {
-    for (const mesh of [this.extensions, this.caps]) {
-      mesh?.geometry.dispose();
-      mesh?.dispose();
+    for (const mesh of this.sets.flatMap(({ extensions, caps }) => [extensions, caps])) {
+      mesh.geometry.dispose();
+      mesh.dispose();
     }
   }
 

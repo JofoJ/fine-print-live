@@ -316,7 +316,7 @@ test('a chain hits the foe nearest the aim, then jumps to the nearest not yet hi
   const row = [spawn(0, 2), spawn(0, 4.5), spawn(0, 7), spawn(0, 9)];
   attack(recordOf({ kind: 'chain', range: 3, jumps: 2, jumpRange: 3 }, [blunt(10)]), { aim: { x: 0, z: 3 } });
   assert.deepEqual(row.map(({ hp }) => hp), [590, 590, 590, 600]);
-  assert.deepEqual(events.chain, [{ points: [{ x: 0, z: 0 }, { x: 0, z: 2 }, { x: 0, z: 4.5 }, { x: 0, z: 7 }] }]);
+  assert.deepEqual(events.chain, [{ points: [{ x: 0, z: 0 }, { x: 0, z: 2 }, { x: 0, z: 4.5 }, { x: 0, z: 7 }], skillId: 'test-skill' }]);
 });
 
 test('a chain starts within its range, ends when no jump reaches, and needs a foe', () => {

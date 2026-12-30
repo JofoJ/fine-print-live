@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MONSTERS, SKILLS } from '../../src/game/content/index.js';
-import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
+import { LIVE_MONSTERS, monstersOfFloor } from '../../src/game/content/live/monsters.js';
+import { tuningOf } from '../../src/game/content/live/monsterTuning.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { local, openRoom, practiceSim, stepFor } from './helpers.mjs';
 
@@ -23,6 +24,7 @@ function duel(kind, { gap = 2, hp = 5000, seed = 'practice' } = {}) {
 
 /** Let only this move be picked, and step until the wind-up starts. */
 function windUp(sim, enemy, moveId) {
+  enemy.queued = null; // Not the first move it has promised.
   for (const { id } of LIVE_MONSTERS[enemy.kind].moves) enemy.cooldowns[id] = id === moveId ? 0 : 99;
   enemy.attackCooldown = 0;
   for (let i = 0; i < 600 && enemy.state !== 'windup'; i += 1) stepFor(sim, STEP);
@@ -36,37 +38,41 @@ function finish(sim, enemy, seconds = 4) {
   stepFor(sim, seconds);
 }
 
-test('all fourteen monsters of the floor are live, with the copied numbers', () => {
-  assert.equal(KINDS.length, 14);
+test('every monster of the three floors is live, with the copied numbers and its Health tuned', () => {
+  assert.deepEqual([1, 2, 3].map((floor) => monstersOfFloor(floor).length), [16, 9, 9]);
   for (const kind of KINDS) {
     const live = LIVE_MONSTERS[kind];
-    const copied = MONSTERS[kind];
-    for (const key of ['name', 'level', 'hp', 'stats', 'xp', 'gold', 'weak', 'resist']) assert.deepEqual(live[key], copied[key], `${kind}.${key}`);
+    const copied = MONSTERS[live.like];
+    if (live.like === kind) assert.equal(live.name, copied.name);
+    else assert.ok(live.name !== copied.name && live.name.length <= 26, kind);
+    for (const key of ['level', 'stats', 'xp', 'gold', 'weak', 'resist']) assert.deepEqual(live[key], copied[key], `${kind}.${key}`);
     const { enemy } = duel(kind);
-    assert.equal(enemy.maxHp, copied.hp);
+    assert.equal(enemy.maxHp, Math.round(copied.hp * tuningOf(kind, live.floor, live.boss).health));
     assert.deepEqual(enemy.weak, copied.weak);
     assert.deepEqual(enemy.resist, copied.resist);
-    assert.equal(enemy.name, copied.name);
+    assert.equal(enemy.name, live.name);
   }
 });
 
-test('every move is one of the copied skills, and warns for 0.4 seconds or more', () => {
+test('every move is a copied skill or has a name of its own, and warns for 0.4 seconds or more', () => {
   for (const kind of KINDS) {
     for (const move of LIVE_MONSTERS[kind].moves) {
-      assert.ok(MONSTERS[kind].skills.includes(move.id), `${kind}: ${move.id}`);
-      assert.equal(move.name, SKILLS[move.id].name);
+      const copied = MONSTERS[LIVE_MONSTERS[kind].like].skills.includes(move.id);
+      assert.equal(copied, Object.hasOwn(SKILLS, move.id), `${kind}: ${move.id}`);
+      if (copied) assert.equal(move.name, SKILLS[move.id].name);
+      assert.ok(move.name.length > 0 && move.name.length <= 26, `${kind}: ${move.name}`);
       const haste = LIVE_MONSTERS[kind].enrage ?? 1;
       assert.ok(move.windup / haste + (move.shape.delay ?? 0) >= 0.4 - 1e-9, `${kind}: ${move.id}`);
     }
   }
 });
 
-test("a move deals the main game's damage, for a starting contestant's Grit", () => {
+test("a move deals the main game's damage at its own share, for a starting contestant's Grit", () => {
   const { sim, body, enemy } = duel('intern');
   windUp(sim, enemy, 'paper_cut');
   finish(sim, enemy, 1);
-  // 0.8 × (6 + 2 × 3 Brawn + level 1) × 0.8
-  assert.equal(body.maxHp - body.hp, Math.round(0.8 * 13 * 0.8));
+  // 0.8 × (6 + 2 × 3 Brawn + level 1) × 0.8, of which it deals 0.7.
+  assert.equal(body.maxHp - body.hp, Math.round(0.8 * 13 * 0.8 * 0.7));
 });
 
 // How far off each move is used from here, and a step aside that is out of it.
@@ -153,7 +159,7 @@ test('what is sent in or split off pays no gold', () => {
   enemy.unpaid = true;
   sim.combat.hurt(enemy, { amount: 9999, type: 'blunt', x: 0, z: 1 });
   assert.equal(sim.pickups.coins.length, 0);
-  assert.equal(sim.pickups.potions.length, 0);
+  assert.equal(sim.pickups.items.length, 0);
 });
 
 test('a monster pays gold in the range the main game gives', () => {
@@ -266,9 +272,10 @@ test('a slowed monster takes longer to wind up', () => {
   assert.ok(Math.abs(ratio - 1 / 0.6) < 0.06, String(ratio));
 });
 
-test('only the Performance Review drops the keycard', () => {
-  for (const [kind, drops] of [['performance_review', true], ['regional_manager', false], ['intern', false]]) {
+test('only the monster that keeps the key drops it, whatever it is', () => {
+  for (const [kind, drops] of [['performance_review', true], ['regional_manager', false], ['intern', true]]) {
     const { sim, enemy } = duel(kind, { gap: 6 });
+    enemy.keyGuardian = drops;
     sim.combat.hurt(enemy, { amount: 9999, type: 'toxic', x: 0, z: 1 });
     assert.equal(Boolean(sim.pickups.key), drops, kind);
   }
@@ -284,4 +291,13 @@ test('a fight with one of each plays the same twice, and its state is plain', ()
     return hashSim(sim);
   };
   assert.equal(run(), run());
+});
+
+test('the Suggestion Box takes a note before it charges, however near its foe stands', () => {
+  for (const gap of [2, 3, 4, 6]) {
+    const { sim, enemy } = duel('suggestion_box', { gap, seed: `box ${gap}` });
+    enemy.attackCooldown = 0;
+    for (let i = 0; i < 300 && enemy.lastMove === null; i += 1) sim.game.step();
+    assert.equal(enemy.lastMove, 'noted', `from ${gap} m`);
+  }
 });

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createStats } from '../../src/game/stats.js';
-import { local, practiceSim, press, stepFor } from './helpers.mjs';
+import { createSim } from '../../src/game/sim.js';
+import { dummyAt, enterRoom, local, monstersIn, practiceSim, press, stepFor } from './helpers.mjs';
 
 const LOOK = { body: 1, color: 2 };
 const sim = (race, extra = {}) => practiceSim({ contestant: { name: 'Marlow', race, look: LOOK }, ...extra });
@@ -75,4 +76,84 @@ test('a contestant that fails a check is refused', () => {
   assert.throws(make({ name: '', race: 'human', look: LOOK }), refused(/Contestant name/));
   assert.throws(make({ name: 'Ok', race: 'elf', look: LOOK }), refused(/Pick a race/));
   assert.throws(make({ name: 'Ok', race: 'human', look: { body: 9, color: 0 } }), refused(/valid look/));
+});
+
+// ---- What each race feels like in the first room -----------------------------
+
+const inFirstRoom = (race) => {
+  const s = createSim({ seed: 'races', map: 'office', contestant: race && { name: 'Marlow', race, look: LOOK } });
+  const id = s.floor.dungeon.rooms.find(({ name }) => name === 'Cubicle Farm, Row A').id;
+  enterRoom(s, id);
+  local(s).body.hurtInvuln = 1e6;
+  return { s, me: local(s), monsters: monstersIn(s, id) };
+};
+const strike = (s, target, amount) => s.combat.hurt(target, {
+  amount, type: 'blunt', source: local(s).body, x: target.x, z: target.z, bypassGuard: true, flat: true,
+});
+
+test('Read the Terms: a kill takes 2 seconds off every cooldown', () => {
+  for (const [race, left] of [['human', [3, 0]], [null, [5, 1]]]) {
+    const { s, me, monsters } = inFirstRoom(race);
+    Object.assign(me.cooldowns, { stapler: 5, walk_it_off: 1 });
+    strike(s, monsters[0], 9999);
+    assert.deepEqual([me.cooldowns.stapler, me.cooldowns.walk_it_off], left, `${race}`);
+  }
+});
+
+test('Five-Finger Discount: the first hit on each monster, and no other, shakes gold out', () => {
+  const { s, monsters } = inFirstRoom('mallrat');
+  const lying = () => s.pickups.coins.reduce((sum, { value }) => sum + value, 0);
+  strike(s, monsters[0], 1);
+  assert.equal(lying(), 2);
+  strike(s, monsters[0], 1);
+  assert.equal(lying(), 2);
+  strike(s, monsters[1], 1);
+  assert.equal(lying(), 4);
+  monsters[2].unpaid = true;
+  strike(s, monsters[2], 1);
+  assert.equal(lying(), 4, 'one sent in has no pockets');
+});
+
+test('Load-Bearing: a hit does not stop a swing, push or flinch, and still leaves a moment of safety', () => {
+  const swingUnderFire = (race) => {
+    const s = sim(race);
+    const { body } = local(s);
+    const target = dummyAt(s, body.x + Math.sin(body.facing), body.z + Math.cos(body.facing));
+    press(s, 'attackPressed');
+    stepFor(s, 0.05);
+    assert.ok(body.attack);
+    s.combat.hurt(body, { amount: 4, type: 'sharp', x: body.x + 1, z: body.z, knockback: 3 });
+    const swinging = body.attack !== null;
+    assert.ok(body.isInvulnerable());
+    stepFor(s, 0.6);
+    return { swinging, struck: target.hp < target.maxHp };
+  };
+  assert.deepEqual(swingUnderFire('gargoyle'), { swinging: true, struck: true });
+  assert.deepEqual(swingUnderFire('human'), { swinging: false, struck: false });
+});
+
+test('Drawn to the Light: a dodge carries a third further', () => {
+  const roll = (race) => {
+    const s = sim(race);
+    const { body, intent } = local(s);
+    body.setPosition(0, -3, 0);
+    Object.assign(intent, { moveZ: 1 });
+    press(s, 'dodgePressed');
+    s.game.step();
+    const from = body.z;
+    while (body.dodge) s.game.step();
+    return body.z - from;
+  };
+  const [plain, moth] = [roll('human'), roll('mothfolk')];
+  assert.ok(Math.abs(moth / plain - 1.35) < 0.02, `${moth} against ${plain}`);
+});
+
+test('Swamp Gut: a kill is a meal', () => {
+  const { s, me, monsters } = inFirstRoom('bog_goblin');
+  me.body.hp = 20;
+  strike(s, monsters[0], 9999);
+  assert.equal(me.body.hp, 20 + Math.round(me.body.maxHp * 0.06));
+  monsters[1].unpaid = true;
+  strike(s, monsters[1], 9999);
+  assert.equal(me.body.hp, 20 + Math.round(me.body.maxHp * 0.06), 'one sent in has no taste');
 });

@@ -48,7 +48,7 @@ body {
   border: 1px solid rgba(230, 205, 160, 0.35);
   background: rgba(8, 10, 16, 0.72);
   color: #e7d8ba;
-  font: 12px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 14px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   letter-spacing: 0.04em;
   cursor: pointer;
   pointer-events: auto;
@@ -70,7 +70,6 @@ body {
   #sound-hint {
     right: 10px;
     padding: 5px 7px;
-    font-size: 10px;
   }
 }
 
@@ -82,87 +81,16 @@ body {
   }
 }
 
-/* ---- Type ---------------------------------------------------------------- */
-
-/* Open-licence faces in src/fonts, which the build puts in the page as data. */
-@font-face {
-  font-family: 'FP Garamond';
-  font-style: normal;
-  font-weight: 500;
-  font-display: block;
-  src: url('fonts/eb-garamond-latin-500-normal.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'FP Garamond';
-  font-style: normal;
-  font-weight: 700;
-  font-display: block;
-  src: url('fonts/eb-garamond-latin-700-normal.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'FP Garamond';
-  font-style: italic;
-  font-weight: 400;
-  font-display: block;
-  src: url('fonts/eb-garamond-latin-400-italic.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'FP Mono';
-  font-style: normal;
-  font-weight: 400;
-  font-display: block;
-  src: url('fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'FP Mono';
-  font-style: normal;
-  font-weight: 600;
-  font-display: block;
-  src: url('fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'FP Broadcast';
-  font-style: normal;
-  font-weight: 600;
-  font-display: block;
-  src: url('fonts/oswald-latin-600-normal.woff2') format('woff2');
-}
-
-:root {
-  --fp-serif: 'FP Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-  --fp-mono: 'FP Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --fp-broadcast: 'FP Broadcast', 'Arial Narrow', 'Helvetica Neue', sans-serif;
-  --fp-stamp: #b3352a;
-  --fp-stamp-dark: #7f2219;
-  --fp-on-air: #e0412f;
-  --fp-cream: #ece4d2;
-  --fp-gold: #f0d9a8;
-  /* Paper grain: drawn once as a background, never a filter over the canvas. */
-  --fp-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.24 0 0 0 0 0.16 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
 /* ---- The screens before the floor --------------------------------------- */
 
-/*
- * The Show's two looks: the studio is dark, lit from above like a broadcast set, and what
- * a contestant reads or signs is paper, the contract. Text on the studio is cream; text on
- * paper is ink.
- */
 #screens {
-  --ink: #221d17;
-  --muted: #6a604f;
-  --gold: var(--fp-stamp);
-  --brass: #8a6a3e;
-  --line: rgba(34, 29, 23, 0.42);
-  --paper: #eee6d3;
-  --paper-deep: #e2d6bd;
-  --field: #f8f3e7;
-  --serif: var(--fp-serif);
+  --ink: #e8e2d4;
+  --muted: #a89f8e;
+  --gold: #ffe0a8;
+  --brass: #d6a060;
+  --line: #5b4630;
+  --panel: rgba(18, 16, 22, 0.94);
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
 
   position: fixed;
   inset: 0;
@@ -173,14 +101,11 @@ body {
   /* So a choice reached by keyboard is not left under a screen's bar. */
   scroll-padding-bottom: 170px;
   background:
-    /* Two spots from the rig over the stage, and the warm wash off the floor. */
-    radial-gradient(ellipse 34% 70% at 22% -12%, rgba(255, 214, 150, 0.11), transparent 70%),
-    radial-gradient(ellipse 34% 70% at 78% -12%, rgba(150, 180, 255, 0.09), transparent 70%),
-    radial-gradient(ellipse 80% 45% at 50% 112%, rgba(214, 110, 40, 0.26), transparent 70%),
-    radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.55)),
-    #0a0b10;
-  color: var(--fp-cream);
-  font: 14px/1.5 var(--fp-mono);
+    radial-gradient(ellipse 70% 55% at 50% 108%, rgba(214, 120, 40, 0.24), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 50% -10%, rgba(58, 102, 184, 0.16), transparent 70%),
+    #090b10;
+  color: var(--ink);
+  font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   touch-action: pan-y;
 }
 
@@ -194,7 +119,7 @@ body {
   position: fixed;
   right: -2vw;
   bottom: -20vh;
-  color: rgba(214, 160, 96, 0.045);
+  color: rgba(214, 160, 96, 0.05);
   font: 110vh/1 var(--serif);
   pointer-events: none;
 }
@@ -206,12 +131,6 @@ body {
   margin: auto;
 }
 
-/* A new screen is a cut, so it is in place from its first frame. The break over the floor is pushed in. */
-@keyframes fp-screen-in {
-  from { transform: translateY(10px); }
-  to { transform: none; }
-}
-
 #screens p,
 #screens h1,
 #screens h2,
@@ -221,71 +140,55 @@ body {
 }
 
 #screens h1 {
-  color: var(--fp-gold);
-  font: 700 30px/1.1 var(--fp-serif);
-  letter-spacing: 0.06em;
-  text-shadow: 0 2px 0 #000, 0 0 24px rgba(0, 0, 0, 0.6);
+  color: var(--gold);
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  text-shadow: 3px 3px 0 #000;
   outline: none;
 }
 
 #screens h2,
 #screens .field-label {
-  color: var(--fp-stamp-dark);
-  font: 600 12px/1.3 var(--fp-mono);
-  letter-spacing: 0.14em;
+  color: var(--brass);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
-/* What is on paper. */
 #screens .panel {
-  position: relative;
   padding: 18px;
-  border: 1px solid #b8a37f;
-  background: var(--fp-grain), linear-gradient(176deg, var(--paper) 0%, var(--paper-deep) 100%);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.5) inset,
-    0 18px 40px rgba(0, 0, 0, 0.55),
-    0 2px 6px rgba(0, 0, 0, 0.4);
-  color: var(--ink);
+  border: 2px solid var(--line);
+  background: var(--panel);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45);
 }
 
 #screens button {
   min-height: 40px;
   padding: 6px 14px;
-  border: 1.5px solid var(--line);
-  border-radius: 2px;
-  background: rgba(255, 252, 244, 0.35);
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: #1c1a22;
   color: var(--ink);
   font: inherit;
   cursor: pointer;
   touch-action: manipulation;
-  transition: border-color 120ms, background-color 120ms, color 120ms;
 }
 
 #screens button:enabled:hover {
-  border-color: var(--ink);
-  background: rgba(255, 252, 244, 0.75);
+  border-color: var(--brass);
 }
 
-/* A press is a stamp: red ink, upright capitals. */
 #screens button.primary {
-  border-color: var(--fp-stamp-dark);
-  background: var(--fp-stamp);
-  color: #fff3e2;
-  font: 600 15px/1 var(--fp-broadcast);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  box-shadow: 0 2px 0 var(--fp-stamp-dark);
+  border-color: var(--gold);
+  background: var(--brass);
+  color: #17110a;
+  font-weight: 700;
 }
 
 #screens button.primary:enabled:hover {
-  border-color: var(--fp-stamp-dark);
-  background: #c94434;
-}
-
-#screens button.primary:enabled:active {
-  box-shadow: none;
-  transform: translateY(2px);
+  background: var(--gold);
 }
 
 #screens button.quiet {
@@ -294,30 +197,19 @@ body {
   padding: 2px 8px;
   border-color: transparent;
   background: none;
-  color: var(--fp-gold);
+  color: var(--brass);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
 #screens button.quiet:enabled:hover {
-  border-color: transparent;
-  background: none;
-  color: #fff4d6;
+  color: var(--gold);
 }
 
-#screens .panel button.quiet {
-  color: var(--fp-stamp-dark);
-}
-
-#screens .panel button.quiet:enabled:hover {
-  color: var(--fp-stamp);
-}
-
-#screens button[aria-pressed='true'],
-#screens button[aria-pressed='true']:enabled:hover {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
+#screens button[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: #4a3418;
+  color: var(--gold);
 }
 
 #screens button:disabled {
@@ -327,7 +219,7 @@ body {
 
 #screens button:focus-visible,
 #screens input:focus-visible {
-  outline: 2px solid #2f5fd0;
+  outline: 2px solid #8fb4ff;
   outline-offset: 2px;
 }
 
@@ -335,33 +227,30 @@ body {
   display: block;
 }
 
-/* A blank on the form: typed on, over a rule. */
 #screens input {
   display: block;
   width: 100%;
   min-height: 42px;
   margin-top: 4px;
   padding: 6px 10px;
-  border: 1px solid rgba(34, 29, 23, 0.28);
-  border-bottom: 2px solid var(--ink);
+  border: 2px solid var(--line);
   border-radius: 0;
-  background: var(--field);
-  color: var(--ink);
+  background: #080a10;
+  color: #fff4d6;
   /* Below 16px, a phone zooms the page in on a field. */
-  font: 16px/1.4 var(--fp-mono);
+  font: 16px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   user-select: text;
   -webkit-user-select: text;
 }
 
 #screens input::placeholder {
-  color: #8d826f;
+  color: #8a8172;
   font-size: 14px;
 }
 
 #screens .message {
   min-height: 1.5em;
-  color: #b3261a;
-  font-weight: 600;
+  color: #ff9a7a;
 }
 
 #screens .message:empty {
@@ -369,130 +258,157 @@ body {
 }
 
 #screens .message[role='status'] {
-  color: #2f6b2a;
+  color: #a8d08a;
 }
 
 #screens .empty {
   color: var(--muted);
   font-family: var(--serif);
-  font-size: 19px;
+  font-size: 17px;
   font-style: italic;
 }
 
 #screens .fine-print {
-  color: #9d937f;
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 14px;
   text-wrap: balance;
 }
 
 #screens .screen-note {
   max-width: 34em;
-  color: var(--fp-gold);
+  color: var(--gold);
   font-size: 16px;
   text-align: center;
 }
 
-/* The Show's mark: the name in contract type, and LIVE in the broadcast's own. */
-#screens .on-air {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28em;
-  margin-left: 0.1em;
-  padding: 0.04em 0.26em 0.06em 0.22em;
-  background: var(--fp-on-air);
-  color: #fff4e6;
-  font-family: var(--fp-broadcast);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  vertical-align: 0.04em;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 0 28px rgba(224, 65, 47, 0.45);
-  text-shadow: none;
+/* A large screen is a television, not a wall of small print. */
+@media (min-width: 1700px) and (min-height: 950px) {
+  #screens > * { zoom: 1.4; }
 }
 
-#screens .on-air::before {
-  content: '' / '';
-  width: 0.26em;
-  height: 0.26em;
-  border-radius: 50%;
-  background: #fff4e6;
+@media (min-width: 2300px) and (min-height: 1250px) {
+  #screens > * { zoom: 1.85; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  #screens .on-air::before {
-    animation: fp-rec 1.6s steps(1) infinite;
-  }
-}
-
-@keyframes fp-rec {
-  50% { opacity: 0.2; }
-}
-
-/* A document's head: what form this is, as a contract would print it. */
-#screens .doc-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin: -4px 0 2px;
-  padding-bottom: 10px;
-  border-bottom: 3px double rgba(34, 29, 23, 0.55);
-  color: var(--ink);
-}
-
-#screens .doc-title {
-  font: 700 19px/1.15 var(--fp-serif);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-#screens .doc-number {
-  flex: none;
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-/* Sign in */
+/* The first screen */
 
 #screens .sign-in {
   display: grid;
   gap: 26px;
   justify-items: center;
-  max-width: 600px;
+  max-width: 1000px;
   text-align: center;
 }
 
-#screens .sign-in > :not(header) {
-  width: 100%;
-  max-width: 460px;
+#screens .sign-in h1 {
+  font-size: 56px;
 }
 
-#screens .sign-in h1 {
-  font-size: 52px;
-  letter-spacing: 0.04em;
+#screens .ways-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  width: 100%;
+  text-align: left;
+}
+
+#screens .play-now {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+#screens .play {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 84px;
+  padding: 12px 20px;
+  text-align: left;
+}
+
+#screens .play.primary {
+  min-height: 116px;
+  box-shadow: 5px 5px 0 #000;
+}
+
+#screens .play.primary:enabled:active {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 #000;
+}
+
+#screens .play strong {
+  display: block;
+  font-size: 18px;
+}
+
+#screens .play.primary strong {
+  font-size: 27px;
+  line-height: 1.2;
+}
+
+#screens .play small {
+  display: block;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+#screens .play img {
+  width: 84px;
+  height: 84px;
+  border: 2px solid #17110a;
+  background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
+}
+
+#screens .more {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 14px;
+}
+
+#screens .more button {
+  min-height: 54px;
+}
+
+#screens .sign-in .account-form {
+  padding: 16px 18px;
+  border-color: #3a3028;
+  background: rgba(14, 12, 18, 0.8);
+  box-shadow: none;
+}
+
+#screens .on-air {
+  display: inline-block;
+  padding: 0 0.2em 0 0.28em;
+  background: #b83a2c;
+  color: #fff4d6;
+  box-shadow: 3px 3px 0 #000;
+  text-shadow: none;
 }
 
 #screens .tagline {
   margin-top: 14px;
-  color: #d8cdb6;
   font-family: var(--serif);
-  font-size: 21px;
+  font-size: 18px;
   font-style: italic;
 }
 
 #screens .sign-in .panel {
   display: grid;
-  gap: 16px;
-  padding: 24px 26px 22px;
-  text-align: left;
+  gap: 14px;
+}
+
+#screens .credit {
+  margin-top: -14px;
 }
 
 #screens .field small {
   display: block;
   margin-top: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 #screens .actions {
@@ -506,7 +422,7 @@ body {
 #screens .try-again {
   display: grid;
   gap: 18px;
-  max-width: 460px;
+  max-width: 440px;
   text-align: center;
 }
 
@@ -532,7 +448,7 @@ body {
 }
 
 #screens .account {
-  color: #b3a993;
+  color: var(--muted);
 }
 
 /* Of eight on a small laptop, the last one's edge shows over the bar. */
@@ -542,7 +458,6 @@ body {
   list-style: none;
 }
 
-/* Each contestant is a file card, edged in the colour they wear. */
 #screens .contestants li {
   position: relative;
   display: flex;
@@ -550,37 +465,32 @@ body {
   justify-content: space-between;
   gap: 12px;
   padding: 0 8px 0 0;
-  border: 1px solid rgba(34, 29, 23, 0.32);
+  border: 2px solid var(--line);
   border-left: 8px solid var(--top-color, var(--line));
-  background: rgba(255, 252, 244, 0.55);
-  transition: background-color 120ms, border-color 120ms;
+  background: #15131a;
 }
 
 #screens .contestants li:has(:enabled):hover,
 #screens .contestants li:has([aria-pressed='true']) {
-  border-color: var(--ink) var(--ink) var(--ink) var(--top-color);
+  border-color: var(--gold) var(--gold) var(--gold) var(--top-color);
 }
 
 #screens .contestants li:has([aria-pressed='true']) {
-  background: #fffaf0;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  background: #2b2013;
 }
 
-/* The photo on file. */
 #screens .contestants img {
   align-self: stretch;
   width: 64px;
   min-height: 64px;
   object-fit: cover;
-  border-right: 1px solid rgba(34, 29, 23, 0.32);
   background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
 }
 
 #screens .contestant-name {
   flex: 1;
   overflow-wrap: anywhere;
-  font: 700 19px/1.2 var(--fp-serif);
-  letter-spacing: 0.02em;
+  font-size: 16px;
 }
 
 /* A contestant that cannot be picked, and why. There is no portrait to give the row its height. */
@@ -591,8 +501,8 @@ body {
 
 #screens .contestant-name small {
   display: block;
-  color: #b3261a;
-  font: 12px/1.4 var(--fp-mono);
+  color: #ff9a7a;
+  font-size: 14px;
 }
 
 /* The whole row picks. */
@@ -629,6 +539,7 @@ body {
   align-items: flex-end;
   gap: 12px;
   padding: 12px 18px;
+  background: #121016;
 }
 
 #screens .signing .message {
@@ -643,11 +554,26 @@ body {
   min-height: 42px;
 }
 
+#screens .new-contestant [data-ui='create'] {
+  min-width: 200px;
+  font-size: 17px;
+}
+
 #screens [data-ui='sign-here'] {
   flex: 1 1 200px;
 }
 
 /* New Contestant */
+
+/* All of it fits a small laptop, so the page keeps its margins thin. */
+#screens:has(.new-contestant) {
+  padding-block: 12px;
+}
+
+#screens .new-contestant .signing {
+  bottom: -12px;
+  padding-block: 8px;
+}
 
 #screens .new-contestant {
   max-width: 1232px;
@@ -655,55 +581,77 @@ body {
 
 #screens .new-contestant form {
   display: grid;
-  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
-  gap: 14px;
-  margin-top: 14px;
+  grid-template-columns: minmax(0, 400px) 300px minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 8px;
 }
 
 #screens .races {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
-  margin: 10px 0 16px;
+  gap: 5px;
+  margin: 8px 0 12px;
 }
 
-/* Three to a row, and the last two share theirs. */
 #screens .races button {
-  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 0;
+  text-align: left;
 }
 
-#screens .races button:nth-child(n + 4) {
-  grid-column: span 3;
+#screens .races img {
+  width: 46px;
+  height: 46px;
+  background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
+}
+
+#screens .races strong {
+  display: block;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+#screens .races small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.2;
 }
 
 #screens .race-card {
   display: grid;
-  gap: 10px;
+  gap: 7px;
+  line-height: 1.35;
 }
 
-#screens .card-name {
-  color: var(--fp-stamp-dark);
-  font: 700 25px/1.1 var(--fp-serif);
-  letter-spacing: 0.02em;
+#screens .new-contestant .panel {
+  padding: 14px 16px;
 }
+
+#screens .new-contestant .signing label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#screens .new-contestant .signing input {
+  margin: 0;
+}
+
 
 #screens .card-stats {
-  color: var(--ink);
-  font-weight: 600;
+  color: #fff4d6;
+  font-weight: 700;
   white-space: pre-wrap;
-}
-
-#screens .card-pending {
-  color: #9a5a12;
 }
 
 #screens .card-clause {
   padding-left: 12px;
-  border-left: 3px solid var(--fp-stamp);
+  border-left: 2px solid var(--brass);
   font-family: var(--serif);
-  font-size: 18px;
+  font-size: 17px;
   font-style: italic;
-  line-height: 1.35;
 }
 
 #screens .look-head {
@@ -713,47 +661,52 @@ body {
   margin-top: -7px;
 }
 
-/* The model, and the rows that change it beside it. */
-#screens .look-body {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 18px;
+/* The model under the lights, between who they are and what they wear. */
+#screens .stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  background:
+    radial-gradient(ellipse 45% 6% at 50% 90%, rgba(0, 0, 0, 0.6), transparent),
+    radial-gradient(ellipse 85% 65% at 50% 45%, #5d5a68, #211f29);
 }
 
-/* The model is the file's photograph, mounted on the page. */
+#screens .stage .beam {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 224, 168, 0.5), transparent 90%);
+  clip-path: polygon(38% 0, 62% 0, 105% 100%, -5% 100%);
+}
+
 #screens .stage canvas {
-  position: sticky;
-  top: 0;
+  position: relative;
   display: block;
-  width: 220px;
-  height: 300px;
-  border: 6px solid #fbf7ee;
-  box-shadow: 0 0 0 1px rgba(34, 29, 23, 0.35), 0 8px 18px rgba(0, 0, 0, 0.3);
-  /* A lit wall, and the model's shadow on the floor: some looks are as dark as the backdrop. */
-  background:
-    radial-gradient(ellipse 28% 4% at 50% 87%, rgba(0, 0, 0, 0.5), transparent),
-    radial-gradient(ellipse 85% 65% at 50% 45%, #5d5a68, #2a2832);
+  width: 300px;
+  height: 410px;
+  margin-bottom: 24px;
 }
 
 #screens .part {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: 96px minmax(0, 1fr);
   align-items: center;
-  gap: 4px 12px;
+  gap: 4px 8px;
   padding: 3px 0;
 }
 
 #screens .part-label {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
   line-height: 1.25;
 }
 
 #screens .part-chosen {
   display: block;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
+  font-size: 14px;
 }
 
 #screens .choices {
@@ -765,84 +718,27 @@ body {
 #screens .choices button {
   min-height: 30px;
   padding: 2px 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 #screens .choices .swatch {
   width: 34px;
   padding: 0;
-  border-color: rgba(34, 29, 23, 0.5);
+  border-color: #090b10;
   background: var(--swatch);
 }
 
 #screens .choices .swatch:hover {
-  border-color: var(--ink);
-  background: var(--swatch);
+  border-color: var(--brass);
 }
 
-#screens .choices .swatch[aria-pressed='true'],
-#screens .choices .swatch[aria-pressed='true']:enabled:hover {
-  border-color: var(--paper);
+#screens .choices .swatch[aria-pressed='true'] {
   background: var(--swatch);
-  box-shadow: 0 0 0 3px var(--ink);
+  box-shadow: 0 0 0 3px var(--gold);
 }
 
 #screens .new-contestant .signing {
   grid-column: 1 / -1;
-}
-
-/* Coming up next: the card the studio shows while the floor is made. */
-
-#screens .coming-up {
-  display: grid;
-  gap: 18px;
-  justify-items: center;
-  max-width: 640px;
-  text-align: center;
-}
-
-#screens .coming-up .chyron {
-  display: flex;
-  align-items: stretch;
-  width: 100%;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
-  font-family: var(--fp-broadcast);
-  text-transform: uppercase;
-}
-
-#screens .coming-up .chyron-tag {
-  display: grid;
-  place-items: center;
-  padding: 10px 16px;
-  background: var(--fp-on-air);
-  color: #fff4e6;
-  font-size: 15px;
-  letter-spacing: 0.14em;
-}
-
-#screens .coming-up .chyron-body {
-  flex: 1;
-  padding: 12px 18px;
-  background: var(--fp-grain), linear-gradient(176deg, #eee6d3, #e2d6bd);
-  color: var(--ink);
-  text-align: left;
-}
-
-#screens .coming-up h1 {
-  color: var(--ink);
-  font: 600 30px/1.1 var(--fp-broadcast);
-  letter-spacing: 0.04em;
-  text-shadow: none;
-}
-
-#screens .coming-up .chyron-body p {
-  color: var(--muted);
-  font: 13px/1.4 var(--fp-mono);
-  letter-spacing: 0.08em;
-}
-
-#screens .coming-up .tagline {
-  margin-top: 0;
 }
 
 /* Too narrow for the race, the model and the rows side by side. */
@@ -853,6 +749,10 @@ body {
 }
 
 @media (max-width: 860px) {
+  #screens .ways-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   #screens {
     padding: 16px 12px;
   }
@@ -862,11 +762,11 @@ body {
   }
 
   #screens h1 {
-    font-size: 23px;
+    font-size: 21px;
   }
 
   #screens .sign-in h1 {
-    font-size: 34px;
+    font-size: 32px;
   }
 
   #screens .panel,
@@ -874,24 +774,17 @@ body {
     padding: 14px;
   }
 
-  #screens .doc-head {
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  #screens .look-body {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-
   /* The model stays in sight over the rows as they scroll. */
   #screens .stage {
     position: sticky;
     top: -16px;
     z-index: 1;
-    margin: 0 -14px;
     padding: 8px 0;
-    background: var(--paper-deep);
+    background: #2a2832;
+  }
+
+  #screens .new-contestant .beam {
+    display: none;
   }
 
   #screens .stage canvas {
@@ -899,7 +792,6 @@ body {
     width: 132px;
     height: 180px;
     margin: auto;
-    border-width: 4px;
   }
 
   #screens .part {
@@ -949,51 +841,6 @@ body {
   }
 }
 
-/* The broadcast's corner bug, over every screen before the floor. */
-#studio-bug {
-  position: fixed;
-  top: 14px;
-  left: max(16px, env(safe-area-inset-left));
-  z-index: 21;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 10px 4px 8px;
-  background: rgba(8, 9, 13, 0.7);
-  box-shadow: inset 3px 0 0 var(--fp-on-air);
-  color: #d9cfba;
-  font: 600 12px/1 var(--fp-broadcast);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  pointer-events: none;
-}
-
-#studio-bug::before {
-  content: '' / '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--fp-on-air);
-  box-shadow: 0 0 8px var(--fp-on-air);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  #studio-bug::before {
-    animation: fp-rec 1.6s steps(1) infinite;
-  }
-}
-
-#screens[hidden] + #studio-bug {
-  display: none;
-}
-
-/* On a small screen the corner is the screen's own. */
-@media (max-width: 860px), (max-height: 560px) {
-  #studio-bug {
-    display: none;
-  }
-}
-
 /* ---- What somebody says on the floor ------------------------------------- */
 
 #speech {
@@ -1026,7 +873,12 @@ body {
 
 #speech span {
   color: #a9a08c;
-  font-size: 12px;
+  font-size: 14px;
+}
+
+#speech.best {
+  border-color: #ffc23a;
+  box-shadow: 0 0 18px rgba(255, 194, 58, 0.35);
 }
 
 #speech.hint {
@@ -1043,226 +895,369 @@ body {
   margin-left: 10px;
 }
 
-/* ---- Commercial Break: the menu over the floor ---------------------------- */
+/* The Highlight Reel */
 
-#pause {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  /* A fixed top, so the header stays put as the card changes height between pages. */
-  padding: max(24px, 12vh) 24px 24px;
-  overflow-y: auto;
-  /* A plain scrim: a blur over the canvas would cost frames. */
-  background:
-    radial-gradient(ellipse 70% 70% at 50% 50%, rgba(6, 7, 11, 0.55), rgba(6, 7, 11, 0.86)),
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px);
-  color: var(--fp-cream);
-  font: 14px/1.5 var(--fp-mono);
+#screens:has(.reel) {
+  padding-block: 12px;
 }
 
-#pause[hidden] {
-  display: none;
+#screens .reel {
+  max-width: 1232px;
 }
 
-#pause .pause-card {
-  width: min(460px, 100%);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  #pause:not([hidden]) .pause-card {
-    animation: fp-screen-in 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
-}
-
-#pause .pause-chyron {
+#screens .reel header {
   display: flex;
-  align-items: stretch;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  align-items: baseline;
+  gap: 24px;
 }
 
-#pause .pause-tag {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 14px;
-  background: #2a2c33;
-  color: #c9c2b3;
-  font: 600 13px/1 var(--fp-broadcast);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-/* Off air: the red light is out. */
-#pause .pause-tag::before {
-  content: '' / '';
-  width: 8px;
-  height: 8px;
-  border: 1.5px solid #8a8478;
-  border-radius: 50%;
-}
-
-#pause h2 {
-  flex: 1;
+#screens .reel .tagline {
   margin: 0;
-  padding: 10px 16px 9px;
-  background: var(--fp-on-air);
-  color: #fff4e6;
-  font: 600 24px/1.1 var(--fp-broadcast);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
-#pause .pause-body {
+#screens .reel-body {
   display: grid;
-  gap: 14px;
-  padding: 20px 22px 22px;
-  border: 1px solid #b8a37f;
-  border-top: 0;
-  background: var(--fp-grain), linear-gradient(176deg, #eee6d3 0%, #e2d6bd 100%);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
-  color: #221d17;
+  grid-template-columns: minmax(0, 1fr) 270px 400px;
+  gap: 10px;
+  height: 446px;
+  margin: 8px 0 10px;
 }
 
-#pause h3 {
-  margin: 0;
-  padding-bottom: 8px;
-  border-bottom: 3px double rgba(34, 29, 23, 0.55);
-  font: 700 19px/1.15 var(--fp-serif);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-#pause .pause-clause {
-  margin: 0;
-  color: #4c4336;
-  font: italic 18px/1.35 var(--fp-serif);
-}
-
-#pause .pause-rows {
+#screens .builds {
   display: grid;
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 
-#pause .pause-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  min-height: 44px;
-  padding: 6px 14px;
-  border: 1.5px solid rgba(34, 29, 23, 0.42);
-  border-radius: 2px;
-  background: rgba(255, 252, 244, 0.45);
-  color: #221d17;
-  font: 15px/1.2 var(--fp-mono);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 120ms, background-color 120ms, color 120ms;
-}
-
-/* The one row the keys and the pad are on. The mouse moves it too. */
-#pause .pause-row:hover,
-#pause .pause-row:focus-visible,
-#pause .pause-row:focus {
-  border-color: #221d17;
-  background: #221d17;
-  color: #eee6d3;
-  outline: none;
-}
-
-#pause .pause-row.primary {
-  justify-content: center;
-  border-color: var(--fp-stamp-dark);
-  background: var(--fp-stamp);
-  color: #fff3e2;
-  font: 600 17px/1 var(--fp-broadcast);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-#pause .pause-row.primary:hover,
-#pause .pause-row.primary:focus {
-  background: #c94434;
-  box-shadow: 0 0 0 3px #221d17;
-}
-
-#pause .pause-row.danger {
-  color: var(--fp-stamp-dark);
-}
-
-#pause .pause-row.danger:hover,
-#pause .pause-row.danger:focus,
-#pause .pause-row.danger[data-armed] {
-  border-color: var(--fp-stamp-dark);
-  background: var(--fp-stamp-dark);
-  color: #fff3e2;
-}
-
-#pause .pause-control {
+#screens .builds button {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 0;
+  padding: 0 8px 0 0;
+  border-left: 5px solid var(--on-air);
+  text-align: left;
 }
 
-#pause .pause-step {
-  padding: 2px 4px;
-  font-size: 12px;
-  opacity: 0.7;
+#screens .builds button:last-child {
+  grid-column: 1 / -1;
 }
 
-#pause .pause-value {
-  min-width: 5.5em;
-  font-weight: 600;
+#screens .builds img {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
+}
+
+#screens .builds :is(strong, small) {
+  display: block;
+  line-height: 1.2;
+}
+
+#screens .builds strong {
+  font-size: 15px;
+}
+
+#screens .builds small {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+#screens .builds .cls {
+  color: var(--on-air);
+}
+
+#screens .builds button[aria-pressed='true'] small {
+  color: inherit;
+}
+
+#screens .reel .stage canvas {
+  width: 270px;
+  height: 370px;
+}
+
+#screens .rundown {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 16px;
+  border-top: 5px solid var(--on-air);
+  overflow: hidden auto;
+}
+
+#screens .rundown h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+#screens .rundown p {
+  margin: 0;
+  line-height: 1.35;
+}
+
+#screens .rundown .who,
+#screens .rundown .wearing {
+  color: var(--muted);
+}
+
+#screens .rundown .plays strong {
+  color: var(--on-air);
+}
+
+#screens .rundown .try {
+  padding: 7px 10px;
+  border-left: 3px solid var(--gold);
+  background: rgba(255, 224, 168, 0.09);
+  font-size: 15px;
+}
+
+#screens .rundown .try strong {
+  color: var(--gold);
+}
+
+#screens .rundown .keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#screens .rundown li {
+  display: grid;
+  grid-template-columns: 24px 32px 1fr;
+  gap: 7px;
+  align-items: center;
+  line-height: 1.15;
+}
+
+#screens .rundown .icon {
+  display: block;
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+
+#screens .rundown kbd {
+  padding: 1px 0;
+  border: 1px solid var(--brass);
+  border-bottom-width: 3px;
+  background: #2a2119;
+  color: var(--gold);
+  font: 700 14px/1.3 inherit;
   text-align: center;
 }
 
-#pause .pause-note {
-  margin: 0;
-  color: #9a5a12;
-  font-size: 12px;
+#screens .places {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 170px;
+  gap: 14px;
+  padding: 10px 14px 12px;
 }
 
-#pause .pause-tables {
+#screens .places h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+#screens .spots {
+  display: grid;
+  gap: 4px;
+}
+
+#screens .spots button {
+  display: grid;
+  grid-template-columns: 106px 1fr;
+  align-items: baseline;
+  min-height: 0;
+  padding: 3px 9px;
+  text-align: left;
+}
+
+#screens .spots small {
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+#screens .spots strong {
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+#screens .places .go {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 6px;
+}
+
+#screens .places [data-ui='roll'] {
+  font-size: 22px;
+}
+
+@media (max-width: 1100px) {
+  #screens .reel-body {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  #screens .places {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Playing with a friend */
+
+#screens .friend {
+  display: grid;
+  gap: 24px;
+  justify-items: center;
+  max-width: 560px;
+  text-align: center;
+}
+
+#screens .friend > * {
+  width: 100%;
+}
+
+#screens .friend .panel,
+#screens .friend form,
+#screens .friend .invite {
   display: grid;
   gap: 14px;
 }
 
-#pause .pause-keys {
+#screens .friend .invite[hidden] {
+  display: none;
+}
+
+#screens .friend .panel {
+  padding: 24px;
+}
+
+#screens .friend hr {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
+  margin: 4px 0;
+  border: 0;
+  border-top: 2px solid var(--line);
 }
 
-#pause .pause-keys caption {
-  padding-bottom: 4px;
-  color: var(--fp-stamp-dark);
-  font: 600 11px/1.3 var(--fp-mono);
-  letter-spacing: 0.14em;
-  text-align: left;
+#screens .friend input[name='code'] {
+  text-align: center;
   text-transform: uppercase;
+  letter-spacing: 0.3em;
 }
 
-#pause .pause-keys th,
-#pause .pause-keys td {
-  padding: 3px 0;
-  border-bottom: 1px dotted rgba(34, 29, 23, 0.3);
+#screens .friend .code {
+  color: var(--gold);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.24em;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+#screens .friend .link {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+}
+
+#screens .friend .link button {
+  flex: none;
+  min-width: 8em;
+}
+
+#screens .friend .seats {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+
+#screens .friend .seats li {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-left: 6px solid var(--top-color, var(--line));
   text-align: left;
 }
 
-#pause .pause-keys th {
-  width: 42%;
-  font-weight: 600;
+#screens .friend .seats .nobody {
+  border-style: dashed;
+  color: var(--muted);
 }
 
-#pause .pause-foot {
-  margin: 10px 0 0;
-  color: #a79d89;
-  font-size: 12px;
-  letter-spacing: 0.04em;
+#screens .friend .seats strong {
+  color: var(--brass);
+}
+
+#screens .friend .actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+/* What a game for two has to say on the floor. */
+#duo {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  z-index: 12;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: min(34em, calc(100vw - 48px));
+  padding: 12px 18px;
+  transform: translateX(-50%);
+  border: 2px solid #5b4630;
+  background: rgba(18, 16, 22, 0.94);
+  color: #ffe0a8;
+  font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   text-align: center;
 }
 
+#duo[hidden],
+#duo [hidden] {
+  display: none;
+}
+
+#duo p {
+  margin: 0;
+}
+
+#duo button {
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 2px solid #ffe0a8;
+  background: #d6a060;
+  color: #17110a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* The cut from one room of a season to the next */
+
+#cut {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  background: #050409;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease-out;
+}
+
+#cut.shut {
+  opacity: 1;
+  transition: opacity 0.3s ease-in;
+}
+
+/* A season has one room at a time: there is nothing to map. */
+#guide.no-map .map {
+  display: none;
+}

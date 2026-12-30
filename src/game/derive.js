@@ -5,14 +5,26 @@
 import { SKILL_SLOTS } from '../core/intent.js';
 import { CLASSES, GEAR, PERKS, RACES, SKILLS } from './content/index.js';
 import { DODGE_POINTS_PER_STAMINA } from './content/convert.js';
+import { PLAIN_ENCORE, addendumPerks } from './content/live/addenda.js';
+import { RETAINERS } from './content/live/retainers.js';
 import { STAT_NAMES, maxHealth, maxMp, maxStamina } from './stats.js';
 
 export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trinket1', 'trinket2']);
 /** The basic attack's id, for its uses and level. It is never a skill to slot. */
 export const ATTACK_ID = 'attack';
 
-const PROMOTION_LEVEL = 16;
+/** The level at which a class gives its second perk. */
+export const PROMOTION_LEVEL = 12;
+/** What `reach` does to the length of a swing. */
+const LONG_REACH = 1.35;
+/** What a turn of the main game's status is worth, for a perk that adds turns. */
+const STATUS_TURN_SECONDS = 3;
+const CRIT_MULT = 1.5;
+/** Seconds of Shielded that a dodge leaves for `guardMult`, the main game's guard. */
+const GUARD_SHIELD_SECONDS = 1.6;
 const MAX_SKILL_LEVEL = 10;
+/** The most that perks and gear add up to: a chance to repeat a skill, and to keep an item. */
+const MOST = Object.freeze({ echo: 0.4, itemSave: 0.5 });
 const BARE_HANDS = Object.freeze({ kind: 'fists', type: 'blunt', stat: 'brawn', power: 1 });
 
 /** A perk's dodge is a share: 0.08 is 8 points of dodge. This is what it takes off the price of a dodge. */
@@ -55,6 +67,7 @@ function perkIds(sheet, gear) {
   const ids = [
     sheet.race && RACES[sheet.race].perk,
     cls?.perk,
+    ...sheet.subscriberPerks,
     sheet.level >= PROMOTION_LEVEL && cls?.promotion,
     ...gear.map((piece) => piece.perk),
   ];
@@ -65,10 +78,12 @@ export function derive(sheet) {
   const gear = wornGear(sheet);
   const stats = countedStats(sheet, gear);
   const perks = perkIds(sheet, gear);
-  const records = perks.map((id) => PERKS[id]);
+  const records = [...perks.map((id) => PERKS[id]), ...addendumPerks(sheet), RETAINERS[sheet.retainer]?.perk].filter(Boolean);
 
   const worn = (key) => gear.reduce((sum, piece) => sum + (piece[key] ?? 0), 0);
   const product = (key) => records.reduce((total, perk) => total * (perk[key] ?? 1), 1);
+  const has = (key) => records.some((perk) => perk[key]);
+  const added = (key) => records.reduce((total, perk) => total + (perk[key] ?? 0), 0);
   const listed = (key) => [...new Set(records.flatMap((perk) => perk[key] ?? []))];
 
   const dealt = {};
@@ -79,6 +94,7 @@ export function derive(sheet) {
 
   const weapon = gear.find((piece) => piece.attack);
   const held = weapon?.attack ?? BARE_HANDS;
+  const leaves = listed('leaves'); // the statuses of a third swing
   const attack = {
     weapon: weapon?.id ?? null,
     kind: held.kind,
@@ -86,6 +102,8 @@ export function derive(sheet) {
     // The weapon's own stat only when it beats Brawn, so no weapon costs a strong contestant damage.
     stat: stats[held.stat] > stats.brawn ? held.stat : 'brawn',
     power: held.power,
+    ...(held.pace && { pace: held.pace }),
+    ...(leaves.length && { leaves }),
   };
   const fists = attack.kind === 'fists';
 
@@ -107,7 +125,10 @@ export function derive(sheet) {
     skillLevels[id] = Math.min(MAX_SKILL_LEVEL, level);
   }
   // 5% a level, divided last so that level 3 is exactly 1.1.
-  const potency = Object.fromEntries(Object.entries(skillLevels).map(([id, level]) => [id, (19 + level) / 20]));
+  const potency = Object.fromEntries(Object.entries(skillLevels).map(([id, level]) => {
+    const foreign = id !== ATTACK_ID && SKILLS[id].cls !== sheet.cls;
+    return [id, ((19 + level) / 20) * (foreign ? product('generalMult') : 1)];
+  }));
 
   return {
     stats,
@@ -123,6 +144,22 @@ export function derive(sheet) {
     viewsMult: product('viewsMult'),
     goldMult: product('goldMult'),
     itemMult: product('itemMult'),
+    itemSave: Math.min(MOST.itemSave, added('itemSave')),
+    triggers: listed('triggers'), // what gearPowers.js sets off
+    burstType: records.find((perk) => perk.burstType)?.burstType ?? null, // the type of all that goes off, whatever its own
+    encore: records.findLast((perk) => perk.encore)?.encore ?? PLAIN_ENCORE, // what encore.js does
+    // What perkRules.js, the body and the show act on.
+    startGauge: added('startGauge'),
+    killCooldown: added('killCooldown'),
+    killHeal: added('killHeal'),
+    pickpocket: added('pickpocket'),
+    parcelItems: added('parcelItems'),
+    steady: records.some((perk) => perk.steady),
+    previewRooms: records.some((perk) => perk.previewRooms),
+    rollMult: product('rollMult'),
+    startEncore: added('startEncore'),
+    redraws: added('redraws'),
+    standUp: Math.max(0, ...records.map((perk) => perk.standUp ?? 0)),
     mods: {
       dealt,
       spreadMult: product('spreadMult'),
@@ -131,6 +168,35 @@ export function derive(sheet) {
       comboMult: product('comboMult'),
       aoeMult: product('aoeMult'),
       potency,
+      crit: added('crit'),
+      critMult: Math.max(CRIT_MULT, ...records.map((perk) => perk.critMult ?? 0)),
+      perStatus: added('perStatus'),
+      opener: product('opener'),
+      execute: product('execute'),
+      swing: has('swing'),
+      lowHpDealt: product('lowHpDealt'),
+      momentum: added('momentum'),
+      thorns: added('thorns'),
+      reach: has('reach') ? LONG_REACH : 1,
+      speedMult: product('speedMult'),
+      statusSeconds: added('statusTurns') * STATUS_TURN_SECONDS,
+      dotSpread: has('dotSpread'),
+      killMp: records.reduce((sum, perk) => sum + (perk.onKill?.mp ?? 0), 0),
+      killHaste: records.reduce((sum, perk) => sum + (perk.onKill?.gauge ?? 0), 0),
+      dodgeHaste: added('onDodge'),
+      dodgeShield: Math.max(has('guardMult') ? GUARD_SHIELD_SECONDS : 0, ...records.map((perk) => perk.dodgeShield ?? 0)),
+      grudge: added('grudge'),
+      guardGauge: added('guardGauge'),
+      runSure: has('runSure'),
+      partyLeech: added('partyLeech'),
+      echo: Math.min(MOST.echo, added('echo')),
+      echoAll: has('echoAll'),
+      freeCast: added('freeCast'),
+      mpRegen: added('mpRegen'),
+      cheatDeath: has('cheatDeath'),
+      variety: has('loadout'),
+      freeRoll: added('freeRoll'),
+      pullMult: product('pullMult'),
     },
     attack,
     perks,

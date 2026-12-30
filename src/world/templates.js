@@ -213,8 +213,11 @@ export function planRoom(room, dungeon) {
       sites.push({ x: room.x + room.width - back, z, facing: -Math.PI / 2 });
     }
     const free = rng.shuffle(sites);
+    // The cot is low, so it takes the north or west wall: the camera is to the south-east,
+    // and a wall on its own side would hide it.
     for (const kind of STATION_KINDS) {
-      const site = free.find(({ x, z, facing }) => doorDistance(x, z) >= STATION_GAP
+      const site = free.find(({ x, z, facing }) => (kind !== 'cot' || facing === 0 || facing === Math.PI / 2)
+        && doorDistance(x, z) >= STATION_GAP
         && stations.every((other) => Math.hypot(x - other.x, z - other.z) >= STATION_GAP)
         && !overlapsOccupied(x, z, STATION_SIZE.width / 2, 0.1)
         && clears(stationCollider(x, z, { ...STATION_SIZE, facing })));

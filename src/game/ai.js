@@ -1,11 +1,18 @@
 // Attract-mode AI. It reads simulation state and writes only Intent fields, so
-// every movement, attack, dodge, potion, and interaction runs through the same
+// every movement, attack, dodge, item, and interaction runs through the same
 // contestant body, physics, collision, and combat rules as a human player.
 
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
+import { PLAYERS, PersonHabits } from './botPerson.js';
+import { errandCommand, errandGoal } from './botErrands.js';
+import { insideOf, pickAddendum, pickDoor, starOf, wantsEncore } from './botSeason.js';
+import { movingDanger, safeSpot } from './botSense.js';
+import { chooseSkill } from './botSkills.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
-import { dodgeCost } from './stats.js';
+import { suitsRace } from './gearDrops.js';
+import { itemById } from './items.js';
+import { countOf } from './pack.js';
 import { covers, telegraphOf } from './telegraph.js';
 
 export const AI_CONFIG = Object.freeze({
@@ -15,7 +22,7 @@ export const AI_CONFIG = Object.freeze({
   attackInterval: 0.15,
   meleeRange: 1.22,
   threatRadius: 4.8,
-  potionSafeDistance: 2.3,
+  healSafeDistance: 2.3,
   lootRadius: 5.2,
   stuckLimit: 0.6,
   blacklistSeconds: 4,
@@ -36,18 +43,33 @@ const PROGRESS_EVENTS = [
   'kill',
   'guardBroken',
   'coinCollected',
-  'potionCollected',
-  'potionHealed',
+  'itemPicked',
+  'itemUsed',
   'keyCollected',
   'chestOpened',
   'doorOpened',
   'doorUnlocked',
   'stairsReached',
   'floorChanged',
+  'chamberChanged',
   'runStarted',
   'enemySwing',
   'torchRecoil',
 ];
+
+/** Whether an item gives its user Health, and this contestant can use it. */
+function heals({ derived }, itemId) {
+  const item = itemById(itemId);
+  return item?.use === 'restorative' && item.effects.some(({ kind, hp }) => kind === 'restore' && hp > 0)
+    && !(item.needs && derived.stats[item.needs.stat] < item.needs.min);
+}
+
+/** Whether the belt has something on it that would. */
+function canHeal(contestant) {
+  const { belt, items } = contestant.sheet;
+  if (contestant.body.house?.healing === false) return false;
+  return countOf(items, belt.restorative) > 0 && heals(contestant, belt.restorative);
+}
 
 function distance(ax, az, bx, bz) {
   return Math.hypot(bx - ax, bz - az);
@@ -75,6 +97,9 @@ function rotateDir(dir, angle) {
   return { x: dir.x * c - dir.z * s, z: dir.x * s + dir.z * c };
 }
 
+/** Whether a fight has the doors barred. The way in to a season's room is shut behind whoever came by it, for good, and says nothing. */
+const isShutIn = ({ interactables }) => Boolean(interactables?.doors?.some(({ barred, way }) => barred && way !== 'in'));
+
 export class AIController {
   constructor({
     game,
@@ -84,6 +109,7 @@ export class AIController {
     fields = null,
     enabled = () => true,
     seed = null,
+    person = null, // Which of the PLAYERS of botPerson.js it plays as, if any.
   }) {
     this.game = game;
     this.getFloor = getFloor;
@@ -92,6 +118,7 @@ export class AIController {
     this.fields = fields;
     this.enabled = typeof enabled === 'function' ? enabled : () => Boolean(enabled);
     this.rng = new RNG(seed ?? deriveSeed(game.runSeed, 'ai'));
+    this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
 
     this.goal = 'idle';
     this.goalReason = 'boot';
@@ -126,10 +153,10 @@ export class AIController {
     this.attackPresses = 0;
     this.attackStarts = 0;
     this.comboQueues = 0;
-    this.potionPresses = 0;
+    this.itemPresses = 0;
     this.dodgePresses = 0;
     this.trapAvoids = 0;
-    this.potionsRetreats = 0;
+    this.healRetreats = 0;
     this.guardBrokenSeen = 0;
     this.lastDodgeReason = null;
     this.lastDodgeAt = -99;
@@ -143,6 +170,7 @@ export class AIController {
     this.holdTimer = 0;
     this.holdEnemyId = null;
     this.goalSwitches = 0;
+    this.skillUses = {}; // slot -> when the bot last pressed it
     this.lastProgressEvent = null;
     this.lastWatchdogGoal = null;
     this.lastOscillation = null;
@@ -166,6 +194,7 @@ export class AIController {
     };
     this._onRunStarted = (event) => {
       this.rng = new RNG(deriveSeed(this.game.runSeed, 'ai'));
+      this.person?.restart(new RNG(deriveSeed(this.game.runSeed, 'person')));
       this.watchdogTriggers = 0;
       this.stuckEvents = 0;
       this.oscillationEvents = 0;
@@ -173,14 +202,15 @@ export class AIController {
       this.attackPresses = 0;
       this.attackStarts = 0;
       this.comboQueues = 0;
-      this.potionPresses = 0;
+      this.itemPresses = 0;
       this.dodgePresses = 0;
       this.trapAvoids = 0;
-      this.potionsRetreats = 0;
+      this.healRetreats = 0;
       this.guardBrokenSeen = 0;
       this.goalSwitches = 0;
       this.maxProgressAge = 0;
       this.#resetFloor(false);
+      this.skillUses = {};
       this._onProgress(event?.type ?? 'runStarted');
     };
     this._onRunSeed = () => {
@@ -191,7 +221,7 @@ export class AIController {
       for (const type of PROGRESS_EVENTS) {
         game.events.on(type, () => this._onProgress(type));
       }
-      game.events.on('floorChanged', (payload) => this._onFloorChanged({ type: 'floorChanged', ...payload }));
+      for (const type of ['floorChanged', 'chamberChanged']) game.events.on(type, (payload) => this._onFloorChanged({ type, ...payload }));
       game.events.on('runStarted', (payload) => this._onRunStarted({ type: 'runStarted', ...payload }));
       game.events.on('guardBroken', () => this._onGuardBroken());
     }
@@ -242,7 +272,7 @@ export class AIController {
       this.oscillationEvents = 0;
       this.repaths = 0;
       this.attackPresses = 0;
-      this.potionPresses = 0;
+      this.itemPresses = 0;
       this.dodgePresses = 0;
       this.goalSwitches = 0;
       this.maxProgressAge = 0;
@@ -336,6 +366,7 @@ export class AIController {
     const dist = distance(body.x, body.z, enemy.x, enemy.z);
     let score = dist;
     if (enemy.boss) score -= 2.2;
+    if (enemy.unpaid) score -= 3.4; // Whoever a boss sends in goes first.
     if (enemy.keyGuardian) score -= 1.8;
     if (enemy.kind === 'skeleton') {
       if (enemy.guardBrokenTimer > 0) score -= 1.4;
@@ -376,7 +407,7 @@ export class AIController {
     const pz = body.z;
     const dist = (x, z) => distance(px, pz, x, z);
     const inter = floor.interactables;
-    const pickups = this.pickups?.getInfo?.() ?? { key: null, potions: [], coins: [] };
+    const pickups = this.pickups?.getInfo?.() ?? { key: null, items: [], coins: [] };
     const dungeon = floor.dungeon;
     const currentRoom = dungeon ? roomAtWorld(dungeon, px, pz) : null;
     const fixture = Boolean(floor.fixture);
@@ -398,11 +429,10 @@ export class AIController {
       ? [...threats].sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0]
       : null;
 
-    // Low health: retreat from the nearest threat, then drink when safe.
-    const potions = body.potions;
-    if (!body.drink && body.hp <= body.maxHp * 0.75 && potions > 0
+    // Low health: retreat from the nearest threat, then use an item when safe.
+    if (!game.local().cast?.itemId && body.hp <= body.maxHp * (this.person ? this.person.who.healsAt : 0.75) && canHeal(game.local())
       && time >= this.healCooldownUntil) {
-      const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.potionSafeDistance;
+      const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.healSafeDistance;
       return {
         goal: 'heal',
         reason: retreat ? 'retreat' : 'low-hp',
@@ -442,6 +472,7 @@ export class AIController {
         const locked = candidates.find((candidate) => candidate.id === this.target.enemyId);
         if (locked) enemy = locked;
       }
+      if (game.season) enemy = starOf(candidates) ?? enemy;
       if (!enemy) enemy = this.#pickEnemy(candidates, body);
       if (enemy) {
         this.targetLockUntil = time + AI_CONFIG.targetLockSeconds;
@@ -468,11 +499,30 @@ export class AIController {
 
     if (!dungeon) return { goal: 'idle', reason: 'no-dungeon', key: 'idle', target: null };
 
+    if (this.person && !(game.season && inter.stations.length > 0)) { // What a season's safe room is for is below.
+      const goal = this.person.nextGoal({
+        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed,
+      });
+      if (goal) return goal;
+    }
+
     const keyRoom = dungeon.rooms.find((room) => room.id === dungeon.keyRoomId) ?? null;
 
+    // A weapon to choose comes before anything else that does not bite.
+    const open = (inter?.offers ?? []).filter((offer) => !inter.hasChosen(offer.roomId, body.id) && !this.#isBlacklisted(`offer:${offer.id}`, time));
+    if (open.length > 0) {
+      const offer = pickAddendum(open, game.local().sheet) ?? open.find(({ gearId }) => gearId && suitsRace(gearId, game.local().sheet.race)) ?? open[0];
+      return {
+        goal: 'loot',
+        reason: 'offer',
+        key: `offer:${offer.id}`,
+        target: { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.5, interact: true },
+      };
+    }
+
     // Showcase: open one chest before hunting the key so the bot
-    // has a potion for the guardian fight and the first minute stays compact.
-    if (game.beats?.chest === undefined && inter?.chests?.length) {
+    // has an item for the guardian fight and the first minute stays compact.
+    if (!this.person && game.beats?.chest === undefined && inter?.chests?.length) {
       const chests = inter.chests.filter((chest) => !chest.opened
         && !this.#isBlacklisted(`chest:${chest.id}`, time));
       if (chests.length > 0) {
@@ -548,17 +598,17 @@ export class AIController {
     }
 
     // ---- Nearby pickups -----------------------------------------------------
-    if (body.potions < 3 && pickups.potions?.length) {
-      const currentPotionId = this.target?.kind === 'potion' ? this.target.id : null;
-      const potionPool = pickups.potions.filter((entry) => !this.#isBlacklisted(`potion:${entry.id}`, time));
-      const potion = potionPool.find((entry) => entry.id === currentPotionId)
-        ?? [...potionPool].sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
-      if (potion && dist(potion.x, potion.z) < AI_CONFIG.lootRadius) {
+    if (pickups.items?.length) {
+      const currentItemId = this.target?.kind === 'item' ? this.target.id : null;
+      const itemPool = pickups.items.filter((entry) => !this.#isBlacklisted(`item:${entry.id}`, time));
+      const item = itemPool.find((entry) => entry.id === currentItemId)
+        ?? [...itemPool].sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
+      if (item && dist(item.x, item.z) < AI_CONFIG.lootRadius) {
         return {
           goal: 'loot',
-          reason: 'potion',
-          key: `potion:${potion.id}`,
-          target: { kind: 'potion', id: potion.id, x: potion.x, z: potion.z, stop: 0.22, pickup: true },
+          reason: 'item',
+          key: `item:${item.id}`,
+          target: { kind: 'item', id: item.id, x: item.x, z: item.z, stop: 0.22, pickup: true },
         };
       }
     }
@@ -595,6 +645,19 @@ export class AIController {
           target: { kind: 'chest', id: chest.id, x: chest.x, z: chest.z, stop: 1.42, interact: true },
         };
       }
+    }
+
+    // ---- The way out of a season's chamber ----------------------------------
+    const errand = game.season && errandGoal(game, inter.stations, game.local(), (key) => this.#isBlacklisted(key, time));
+    if (errand) return errand;
+    const wayOut = game.season && pickDoor(inter.doors, game.season, game.local());
+    if (wayOut) {
+      return {
+        goal: 'exit',
+        reason: 'way-out',
+        key: `door:${wayOut.id}`,
+        target: { kind: 'door', id: wayOut.id, ...insideOf(wayOut), stop: 0.5, interact: true },
+      };
     }
 
     // ---- Exit flow once the key is held ------------------------------------
@@ -715,8 +778,8 @@ export class AIController {
 
   #canDodge(body) {
     if (this.dodgeCooldown > 0 || body.dodgeCooldown > 0) return false;
-    if (body.stamina < dodgeCost(body.stats, body.dodgeDiscount)) return false;
-    if (body.dead || body.action === 'dodge' || body.action === 'drink' || body.action === 'flinch') return false;
+    if (body.stamina < body.dodgePrice()) return false;
+    if (body.dead || body.action === 'dodge' || body.action === 'flinch') return false;
     if (typeof body.isInvulnerable === 'function' && body.isInvulnerable()) return false;
     if (body.action === 'attack' && body.attack) {
       const def = body.attack.record;
@@ -731,7 +794,7 @@ export class AIController {
 
   #pointSafe(floor, body, x, z, extraTrapMargin = 0.05) {
     const collision = this.collision ?? floor.collision;
-    if (collision && !collision.isFree(x, z, body.radius ?? 0.26)) return false;
+    if (collision && !collision.isFree(x, z, body.radius ?? 0.26, { as: 'contestant' })) return false;
     const traps = floor.traps?.traps ?? [];
     for (const trap of traps) {
       if (distance(x, z, trap.x, trap.z) < this.#trapDanger(trap) + extraTrapMargin) return false;
@@ -752,7 +815,8 @@ export class AIController {
     const perpB = { x: away.z, z: -away.x };
     let candidates;
     const wave = reason === 'wave';
-    if (wave || LIVE_MONSTERS[enemy.kind]) {
+    if (enemy.dirs) candidates = enemy.dirs;
+    else if (wave || LIVE_MONSTERS[enemy.kind]) {
       // Through a wave; across a strip; out of anything else.
       const toward = { x: -away.x, z: -away.z };
       const across = telegraphOf(enemy).some(({ kind }) => kind === 'strip');
@@ -789,10 +853,10 @@ export class AIController {
     return normalize(fallback.x, fallback.z);
   }
 
-  #detectDodgeThreat(floor, body, enemies) {
+  #detectDodgeThreat(floor, body, enemies, time) {
     let best = null;
-    const consider = (enemy, reason, priority) => {
-      if (!enemy) return;
+    const consider = (enemy, reason, priority, key = reason, warned = null) => {
+      if (!enemy || (this.person && !this.person.reacts(key, time, warned))) return;
       if (!best || priority > best.priority) best = { enemy, reason, priority };
     };
     for (const field of this.fields?.waves ?? []) {
@@ -805,11 +869,15 @@ export class AIController {
       const left = zone.delay - zone.time;
       if (zone.side !== body.side && left < 0.3 && covers({ ...zone, kind: 'disc' }, body)) consider(zone, 'zone', 5);
     }
+    const moving = movingDanger(body, enemies, this.fields);
+    if (moving) consider(moving, 'moving', 8);
+    const spot = safeSpot(body, enemies);
     for (const enemy of enemies) {
       if (LIVE_MONSTERS[enemy.kind]) {
-        const warned = enemy.telegraph >= AI_CONFIG.enemyTelegraphDodge
+        const warned = enemy.telegraph >= (this.person ? 1e-3 : AI_CONFIG.enemyTelegraphDodge)
           && telegraphOf(enemy).some((area) => !area.helps && covers(area, body));
-        if (warned) consider(enemy, 'telegraph', enemy.boss ? 6 : 5);
+        const inward = spot && normalize(spot.x - body.x, spot.z - body.z);
+        if (warned) consider(inward ? { x: enemy.x, z: enemy.z, dirs: [inward] } : enemy, 'telegraph', enemy.boss ? 6 : 5, spot ? 'spot' : `${enemy.id}:${enemy.move}`, enemy.telegraph);
         continue;
       }
       const dist = distance(body.x, body.z, enemy.x, enemy.z);
@@ -890,7 +958,7 @@ export class AIController {
     const dangerRadius = 1.32;
     const stepDist = 0.45;
     const clearanceAt = (x, z) => {
-      if (collision && !collision.isFree(x, z, radius)) return -Infinity;
+      if (collision && !collision.isFree(x, z, radius, { as: 'contestant' })) return -Infinity;
       let clearance = Infinity;
       for (const trap of dangerous) {
         clearance = Math.min(clearance, distance(x, z, trap.x, trap.z) - dangerRadius);
@@ -953,7 +1021,7 @@ export class AIController {
         if (dir.length < 1e-4) continue;
         const nx = body.x + dir.x * stepDist;
         const nz = body.z + dir.z * stepDist;
-        if (collision && !collision.isFree(nx, nz, radius)) continue;
+        if (collision && !collision.isFree(nx, nz, radius, { as: 'contestant' })) continue;
         const clear = clearanceAt(nx, nz);
         if (clear > bestClear) {
           bestClear = clear;
@@ -977,11 +1045,13 @@ export class AIController {
       this.path = null;
       return;
     }
-    const result = nav.findPath(
+    let result = nav.findPath(
       { x: body.x, z: body.z },
       { x: target.x, z: target.z },
       { allowPartial: true, smooth: true },
     );
+    // A body fits where the grid says none does, and may have been knocked there.
+    if (!result.reached && target.kind !== 'enemy') result = nav.pathOutOf(body, target, body.radius) ?? result;
     this.repaths += 1;
     this.path = result.points ?? [];
     this.pathIndex = 0;
@@ -998,7 +1068,7 @@ export class AIController {
     const stop = target.stop ?? 0.35;
     if (distanceToTarget <= stop) return { moveX: 0, moveZ: 0, inRange: true };
 
-    const directKinds = new Set(['enemy', 'key', 'potion', 'coin', 'stairs', 'room', 'keyRoom']);
+    const directKinds = new Set(['enemy', 'key', 'item', 'coin', 'stairs', 'room', 'keyRoom']);
     const direct = directKinds.has(target.kind) && nav
       && nav.lineOfSight({ x: body.x, z: body.z }, { x: target.x, z: target.z }, { allowHazards: false });
     if (direct) {
@@ -1035,6 +1105,24 @@ export class AIController {
     return { moveX: dir.x, moveZ: dir.z, inRange: false };
   }
 
+  /** With nothing on the belt to heal with, put on what the pack has. No belt changes in a fight. */
+  #fillBelt(floor, contestant) {
+    const { body, sheet, cast, intent } = contestant;
+    if (body.dead || cast || canHeal(contestant) || isShutIn(floor)) return;
+    const itemId = Object.keys(sheet.items).find((id) => heals(contestant, id));
+    if (itemId) intent.command = { type: 'setBelt', restorative: itemId, gadget: sheet.belt.gadget };
+  }
+
+  /** Between fights, a person sees to its gear, its points and its shopping, and in a season so does a bot. */
+  #prepare(floor, contestant) {
+    if (contestant.intent.command || contestant.cast || isShutIn(floor)) return;
+    const { game } = this;
+    const stations = floor.interactables?.stations ?? [];
+    const errand = game.season ? errandCommand(game, stations, contestant) : null;
+    // In a season the shop and the mail slot are the errand's.
+    contestant.intent.command = errand ?? this.person?.prepare(contestant, { stations: game.season ? [] : stations, floorNumber: game.floorNumber, runSeed: game.runSeed }) ?? null;
+  }
+
   update(dt, time) {
     if (!this.enabled()) return;
     const game = this.game;
@@ -1053,6 +1141,10 @@ export class AIController {
 
     intent.moveX = 0;
     intent.moveZ = 0;
+    if (!contestant.cast) intent.hasAim = false; // It aims skills only; a swing goes where it walks.
+
+    this.#fillBelt(floor, contestant);
+    if ((this.person || this.game.season) && !body.dead) this.#prepare(floor, contestant);
 
     if (body.dead) {
       this.#recordGoal('idle', 'dead', 'idle', time);
@@ -1082,7 +1174,7 @@ export class AIController {
       this.progressAge += dt;
       if (this.progressAge > this.maxProgressAge) this.maxProgressAge = this.progressAge;
       game.progressAge = this.progressAge;
-      if (this.progressAge >= AI_CONFIG.watchdogSeconds) {
+      if (this.progressAge >= (this.person ? this.person.who.watchdogSeconds : AI_CONFIG.watchdogSeconds)) {
         this.#triggerWatchdog(floor, time);
         decision = this.#decide(floor, body, enemies, time);
       }
@@ -1093,9 +1185,9 @@ export class AIController {
     let target = decision.target;
 
     if (decision.goal !== 'heal') this.retreatTime = 0;
-    if (body.drink) {
-      this.lastBranch = 'drink';
-      this.#recordGoal('heal', 'drinking', 'heal', time);
+    if (contestant.cast?.itemId) {
+      this.lastBranch = 'item';
+      this.#recordGoal('heal', 'using', 'heal', time);
       game.goal = this.goal;
       this.target = null;
       return;
@@ -1105,12 +1197,12 @@ export class AIController {
       this.lastBranch = 'heal';
       const nearest = this.#nearestEnemy(body, enemies);
       const nearestDist = nearest ? distance(body.x, body.z, nearest.x, nearest.z) : Infinity;
-      if (nearestDist < AI_CONFIG.potionSafeDistance) {
+      if (nearestDist < AI_CONFIG.healSafeDistance) {
         if (this.lastHealReason !== 'retreat') {
-          this.potionsRetreats += 1;
+          this.healRetreats += 1;
           this.lastHealReason = 'retreat';
         }
-        const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies);
+        const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies, time);
         if (dodgeThreat && this.#canDodge(body)) {
           this.#startAIDodge(floor, body, dodgeThreat.enemy, `heal-${dodgeThreat.reason}`, intent, time);
           return;
@@ -1132,11 +1224,11 @@ export class AIController {
         return;
       }
       this.retreatTime = 0;
-      if (this.attackCooldown <= 0 && body.potions > 0
+      if (this.attackCooldown <= 0 && canHeal(contestant)
         && (body.action === 'idle' || body.action === 'walk')) {
         intent.restorativePressed = true;
-        this.potionPresses += 1;
-        this.lastHealReason = 'drink';
+        this.itemPresses += 1;
+        this.lastHealReason = 'item';
         this.attackCooldown = 0.12;
       }
       this.lastPos.x = body.x;
@@ -1170,14 +1262,14 @@ export class AIController {
 
     // Reactive dodge: late enough that telegraphs cannot re-aim, early enough
     // for the roll i-frames to cover the swing. The demo
-    // deliberately eats one telegraphed hit while healthy and holding a potion
-    // so the showcase includes damage, retreat, and potion use before turning
+    // deliberately eats one telegraphed hit while healthy and holding something to heal with
+    // so the showcase includes damage, retreat, and item use before turning
     // fully evasive.
-    const showcaseTakeHit = game.beats?.damage === undefined
+    const showcaseTakeHit = !this.person && game.beats?.damage === undefined
       && body.hp > body.maxHp * 0.5
-      && body.potions > 0;
+      && canHeal(contestant);
     if (enemies.length > 0) {
-      const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies);
+      const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies, time);
       if (dodgeThreat && showcaseTakeHit) {
         const dir = normalize(dodgeThreat.enemy.x - body.x, dodgeThreat.enemy.z - body.z);
         intent.moveX = dir.x * 0.7;
@@ -1196,6 +1288,14 @@ export class AIController {
         this.#startAIDodge(floor, body, dodgeThreat.enemy, dodgeThreat.reason, intent, time);
         return;
       }
+    }
+
+    const spot = safeSpot(body, enemies);
+    if (spot && (!this.person || this.person.reacts('spot', time, 1))) {
+      const dir = normalize(spot.x - body.x, spot.z - body.z);
+      this.lastBranch = 'safe-spot';
+      if (!spot.inside || dir.length > 0.5) Object.assign(intent, { moveX: dir.x, moveZ: dir.z });
+      return;
     }
 
     const dx = target.x - body.x;
@@ -1349,6 +1449,14 @@ export class AIController {
         }
       }
 
+      // A shot goes the way it is begun, so it is begun at the target and not along the way to it.
+      const { shape } = body.swings[0];
+      // One it cannot see is no target at any distance: a swing holds the feet, and it would never walk round.
+      if (shape.kind === 'projectile' && allowAttack) {
+        allowAttack = hasLos;
+        if (hasLos && enemyDist <= shape.range) [moveX, moveZ] = [toEnemy.x, toEnemy.z];
+      }
+
       this.lastCombatDebug = {
         hasLos,
         enemyDist: Number(enemyDist.toFixed(3)),
@@ -1382,6 +1490,18 @@ export class AIController {
           this.attackCooldown = 0.07;
         }
       }
+      const free = body.action === 'idle' || body.action === 'walk';
+      const slot = this.person && hasLos && !enemy.held && (free || body.action === 'attack')
+        ? this.person.skillFor(contestant, enemyDist - enemy.radius, time, free) : -1;
+      // With a skill to use it swings no more until the one it is in is over.
+      if (slot >= 0 && !free) wantAttack = false;
+      if (slot >= 0 && free) {
+        intent.skillPressed[slot] = true;
+        wantAttack = false;
+        moveX = toEnemy.x;
+        moveZ = toEnemy.z;
+      }
+      if (wantAttack && this.person) this.attackCooldown = Math.max(this.attackCooldown, this.person.who.swingPause);
       if (wantAttack) this.attackPresses += 1;
     } else if (inRange) {
       this.lastBranch = `nav:${target.kind}`;
@@ -1424,7 +1544,7 @@ export class AIController {
     const moved = distance(this.lastPos.x, this.lastPos.z, body.x, body.z);
     this.lastPos.x = body.x;
     this.lastPos.z = body.z;
-    const canStuck = desired > 0.1 && body.action !== 'attack' && body.action !== 'dodge' && body.action !== 'drink';
+    const canStuck = desired > 0.1 && body.action !== 'attack' && body.action !== 'dodge';
     if (canStuck) {
       const anchorDist = distance(this.stuckAnchor.x, this.stuckAnchor.z, body.x, body.z);
       if (anchorDist > 0.2) {
@@ -1463,7 +1583,24 @@ export class AIController {
     const clamped = clampMagnitude(moveX, moveZ, 1);
     intent.moveX = clamped.x;
     intent.moveZ = clamped.z;
+    // A skill in reach comes before the next swing: the combo is let end for it. A person chose its own above, in its own time.
+    const seen = target.kind === 'enemy' && target.enemy.held !== true
+      ? enemies.filter((enemy) => !enemy.held && (!floor.navGrid
+        || floor.navGrid.lineOfSight({ x: body.x, z: body.z }, { x: enemy.x, z: enemy.z }, { allowHazards: true })))
+      : [];
+    const skill = this.person ? null : chooseSkill(contestant, seen, this.skillUses);
+    if (skill) {
+      wantAttack = false;
+      if (!body.busy) {
+        intent.skillPressed[skill.slot] = true;
+        this.skillUses[skill.slot] = time;
+        intent.aimX = skill.x;
+        intent.aimZ = skill.z;
+        intent.hasAim = true;
+      }
+    }
     if (wantAttack) intent.attackPressed = true;
+    if (floor.enemies && wantsEncore(contestant, enemies)) intent.encorePressed = true;
     if (wantInteract || this.#atShutDoor(floor, body)) intent.interactPressed = true;
     this.lastIntent = {
       moveX: Number(intent.moveX.toFixed(3)),
@@ -1473,9 +1610,9 @@ export class AIController {
     };
   }
 
-  /** Whether a door that would open is in the way, or beside it. */
+  /** Whether a door that would open is in the way, or beside it. A contract is only signed on purpose. */
   #atShutDoor(floor, body) {
-    return Boolean(floor.interactables?.doors?.some((door) => door.collider && !door.barred
+    return Boolean(floor.interactables?.doors?.some((door) => door.collider && !door.barred && door.way !== 'out'
       && (!door.locked || this.game.hasKey)
       && distance(body.x, body.z, door.x, door.z) < AI_CONFIG.doorReach));
   }
@@ -1582,10 +1719,10 @@ export class AIController {
       attackPresses: this.attackPresses,
       attackStarts: this.attackStarts,
       comboQueues: this.comboQueues,
-      potionPresses: this.potionPresses,
+      itemPresses: this.itemPresses,
       dodgePresses: this.dodgePresses,
       trapAvoids: this.trapAvoids,
-      potionsRetreats: this.potionsRetreats,
+      healRetreats: this.healRetreats,
       guardBrokenSeen: this.guardBrokenSeen,
       lastDodgeReason: this.lastDodgeReason,
       lastDodgeAt: this.lastDodgeAt,

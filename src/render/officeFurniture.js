@@ -1,7 +1,8 @@
 // The office's furniture, as painted shapes. Each piece stands on a tile of its own,
 // within the box that blocks, so pieces side by side join up. Each faces +z.
 
-import { ball, box, cone, merged, rod } from './paint.js';
+import { CylinderGeometry } from 'three';
+import { ball, box, cone, paint, rod } from './paint.js';
 
 const WOOD = 0x9a6f45;
 const WOOD_DARK = 0x6b4a2e;
@@ -12,7 +13,7 @@ const TRIM = 0xc9cdc8;
 const PAPER = 0xf1ead8;
 
 /** `n` is any whole number that goes with the piece, so that two of a kind can differ. */
-const SHAPES = {
+export const OFFICE_SHAPES = {
   desk: (n) => ({
     solid: [
       box(WOOD, [1, 0.07, 0.96], [0, 0.72, 0]),
@@ -86,6 +87,27 @@ const SHAPES = {
     ],
     glow: [],
   }),
+  floorLamp: () => ({
+    solid: [
+      rod(0x3a2f2a, 0.2, 0.05, [0, 0.03, 0]),
+      rod(0xb08a48, 0.03, 1.5, [0, 0.8, 0]),
+      rod(0xb08a48, 0.25, 0.03, [0, 1.47, 0]),
+      rod(0xb08a48, 0.2, 0.03, [0, 1.92, 0]),
+    ],
+    glow: [paint(new CylinderGeometry(0.19, 0.27, 0.42, 12), 0xffd08a, [0, 1.7, 0])],
+  }),
+  /** Dark wood, brass and leather, and nothing on it that has been read. */
+  bossDesk: (n) => ({
+    solid: [
+      box(0x4a2c1c, [1, 0.74, 0.9], [0, 0.37, 0]),
+      box(0x6e4227, [1.02, 0.08, 1], [0, 0.77, 0]),
+      box(0x2f5a48, [0.7, 0.012, 0.6], [0, 0.816, 0]),
+      ...[0.16, 0.6].map((y) => box(0xc99a3e, [0.9, 0.025, 0.02], [0, y, 0.455])),
+      ...(n % 2 ? [box(PAPER, [0.26, 0.09, 0.34], [-0.16, 0.86, 0], [0, 0.3, 0])]
+        : [rod(0xc99a3e, 0.09, 0.03, [0.2, 0.83, 0]), rod(0xc99a3e, 0.02, 0.3, [0.2, 0.98, 0])]),
+    ],
+    glow: n % 2 ? [] : [box(0x8effb0, [0.34, 0.1, 0.16], [0.2, 1.15, 0])],
+  }),
   cooler: () => ({
     solid: [
       box(0xe2e6e4, [0.44, 0.9, 0.44], [0, 0.45, 0]),
@@ -97,22 +119,3 @@ const SHAPES = {
     glow: [rod(0x7fd0f0, 0.18, 0.46, [0, 1.16, 0]), ball(0xd8f6ff, 0.05, [0.06, 1.26, 0.14])],
   }),
 };
-
-export const OFFICE_FURNITURE = Object.freeze(Object.keys(SHAPES));
-
-/** The merged shapes of a list of props, as { solid, glow }, each where its prop stands, or null for none. */
-export function furnish(props) {
-  const solid = [];
-  const glow = [];
-  for (const { type, x, z, runs } of props) {
-    const n = Math.floor(x) * 7 + Math.floor(z) * 3;
-    const shape = SHAPES[type](n);
-    for (const [parts, all] of [[shape.solid, solid], [shape.glow, glow]]) {
-      for (const part of parts) {
-        if (runs === 'z') part.rotateY(Math.PI / 2);
-        all.push(part.translate(x, 0, z));
-      }
-    }
-  }
-  return { solid: solid.length ? merged(solid) : null, glow: glow.length ? merged(glow) : null };
-}

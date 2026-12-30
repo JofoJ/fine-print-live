@@ -6,14 +6,14 @@ import { createContestant } from '../../src/game/contestants.js';
 import { Game } from '../../src/game/game.js';
 import { INPUT_CONFIG, InputController } from '../../src/input/input.js';
 
-function makeInput({ bot = false, aimAt, navigatorTarget = {} } = {}) {
+function makeInput({ bot = false, aimAt, isPaused, inMenu, isFighting, navigatorTarget = {} } = {}) {
   const windowTarget = new EventTarget();
   const game = new Game({ seed: 'input' });
   const { intent } = game.addContestant(createContestant({ id: 'c1', body: { applyDerived() {} } }));
   game.localId = 'c1';
   if (bot) game.mode = 'attract';
   const input = new InputController({
-    game, windowTarget, navigatorTarget, botEnabled: () => bot, aimAt,
+    game, windowTarget, navigatorTarget, botEnabled: () => bot, aimAt, isPaused, inMenu, isFighting,
   });
   const press = (code, modifiers = {}) => {
     const event = Object.assign(new Event('keydown', { cancelable: true }), { code, ...modifiers });
@@ -123,16 +123,23 @@ test('before the pointer is seen, an aim set by a play action is left alone', ()
   assert.deepEqual([intent.aimX, intent.aimZ, intent.hasAim], [1, 2, true]);
 });
 
-test('the left button attacks once; other buttons and touches do not', () => {
+test('the left button attacks for as long as it is down; other buttons and touches do not', () => {
   const { intent, input, pointer } = makeInput();
   pointer('pointerdown', { button: 0, clientX: 100, clientY: 100 });
   input.update(1 / 60);
   assert.equal(intent.attackPressed, true);
   assert.deepEqual([intent.moveX, intent.moveZ], [0, 0]);
+  const swings = () => { clearEdges(intent); input.update(1 / 60); return intent.attackPressed; };
+  assert.equal(swings(), true, 'still down');
+  pointer('pointerup', { button: 2 });
+  assert.equal(swings(), true, 'another button is let go');
+  pointer('pointerup', { button: 0 });
+  assert.equal(swings(), false);
 
-  clearEdges(intent);
-  input.update(1 / 60);
-  assert.equal(intent.attackPressed, false);
+  pointer('pointerdown', { button: 0 });
+  assert.equal(swings(), true);
+  pointer('pointermove', { buttons: 0 });
+  assert.equal(swings(), false, 'it was let go outside the window');
 
   pointer('pointerdown', { button: 2 });
   pointer('pointerdown', { button: 0, pointerType: 'touch' });
@@ -140,19 +147,56 @@ test('the left button attacks once; other buttons and touches do not', () => {
   assert.equal(intent.attackPressed, false);
 });
 
-test('J and F attack once per press, as the left button does', () => {
+test('J and F attack for as long as they are down, as the left button does', () => {
   for (const code of ['KeyJ', 'KeyF']) {
-    const { intent, input, press } = makeInput();
+    const { intent, input, press, release } = makeInput();
     assert.equal(press(code).defaultPrevented, true);
-    press(code, { repeat: true });
     input.update(1 / 60);
     assert.equal(intent.attackPressed, true);
     assert.deepEqual([intent.moveX, intent.moveZ], [0, 0]);
+    const swings = () => { clearEdges(intent); input.update(1 / 60); return intent.attackPressed; };
+    assert.equal(swings(), true);
+    release(code);
+    assert.equal(swings(), false);
 
-    clearEdges(intent);
-    input.update(1 / 60);
-    assert.equal(intent.attackPressed, false);
+    // A tap shorter than a step is still a swing, and only one.
+    press(code);
+    release(code);
+    assert.equal(swings(), true);
+    assert.equal(swings(), false);
   }
+});
+
+test('nothing pressed on a paused floor happens when it goes on, but what is still held does', () => {
+  let paused = true;
+  const { intent, input, press, release, pointer } = makeInput({ isPaused: () => paused });
+  for (const code of ['Digit1', 'Space', 'KeyQ', 'KeyJ']) { press(code); release(code); }
+  pointer('pointerdown', { button: 0 });
+  pointer('pointerup', { button: 0 });
+  press('KeyW');
+  press('KeyF');
+  paused = false;
+  input.update(1 / 60);
+  assert.deepEqual(intent, { ...createIntent(), moveX: intent.moveX, moveZ: intent.moveZ, attackPressed: true });
+  assert.ok(intent.moveX < 0);
+});
+
+test('a key whose press a panel kept counts from its first repeat', () => {
+  const { intent, input, press } = makeInput();
+  for (const code of ['KeyW', 'KeyJ', 'Space']) press(code, { repeat: true });
+  input.update(1 / 60);
+  assert.ok(intent.moveX < 0);
+  assert.equal(intent.attackPressed, true);
+  assert.equal(intent.dodgePressed, false, 'a roll is one press');
+});
+
+test('nobody walks on after Cmd: a Mac does not say what was let go under it', () => {
+  const { intent, input, press, release } = makeInput();
+  press('KeyW');
+  press('MetaLeft', { metaKey: true });
+  release('MetaLeft');
+  input.update(1 / 60);
+  assert.deepEqual([intent.moveX, intent.moveZ], [0, 0]);
 });
 
 test('dragging the pointer does not move the contestant', () => {
@@ -235,4 +279,112 @@ test('with no pointer yet, the pad leaves an aim set by a play action alone', ()
   pad.buttons[0].pressed = true;
   input.update(1 / 60);
   assert.deepEqual(aim(), [1, 2, true]);
+});
+
+test('a move key tapped between two steps still turns them, for one step', () => {
+  const { intent, input, press, release } = makeInput();
+  press('KeyA');
+  release('KeyA');
+  input.update(1 / 60);
+  assert.ok(intent.moveX < 0 && intent.moveZ > 0);
+  input.update(1 / 60);
+  assert.deepEqual([intent.moveX, intent.moveZ], [0, 0]);
+});
+
+/** A pad with these buttons down, which the test changes as it goes. */
+function padOf(...down) {
+  const pad = { connected: true, axes: [0, 0], down: new Set(down), get buttons() { return Array.from({ length: 16 }, (_, i) => ({ pressed: this.down.has(i) })); } };
+  return { pad, navigatorTarget: { getGamepads: () => [null, pad] } };
+}
+
+test('K, L, U and I press the four skills as well, and O the gadget', () => {
+  const { intent, input, press } = makeInput();
+  for (const code of ['KeyK', 'KeyI', 'KeyO']) press(code);
+  input.update(1 / 60);
+  assert.deepEqual(intent.skillPressed, [true, false, false, true]);
+  assert.equal(intent.gadgetPressed, true);
+});
+
+test('the shoulders of a pad press the four skills, once for each press', () => {
+  const { pad, navigatorTarget } = padOf(4, 7);
+  const { intent, input } = makeInput({ navigatorTarget });
+  input.update(1 / 60);
+  assert.deepEqual(intent.skillPressed, [true, false, false, true]);
+  clearEdges(intent);
+  pad.down = new Set([4, 5, 7]);
+  input.update(1 / 60);
+  assert.deepEqual(intent.skillPressed, [false, true, false, false]);
+});
+
+test('the D-pad walks on the show and is for the gadget in a season', () => {
+  const { navigatorTarget } = padOf(12);
+  const { intent, input } = makeInput({ navigatorTarget });
+  input.update(1 / 60);
+  assert.ok(intent.moveX < 0 && intent.moveZ < 0);
+  assert.equal(intent.gadgetPressed, false);
+
+  const other = makeInput({ navigatorTarget });
+  other.game.season = {};
+  other.input.update(1 / 60);
+  assert.equal(other.intent.moveX, 0);
+  assert.equal(other.intent.gadgetPressed, true);
+});
+
+test('R asks for the Encore, and so does Y on a pad, but only in a fight of a season', () => {
+  const keys = makeInput();
+  keys.press('KeyR');
+  keys.input.update(1 / 60);
+  assert.equal(keys.intent.encorePressed, true);
+
+  for (const [season, fighting] of [[true, true], [true, false], [false, true]]) {
+    const { navigatorTarget } = padOf(3);
+    const { game, intent, input } = makeInput({ navigatorTarget, isFighting: () => fighting });
+    if (season) game.season = {};
+    input.update(1 / 60);
+    assert.deepEqual([intent.encorePressed, intent.interactPressed], season && fighting ? [true, false] : [false, true], `${season} ${fighting}`);
+  }
+});
+
+test('a pad does nothing in play while a menu is up, nor with what it pressed there until that is let go', () => {
+  const { pad, navigatorTarget } = padOf(0);
+  let menu = true;
+  const { intent, input } = makeInput({ navigatorTarget, inMenu: () => menu });
+  input.update(1 / 60);
+  assert.equal(intent.attackPressed, false);
+  input.leavePad();
+  menu = false;
+  input.update(1 / 60);
+  assert.equal(intent.attackPressed, false, 'the press that shut the menu');
+  pad.down = new Set();
+  input.update(1 / 60);
+  pad.down = new Set([0]);
+  input.update(1 / 60);
+  assert.equal(intent.attackPressed, true);
+});
+
+test('the names of the keys follow what is being played with', () => {
+  const { pad, navigatorTarget } = padOf();
+  const { game, input, press } = makeInput({ navigatorTarget });
+  assert.deepEqual(input.keyNames().skills, ['1', '2', '3', '4']);
+  game.season = {};
+  assert.deepEqual(input.keyNames().skills, ['K', 'L', 'U', 'I']);
+  pad.down = new Set([1]);
+  input.update(1 / 60);
+  assert.deepEqual(input.keyNames().skills, ['LB', 'RB', 'LT', 'RT']);
+  press('KeyW');
+  assert.equal(input.keyNames().interact, 'E');
+});
+
+test('a press on the pad asks for the sound until there is some', () => {
+  const { pad, navigatorTarget } = padOf(0);
+  const { game, input } = makeInput({ navigatorTarget });
+  const asked = [];
+  game.events.on('userGesture', ({ source }) => asked.push(source));
+  input.update(1 / 60);
+  input.update(1 / 60);
+  assert.deepEqual(asked, ['gamepad'], 'once for a button that is held');
+  game.audioEnabled = true;
+  pad.down = new Set([1]);
+  input.update(1 / 60);
+  assert.equal(asked.length, 1);
 });

@@ -7,7 +7,7 @@ test.use({ viewport: { width: 640, height: 360 } });
 test('the floor is the office, and Dot has something to say about it', async ({ page }) => {
   const diag = await openFile(page, { map: 'office' });
   await page.evaluate(() => {
-    // Beside Dot, as src/world/office.js draws it.
+    // Beside Dot, as src/world/floors/orientation.js draws it.
     window.__game.act('testPlaceHero', { x: 9.5, z: 3.5, facing: 0 });
   });
   const speech = page.locator('#speech');

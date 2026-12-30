@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
+import { drawFloorSurfaces } from './floorTextures.js';
 
 // All surface art is generated at boot into canvases and uploaded as textures.
 // Nothing is fetched, and every texture is deterministic for a given build.
@@ -863,6 +864,7 @@ function toTexture(canvas, name, { srgb = true, repeat = true, anisotropy = 2 } 
  * Build every procedural texture. Must run in a browser (uses canvas 2D).
  */
 export function createTextureLibrary({ anisotropy = 2 } = {}) {
+  const surfaces = drawFloorSurfaces();
   const canvases = {
     stoneWall: drawStoneWall(),
     flagstone: drawFlagstone(),
@@ -874,6 +876,7 @@ export function createTextureLibrary({ anisotropy = 2 } = {}) {
     officeWall: drawOfficeWall(),
     carpet: drawCarpet(),
     linoleum: drawLinoleum(),
+    ...surfaces,
     noise: drawNoise(),
     flame: drawFlame(),
     glint: drawGlint(),
@@ -892,7 +895,7 @@ export function createTextureLibrary({ anisotropy = 2 } = {}) {
   };
 
   const textures = {};
-  for (const key of ['stoneWall', 'flagstone', 'wood', 'iron', 'cloth', 'cloakCloth', 'puddle', 'officeWall', 'carpet', 'linoleum']) {
+  for (const key of ['stoneWall', 'flagstone', 'wood', 'iron', 'cloth', 'cloakCloth', 'puddle', 'officeWall', 'carpet', 'linoleum', ...Object.keys(surfaces)]) {
     textures[key] = toTexture(canvases[key], key, { srgb: true, repeat: true, anisotropy });
   }
   for (const [key, canvas] of Object.entries(bumps)) {

@@ -1,0 +1,129 @@
+// What a boss sets moving that hurts to touch: carts round a ring, a line of dancers, a
+// spotlight that hunts. A hazard is one field of several `bodies`, and its `path` says how
+// they move. It ends with its time or with whoever set it going.
+//
+// A contestant it touches is hit, and not again for a second. One with a `dwell` hits only
+// who has been in it for that long.
+
+import { foesOf } from './attacks.js';
+import { canReach, inCircle, pointAhead, travel } from './shapes.js';
+
+const AGAIN_SECONDS = 1;
+/** Seconds after it appears before it can hurt anybody: it is seen first. */
+const WARM_SECONDS = 0.7;
+const CRUMB = 0.1; // The metres between two points of the path a line follows.
+const RAYS = 12;
+
+const facingTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+
+/** How wide a ring round a point may be, up to `wish`, for bodies of this radius to clear the walls all the way round. */
+export function fittingOrbit(collision, centre, wish, radius) {
+  let least = wish;
+  for (let i = 0; i < RAYS; i += 1) {
+    const angle = (i / RAYS) * Math.PI * 2;
+    const { distance } = travel(centre, { x: Math.sin(angle), z: Math.cos(angle) }, wish + radius, { radius: 0.2, collision });
+    least = Math.min(least, distance - radius);
+  }
+  return Math.max(wish * 0.55, least);
+}
+
+/** What a hazard's path adds to its field, from where it starts. `count` is its shape's, or more in a boss's second half. */
+export function layOut({ path, count, orbit, spin }, { x, z, facing, fit, count: asked = count }) {
+  if (path === 'orbit') {
+    const angles = Array.from({ length: asked }, (_, i) => facing + (i * Math.PI * 2) / asked);
+    const bodies = angles.map((angle) => ({ ...pointAhead({ x, z }, angle, fit), facing: angle + Math.sign(spin) * Math.PI / 2 }));
+    return { cx: x, cz: z, orbit: fit ?? orbit, angle: facing, bodies };
+  }
+  if (path === 'train') return { crumbs: [{ x, z }], bodies: Array.from({ length: asked }, () => ({ x, z, facing })) };
+  return { bodies: Array.from({ length: asked }, (_, i) => ({ ...pointAhead({ x, z }, facing + i * Math.PI, i * 3), facing })) };
+}
+
+/** Round and round. */
+function moveOrbit(hazard, dt) {
+  hazard.angle += (hazard.spin * hazard.speed / hazard.orbit) * dt;
+  hazard.bodies.forEach((body, i) => {
+    const angle = hazard.angle + (i * Math.PI * 2) / hazard.bodies.length;
+    Object.assign(body, pointAhead({ x: hazard.cx, z: hazard.cz }, angle, hazard.orbit), {
+      facing: angle + Math.sign(hazard.spin) * Math.PI / 2,
+    });
+  });
+}
+
+/** The first goes after the nearest foe, turning only so fast, and the rest go where it went. */
+function moveTrain(hazard, foes, collision, dt) {
+  const [lead] = hazard.bodies;
+  const foe = foes.reduce((best, other) => (
+    best && Math.hypot(best.x - lead.x, best.z - lead.z) <= Math.hypot(other.x - lead.x, other.z - lead.z) ? best : other), null);
+  const wish = foe ? facingTo(lead, foe) : lead.facing;
+  const off = Math.atan2(Math.sin(wish - lead.facing), Math.cos(wish - lead.facing));
+  const most = hazard.turn * dt;
+  lead.facing += Math.max(-most, Math.min(most, off));
+  const ahead = (facing) => travel(lead, { x: Math.sin(facing), z: Math.cos(facing) }, hazard.speed * dt, {
+    radius: hazard.radius * 0.7, collision,
+  });
+  let step = ahead(lead.facing);
+  // At a wall it turns along it, to the side its foe is on.
+  for (let i = 0; i < 8 && step.blocked; i += 1) {
+    lead.facing += (off >= 0 ? 1 : -1) * 0.4;
+    step = ahead(lead.facing);
+  }
+  Object.assign(lead, { x: step.x, z: step.z });
+  const last = hazard.crumbs[0];
+  if (Math.hypot(lead.x - last.x, lead.z - last.z) >= CRUMB) hazard.crumbs.unshift({ x: lead.x, z: lead.z });
+  const apart = Math.round(hazard.spacing / CRUMB);
+  hazard.crumbs.length = Math.min(hazard.crumbs.length, apart * hazard.bodies.length + 1);
+  hazard.bodies.slice(1).forEach((body, i) => {
+    const spot = hazard.crumbs[Math.min(hazard.crumbs.length - 1, (i + 1) * apart)];
+    if (Math.hypot(spot.x - body.x, spot.z - body.z) > 1e-3) body.facing = facingTo(body, spot);
+    Object.assign(body, spot);
+  });
+}
+
+/** Each goes straight for a foe of its own, or the same one if there are not enough. */
+function moveHunt(hazard, foes, dt) {
+  if (foes.length === 0) return;
+  hazard.bodies.forEach((body, i) => {
+    const foe = foes[i % foes.length];
+    // The second of two on one foe goes for where it is about to be.
+    const lead = i >= foes.length ? 0.7 : 0;
+    const mark = { x: foe.x + (foe.vx ?? 0) * lead, z: foe.z + (foe.vz ?? 0) * lead };
+    const gap = Math.hypot(mark.x - body.x, mark.z - body.z);
+    const share = gap > 0 ? Math.min(1, (hazard.speed * dt) / gap) : 0;
+    body.x += (mark.x - body.x) * share;
+    body.z += (mark.z - body.z) * share;
+  });
+}
+
+/** Whoever is hit this step, as { target, body }. */
+function touched(hazard, foes, collision, dt) {
+  const met = [];
+  for (const foe of foes) {
+    const body = hazard.bodies.find((each) => inCircle(each, hazard.radius, foe)
+      && (hazard.path === 'hunt' || canReach(collision, each, foe)));
+    hazard.struck[foe.id] = Math.max(0, (hazard.struck[foe.id] ?? 0) - dt);
+    if (hazard.dwell > 0) {
+      hazard.dwelt[foe.id] = Math.max(0, (hazard.dwelt[foe.id] ?? 0) + (body ? dt : -dt * 2));
+      if (hazard.dwelt[foe.id] < hazard.dwell) continue;
+      hazard.dwelt[foe.id] = 0;
+    }
+    if (!body || hazard.struck[foe.id] > 0) continue;
+    hazard.struck[foe.id] = AGAIN_SECONDS;
+    met.push({ target: foe, body });
+  }
+  return met;
+}
+
+/** One step of a hazard. Returns whom it hits, and from which of its bodies. */
+export function stepHazard(hazard, { combat, collision }, dt) {
+  hazard.time += dt;
+  const foes = foesOf(combat, hazard.side);
+  if (hazard.path === 'orbit') moveOrbit(hazard, dt);
+  else if (hazard.path === 'train') moveTrain(hazard, foes, collision, dt);
+  else moveHunt(hazard, foes, dt);
+  return hazard.time < WARM_SECONDS ? [] : touched(hazard, foes, collision, dt);
+}
+
+/** Whether a hazard is over: its time is up, or who set it going is dead or gone. */
+export function hazardIsOver(hazard, combat) {
+  return hazard.time >= hazard.life || !combat.byId(hazard.sourceId)?.alive;
+}

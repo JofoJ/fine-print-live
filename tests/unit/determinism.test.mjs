@@ -19,11 +19,15 @@ function drive(sim, tick) {
   i.restorativePressed = tick % 211 === 0;
 }
 
-/** Play a minute out. `seen` counts the rooms fought in and the deaths. */
-function run(seed, { ai = false, contestant = null } = {}) {
+/**
+ * Play a minute out. `seen` counts the rooms fought in and the deaths. `inRoom` starts
+ * inside the first room with monsters, as the scripted walk seldom finds a door.
+ */
+function run(seed, { ai = false, contestant = null, inRoom = false } = {}) {
   const sim = createSim({ seed, ai, contestant });
-  const seen = { roomLive: 0, roomCleared: 0, contestantDied: 0, runStarted: 0 };
+  const seen = { roomLive: 0, roomCleared: 0, contestantDied: 0, contestantsWoke: 0 };
   for (const name of Object.keys(seen)) sim.game.events.on(name, () => { seen[name] += 1; });
+  if (inRoom) enterRoom(sim, sim.rooms.rooms.find(({ state }) => state === 'unseen').id);
   const hashes = [];
   for (let tick = 1; tick <= 3600; tick += 1) {
     if (!ai) drive(sim, tick);
@@ -127,7 +131,7 @@ function livingMonsters(sim) {
 function runHunt({
   loadout = ['hot_coffee', 'cheap_shot', 'extension_cord', 'cleave_allegedly'], ticks = HUNT_TICKS, reach = null,
 } = {}) {
-  const sim = createSim({ seed: 'hunt-9' });
+  const sim = createSim({ seed: 'hunt-12' });
   const { game } = sim;
   const { body } = game.local();
   withLoadout(sim, loadout);
@@ -254,11 +258,11 @@ function notPlain(value, path = 'snapshot') {
 }
 
 test('the same seed and inputs give the same state', () => {
-  // Between them, a room is cleared, and the contestant dies and restarts.
-  const total = { roomCleared: 0, contestantDied: 0, runStarted: 0 };
-  for (const seed of ['det-11', 'det-29']) {
-    const first = run(seed);
-    assert.deepEqual(run(seed), first, seed);
+  // Between them, a room is cleared, and the contestant dies and wakes.
+  const total = { roomCleared: 0, contestantDied: 0, contestantsWoke: 0 };
+  for (const [seed, how] of [['det-11', { inRoom: true }], ['det-5', { inRoom: true }], ['det-4', { ai: true }]]) {
+    const first = run(seed, how);
+    assert.deepEqual(run(seed, how), first, seed);
     for (const name of Object.keys(total)) total[name] += first.seen[name];
   }
   for (const [name, count] of Object.entries(total)) assert.ok(count >= 1, `no ${name}`);
@@ -283,7 +287,9 @@ test('the bot is deterministic too', () => {
 
 test('every skill, their combos and ten changes of loadout are deterministic', () => {
   const { hashes, seen } = runSkills();
-  assert.deepEqual([...seen.cast].sort(), Object.keys(SKILLS).sort());
+  // The other classes' are in classes.test.mjs.
+  const scripted = Object.values(SKILLS).filter(({ cls }) => cls === null || cls === 'electrician').map(({ id }) => id);
+  assert.deepEqual([...seen.cast].sort(), scripted.sort());
   assert.equal(seen.cast.size, 35);
   assert.ok(seen.combos.size >= 3, `combos: ${[...seen.combos]}`);
   assert.equal(seen.counts.loadoutChanged, 10);
@@ -450,11 +456,10 @@ test('the hash notices the state of the other systems', () => {
   });
 });
 
-test('the hash ignores what the HUD, audio and camera write', () => {
+test('the hash ignores what the HUD and audio write', () => {
   const sim = createSim({ seed: 'det-a' });
   const before = hashSim(sim);
   sim.game.lastToast = 'Hello';
   sim.game.audioEnabled = true;
-  sim.combat.shake = 0.4;
   assert.equal(hashSim(sim), before);
 });

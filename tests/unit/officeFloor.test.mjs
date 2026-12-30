@@ -73,7 +73,7 @@ test('a crate in a sealed room stays shut until the room is cleared, then pays w
   sim.floor.interactables.openRoom(room.id);
   interactAt(sim, crate.x + 1.1, crate.z);
   assert.equal(crate.opened, true);
-  assert.equal(sim.pickups.coins.reduce((sum, { value }) => sum + value, 0) + sim.game.gold, 15);
+  assert.equal(sim.pickups.coins.reduce((sum, { value }) => sum + value, 0) + local(sim).sheet.gold, 15);
 });
 
 test('the lobby crate opens at once, and holds a healing potion', () => {
@@ -81,7 +81,7 @@ test('the lobby crate opens at once, and holds a healing potion', () => {
   const crate = sim.floor.interactables.chests.find(({ roomId }) => roomId === sim.floor.dungeon.startRoomId);
   interactAt(sim, crate.x - 1.1, crate.z);
   assert.equal(crate.opened, true);
-  assert.equal(sim.pickups.potions.length + local(sim).body.potions, 1);
+  assert.equal(sim.pickups.items.filter(({ itemId }) => itemId === 'healing_potion').length + (local(sim).sheet.items.healing_potion ?? 0), 1);
 });
 
 test('the hazards of the office cut', () => {

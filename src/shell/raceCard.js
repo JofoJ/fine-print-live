@@ -5,8 +5,6 @@ import { newSheet } from '../game/sheet.js';
 import { SKILLS } from '../game/skills.js';
 import { STAT_NAMES } from '../game/stats.js';
 
-export const PENDING_LINE = 'Benefit pending. The Show will advise when it takes effect.';
-
 // Clause, on the pick.
 const CLAUSES = {
   human: (race) => `${race}: an informed choice, assuming someone informed you.`,
@@ -14,6 +12,15 @@ const CLAUSES = {
   gargoyle: (race) => `The file now reads ${race}. The file does not take corrections lightly.`,
   mothfolk: (race) => `Ah, ${race}. The insurance premium has been adjusted accordingly.`,
   bog_goblin: (race) => `${race}. Noted, filed, and held against you.`,
+};
+
+// What a race is like to play, for somebody who reads one line.
+const GISTS = {
+  human: 'A bit of everything. Learns faster.',
+  mallrat: 'Quick hands. Steals, and pays less.',
+  gargoyle: 'Slow, hard to move, harder to kill.',
+  mothfolk: 'Strong magic, long dodge. Burns.',
+  bog_goblin: 'Heals on every kill. Poison-proof.',
 };
 
 /** The changed stats, largest change first. The sort is stable, so ties keep the stats' order. */
@@ -33,11 +40,11 @@ export function raceCard(raceId) {
   const skillId = newSheet(raceId).loadout[2];
   return {
     name,
+    gist: GISTS[raceId],
     text,
     statLine: statLine(stats),
     perkName: perk.name,
     perkText: perk.text,
-    pending: perk.pending ? PENDING_LINE : null,
     skillName: skillId ? SKILLS[skillId].name : null,
     clause: CLAUSES[raceId](name),
   };

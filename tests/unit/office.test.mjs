@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { MONSTERS, ITEMS } from '../../src/game/content/index.js';
 import { createSim } from '../../src/game/sim.js';
 import { activeRoomsAt, corridorAtWorld, roomAtWorld, summarizeDungeon } from '../../src/world/dungeon.js';
-import { buildOffice } from '../../src/world/office.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 
-const office = buildOffice({ seed: 'office' });
+const office = FLOORS[1].build({ seed: 'office' });
 const named = (name) => office.rooms.find((room) => room.name === name);
 
 const EXPECTED = {
@@ -115,11 +115,11 @@ test('monsters stand clear of doors, hazards and furniture, at posts the seed pi
   assert.deepEqual(posts('a').map(([kind]) => kind), posts('b').map(([kind]) => kind));
 });
 
-test('a crate holds what the main game puts in it, and every item is in the content', () => {
+test('every crate holds gold and items that Live can use', () => {
   const crates = [...office.plans.values()].flatMap(({ chestSlots }) => chestSlots);
   for (const { loot } of crates) {
     assert.ok(loot.gold > 0);
-    for (const id of Object.keys(loot.items)) assert.ok(ITEMS[id], id);
+    for (const id of Object.keys(loot.items)) assert.ok(ITEMS[id]?.live, id);
   }
-  assert.ok(crates.some(({ loot }) => loot.items.toner_cartridge === 1));
+  assert.ok(crates.length >= 4);
 });

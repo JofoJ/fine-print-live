@@ -466,6 +466,57 @@ export class NavGrid {
     };
   }
 
+  /** Add to `cells` a cell that can be walked and every one that can be walked to from it. */
+  #joinedTo(cell, cells) {
+    const queue = [cell];
+    cells.add(cell);
+    for (const at of queue) {
+      for (const [dx, dz] of CARDINALS) {
+        const [ix, iz] = [(at % this.cols) + dx, Math.floor(at / this.cols) + dz];
+        if ((dx !== 0 && dz !== 0) || this.isBlocked(ix, iz) || cells.has(this.index(ix, iz))) continue;
+        cells.add(this.index(ix, iz));
+        queue.push(this.index(ix, iz));
+      }
+    }
+  }
+
+  /**
+   * A path for a body of `radius` that stands where no path leads on: the grid is coarse, and takes
+   * a gap to be shut that a body still fits through. This looks for the way out in finer steps, up
+   * to `reach` metres off, as far as the first cell that `goal` can be reached from. Null without one.
+   */
+  pathOutOf(start, goal, radius, { reach = 5, stride = 0.25 } = {}) {
+    const size = Math.ceil(reach / stride);
+    const pointAt = ([ix, iz]) => ({ x: start.x + ix * stride, z: start.z + iz * stride });
+    const from = new Map([['0,0', null]]); // each step reached -> the one before it
+    const tried = new Set(); // cells that no path leads to `goal` from, and every cell joined to them
+    const queue = [[0, 0]];
+    for (const step of queue) {
+      const here = pointAt(step);
+      const { ix, iz } = this.worldToCell(here.x, here.z);
+      const cell = this.index(ix, iz);
+      if (!this.isBlocked(ix, iz) && !tried.has(cell)) {
+        const path = this.findPath(here, goal);
+        if (path.reached) {
+          const steps = [];
+          for (let at = step; at; at = from.get(at.join())) steps.unshift(pointAt(at));
+          return { ...path, points: [...steps, ...path.points] };
+        }
+        this.#joinedTo(cell, tried);
+      }
+      for (const [dx, dz] of CARDINALS) {
+        const next = [step[0] + dx, step[1] + dz];
+        const { x, z } = pointAt(next);
+        if (from.has(next.join()) || Math.max(...next.map(Math.abs)) > size) continue;
+        const between = { x: (here.x + x) / 2, z: (here.z + z) / 2 };
+        if (![between, { x, z }].every((point) => this.collision.isFree(point.x, point.z, radius))) continue;
+        from.set(next.join(), step);
+        queue.push(next);
+      }
+    }
+    return null;
+  }
+
   getInfo() {
     let blockedCells = 0;
     let hazardCells = 0;

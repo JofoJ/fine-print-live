@@ -1,8 +1,9 @@
-// Weapons in Live. LIVE_GEAR holds the two that belong to Live, as whole records
-// in the copied records' shape; their `attack` names only a damage type.
+// LIVE_GEAR holds the gear that belongs to Live, as whole records in the copied records'
+// shape: two weapons, whose `attack` names only a damage type, and what Floor 1 has to wear.
 // WEAPON_ATTACKS adds to every weapon, by id, what the main game has no word
 // for: how it swings (kind), the stat it may use besides Brawn, and its damage
-// power against bare hands' 1. A weapon with no entry is not live.
+// power against bare hands' 1. `pace` multiplies how long its swings take, beyond what
+// its kind does. A weapon with no entry is not live.
 
 export const LIVE_GEAR = {
   brass_knuckles: {
@@ -27,13 +28,77 @@ export const LIVE_GEAR = {
     attack: { type: 'fire' },
     stats: { brawn: 1 },
   },
+  hood_of_mystery: {
+    id: 'hood_of_mystery',
+    name: 'Hood of Slight Mystery',
+    text: 'Hides your identity from anyone who has not already watched the show. Everyone has watched the show.',
+    kind: 'head',
+    rarity: 'common',
+    floor: 1,
+    price: 30,
+    stats: { reflex: 1, charm: 1 },
+  },
+  secondhand_cloak: {
+    id: 'secondhand_cloak',
+    name: 'Cloak, Partly Invisible',
+    text: 'The hem has vanished, as advertised. The remainder is awaiting a second spell.',
+    kind: 'body',
+    rarity: 'common',
+    floor: 1,
+    price: 35,
+    stats: { reflex: 1 },
+    hp: 10,
+  },
+  marching_boots: {
+    id: 'marching_boots',
+    name: 'Three-League Boots',
+    text: 'Sold as a set of seven. The other four leagues are available to subscribers.',
+    kind: 'feet',
+    rarity: 'common',
+    floor: 1,
+    price: 30,
+    stats: { reflex: 1, brawn: 1 },
+  },
+  psychic_circlet: {
+    id: 'psychic_circlet',
+    name: 'Circlet, Semi-Psychic',
+    text: 'Hears the first half of every thought. The second half is usually the important one.',
+    kind: 'head',
+    rarity: 'uncommon',
+    floor: 1,
+    price: 90,
+    stats: { smarts: 2 },
+    mp: 6,
+  },
+  force_vest: {
+    id: 'force_vest',
+    name: 'Force Vest, One Bar Left',
+    text: 'Projects a full field for as long as the battery lasts. The battery has been told about you.',
+    kind: 'body',
+    rarity: 'uncommon',
+    floor: 1,
+    price: 90,
+    stats: { grit: 1 },
+    hp: 15,
+  },
+  hover_slippers: {
+    id: 'hover_slippers',
+    name: 'Hover Slippers, Low',
+    text: 'You will float a hair above the ground. The ground considers this a technicality.',
+    kind: 'feet',
+    rarity: 'uncommon',
+    floor: 1,
+    price: 90,
+    stats: { reflex: 2 },
+    sp: 6,
+  },
 };
 
 // The kinds: fists, blade, heavy, spear, ranged.
 export const WEAPON_ATTACKS = {
   brass_knuckles: { kind: 'fists', stat: 'brawn', power: 1.15 },
   preheated_gauntlets: { kind: 'fists', stat: 'brawn', power: 1.25 },
-  dull_dagger: { kind: 'blade', stat: 'brawn', power: 1.15 },
+  dull_dagger: { kind: 'blade', stat: 'brawn', power: 1.02, pace: 0.85 },
   starter_club: { kind: 'heavy', stat: 'brawn', power: 1.7 },
   tide_staff: { kind: 'spear', stat: 'brawn', power: 1.25 },
   stun_baton: { kind: 'blade', stat: 'smarts', power: 1.25 },

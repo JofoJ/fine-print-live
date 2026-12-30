@@ -33,6 +33,7 @@ export class RenderPipeline {
       powerPreference: 'high-performance',
     });
     this.renderer.autoClear = true;
+    this.renderer.localClippingEnabled = true; // for roomEdges.js
     this.renderer.info.autoReset = false;
     this.renderer.setPixelRatio(1);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -127,6 +128,28 @@ export class RenderPipeline {
     }
 
     return this.getInfo();
+  }
+
+  /** Ask for the shaders the scene needs as it stands, without waiting for them. */
+  warm() {
+    this.renderer.setRenderTarget(this.sceneTarget); // what is drawn to is part of a shader
+    this.renderer.compile(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+  }
+
+  /** Draw the scene once where nobody sees it: some of a shader is only made as it is first drawn with. */
+  drawUnseen() {
+    this.renderer.setRenderTarget(this.sceneTarget);
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+  }
+
+  /** The same for what is thrown in a fight, whose material is made as it is thrown. */
+  warmForAFight() {
+    this.thrown ??= new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ flatShading: true }));
+    this.renderer.setRenderTarget(this.sceneTarget);
+    this.renderer.compile(this.thrown, this.camera, this.scene);
+    this.renderer.setRenderTarget(null);
   }
 
   render(time = 0) {

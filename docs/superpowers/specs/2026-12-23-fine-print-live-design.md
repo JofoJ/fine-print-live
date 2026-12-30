@@ -221,7 +221,7 @@ shop sells two upgrades to the lantern, which only show in the dark.
 |---|---|
 | Move | WASD, relative to the screen |
 | Aim | None. A swing or a cast goes the way the contestant faces. |
-| Basic attack (3-hit combo) | J, F or the left mouse button |
+| Basic attack (3-hit combo) | J, F or the left mouse button. Held down, it keeps swinging |
 | Dodge roll | Space |
 | Skills | 1, 2, 3, 4 |
 | Belt: restorative | Q |
@@ -281,7 +281,7 @@ order of priority. Names and multipliers are Fine Print's.
 
 | Combo | Damage | On | Result |
 |---|---|---|---|
-| Conducted | shock | Soaked | ×1.5, and half of it jumps to every other Soaked target within 3 m |
+| Conducted | shock | Soaked | ×1.5, and half of it jumps to every other Soaked target within 3 m that is not on the attacker's side |
 | Steamed | fire | Soaked | ×0.75, ends Soaked, does not set Burning |
 | Flare-Up | fire | Poisoned | ×1.4, ends Poisoned |
 | Reopened | sharp | Bleeding | ×1.3 |

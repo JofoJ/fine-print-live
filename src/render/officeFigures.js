@@ -9,7 +9,7 @@ const PAPER = 0xf4eedd;
 const INK = 0x2a2d38;
 
 /** Somebody who works here, from the shoes up. Their right arm is left out, for `arm` to be. */
-function worker({ skin, hair, top, legs, tie = null, wide = 1, tall = 1 }) {
+export function worker({ skin, hair, top, legs, tie = null, wide = 1, tall = 1 }) {
   const at = (x, y, z) => [x * wide, y * tall, z];
   return [
     ...[-0.1, 0.1].flatMap((x) => [
@@ -25,14 +25,14 @@ function worker({ skin, hair, top, legs, tie = null, wide = 1, tall = 1 }) {
   ];
 }
 
-const eyes = (color, y, z, apart = 0.065, size = 0.028) => [-apart, apart].map((x) => ball(color, size, [x, y, z]));
+export const eyes = (color, y, z, apart = 0.065, size = 0.028) => [-apart, apart].map((x) => ball(color, size, [x, y, z]));
 /** An arm that hangs from its shoulder, with whatever is in the hand. */
-const arm = (at, sleeve, skin, held = [], length = 0.48) => ({
+export const arm = (at, sleeve, skin, held = [], length = 0.48) => ({
   at,
   solid: [box(sleeve, [0.12, length, 0.14], [0, -length / 2, 0]), ball(skin, 0.07, [0, -length - 0.03, 0]), ...held],
 });
 
-const FIGURES = {
+export const OFFICE_FIGURES = {
   intern: () => ({
     solid: [
       ...worker({ skin: 0xe2b48c, hair: 0x7a4a26, top: 0xe8ecef, legs: 0x5a6272, tall: 0.92 }),
@@ -43,6 +43,30 @@ const FIGURES = {
     arm: arm([0.29, 1.02, 0], 0xe8ecef, 0xe2b48c, [
       box(PAPER, [0.26, 0.02, 0.34], [0, -0.52, 0.14]), box(0xd8d0bc, [0.26, 0.02, 0.34], [0.01, -0.49, 0.14], [0, 0.15, 0]),
     ]),
+  }),
+  courier: () => ({
+    solid: [
+      ...worker({ skin: 0xc98f62, hair: 0x2a2320, top: 0x3f7fb0, legs: 0x2f3a4a, tall: 0.92 }),
+      box(0x3f7fb0, [0.34, 0.08, 0.36], [0, 1.42, 0.02]), box(0x2c5c80, [0.3, 0.03, 0.18], [0, 1.39, 0.24]),
+      box(0xb9824a, [0.5, 0.42, 0.34], [0, 0.98, -0.3]), box(0xe6cf9a, [0.52, 0.06, 0.36], [0, 0.98, -0.3]),
+    ],
+    glow: [box(0xffc23a, [0.16, 0.16, 0.02], [0, 0.98, -0.48]), ...eyes(0xffe28a, 1.23, 0.16)],
+    arm: arm([0.29, 1.02, 0], 0x3f7fb0, 0xc98f62, [box(PAPER, [0.24, 0.03, 0.3], [0, -0.52, 0.12])]),
+  }),
+  perseverance: () => ({
+    solid: [
+      box(0xc9a24a, [1.12, 1.5, 0.1], [0, 1.08, 0]),
+      box(0xd9702f, [0.92, 0.92, 0.03], [0, 1.28, 0.05]),
+      cone(0x3a2c3a, 0.4, 0.62, [0, 1.12, 0.06], [0, 0, 0]),
+      ball(0xffe7a8, 0.12, [0.24, 1.58, 0.05], [1, 1, 0.3]),
+      box(0x15161c, [0.92, 0.32, 0.03], [0, 0.6, 0.05]),
+      ...[-0.36, 0.36].map((x) => box(0x8a6c2c, [0.08, 0.54, 0.44], [x, 0.24, -0.08], [0.25, 0, 0])),
+    ],
+    glow: [
+      box(0x8fe08a, [0.72, 0.06, 0.01], [0, 0.67, 0.072]), box(0x8fe08a, [0.5, 0.03, 0.01], [0, 0.56, 0.072]),
+      ...[-0.54, 0.54].map((x) => box(0x8fe08a, [0.03, 1.44, 0.03], [x, 1.08, 0.06])),
+      ...eyes(0x8fe08a, 1.3, 0.1, 0.17, 0.07),
+    ],
   }),
   poster: () => ({
     solid: [
@@ -272,16 +296,17 @@ const FIGURES = {
   }),
 };
 
-export const FIGURE_NAMES = Object.freeze(Object.keys(FIGURES));
-
-/** A figure with its shapes merged: { solid, glow, arm: { at, solid } | null, hovers, spins }. */
-export function buildFigure(name) {
-  const { solid, glow, arm: limb = null, hovers = false, spins = false } = FIGURES[name]();
+/** A figure with its shapes merged: { solid, glow, arm: { at, solid } | null, folded, hovers, spins, rocks }. */
+export function buildFrom({ solid, glow, arm: limb = null, folded = null, hovers = false, spins = false, rocks = false }) {
   return {
     solid: merged(solid),
     glow: glow.length ? merged(glow) : null,
     arm: limb && { at: limb.at, solid: merged(limb.solid) },
+    folded: folded && merged(folded),
     hovers,
     spins,
+    rocks,
   };
 }
+
+export const buildFigure = (name) => buildFrom(OFFICE_FIGURES[name]());

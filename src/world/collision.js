@@ -50,6 +50,7 @@ function normalizeCollider(collider) {
       z: collider.z,
       halfX,
       halfZ,
+      reach: Math.hypot(halfX, halfZ),
       rotation: Number.isFinite(collider.rotation) ? collider.rotation : 0,
       tag: collider.tag ?? null,
       stops: normalizeStops(collider.stops),
@@ -60,10 +61,13 @@ function normalizeCollider(collider) {
 
 /** Resolve a circle against one box collider. Returns null when separated. */
 export function circleVsBox(x, z, radius, box) {
-  const cos = Math.cos(box.rotation ?? 0);
-  const sin = Math.sin(box.rotation ?? 0);
   const dx = x - box.x;
   const dz = z - box.z;
+  // Most boxes of a floor are nowhere near: those are told from their corners' reach alone.
+  const near = box.reach + radius + 1e-6; // Not a number for a box that was never added to a world.
+  if (Math.abs(dx) > near || Math.abs(dz) > near) return null;
+  const cos = Math.cos(box.rotation ?? 0);
+  const sin = Math.sin(box.rotation ?? 0);
   const localX = dx * cos - dz * sin;
   const localZ = dx * sin + dz * cos;
 
@@ -317,6 +321,28 @@ export class CollisionWorld {
     }
 
     return { x: px, z: pz, contacts };
+  }
+
+  /** How deep a circle at (x, z) is in whatever it is deepest in, or 0. */
+  #deepest(x, z, radius, as) {
+    let deepest = 0;
+    for (const collider of this.colliders) {
+      if (isSolidTo(collider, as)) deepest = Math.max(deepest, overlapOf(x, z, radius, collider)?.depth ?? 0);
+    }
+    return deepest;
+  }
+
+  /**
+   * As resolveCircle, for one that goes from one place to another. In a gap too narrow for it the pushes
+   * never settle, and can end inside what they push from: it then stays where it was, unless that is worse.
+   */
+  moveCircle(from, to, radius, options = {}) {
+    const resolved = this.resolveCircle(to.x, to.z, radius, options);
+    if (resolved.contacts.length < (options.maxIterations ?? 5)) return resolved;
+    const { as = null } = options;
+    const depth = this.#deepest(resolved.x, resolved.z, radius, as);
+    if (depth <= this.#deepest(from.x, from.z, radius, as) + TOUCHING) return resolved;
+    return { x: from.x, z: from.z, contacts: resolved.contacts };
   }
 
   /**

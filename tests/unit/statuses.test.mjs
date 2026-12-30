@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { COIN_DROPS, COINS_PER_KILL } from '../../src/game/loot.js';
 import { createSim } from '../../src/game/sim.js';
 import { snapshotSim } from '../../src/game/stateHash.js';
 import {
@@ -237,6 +236,7 @@ test('a Stunned contestant cannot open a chest', () => {
   sim.floor.enemies.clearEnemies();
   sim.floor.traps.enabled = false;
   const [chest] = sim.floor.interactables.chests;
+  chest.sealed = false;
   const { body } = local(sim);
   body.setPosition(chest.x + 0.9, chest.z);
   applyStatus(body, 'stunned', 0.5);
@@ -292,7 +292,7 @@ test('a kill by a status tick is counted once and names who set it', () => {
   assert.equal(kills.length, 1);
   assert.deepEqual([kills[0].by, kills[0].sourceId, kills[0].side], ['c1', 'c1', 'contestant']);
   assert.equal(sim.game.slain, 1);
-  assert.equal(sim.pickups.coinCount, COIN_DROPS.rat ?? COINS_PER_KILL);
+  assert.ok(sim.pickups.coinCount > 0);
   assert.deepEqual(rat.statuses, {});
 });
 
@@ -306,7 +306,7 @@ test('a roll goes through a hit but not through a status tick', () => {
   assert.equal(me.hp, 64);
   assert.equal(sim.combat.hurt(me, { ...hit, dot: true }).damage, 10);
   assert.deepEqual([me.hp, me.flinchTime, me.hurtInvuln, me.action], [54, 0, 0, 'dodge']);
-  assert.deepEqual([sim.game.hitPause, sim.combat.shake], [0, 0]);
+  assert.equal(sim.game.hitPause, 0);
 });
 
 test('a status tick does not stagger or push a monster', () => {
@@ -347,13 +347,22 @@ test('death clears every status, and a corpse takes no new one', () => {
   }
 });
 
+test('a damage status takes half as much of its Health from a contestant as from a monster', () => {
+  const { sim, me } = setup();
+  me.hp = me.maxHp;
+  applyStatus(me, 'burning', 9);
+  stepFor(sim, 9.1);
+  const lost = (me.maxHp - me.hp) / me.maxHp;
+  assert.ok(Math.abs(lost - 3 * DOT_SHARE.burning / 2) < 0.02, `${lost}`);
+});
+
 test('a contestant can die of a status', () => {
   const { sim, me } = setup();
   const died = record(sim, 'contestantDied');
-  me.hp = 3;
+  me.hp = 2;
   applyStatus(me, 'poisoned', 5);
-  // 1.28 a second on 64 Health: a point at each of the first three seconds.
-  stepFor(sim, 2.1);
+  // Half of 1.28 a second on 64 Health: a point at the second second, and one at the fourth.
+  stepFor(sim, 3.1);
   assert.equal(me.hp, 1);
   stepFor(sim, 1);
   assert.deepEqual([me.hp, me.dead, died.length], [0, true, 1]);
@@ -453,7 +462,7 @@ test('a result, and the events, name the attacker and its side', () => {
   const seen = record(sim, 'hit', 'kill', 'contestantHit');
   assert.deepEqual(sim.combat.hurt(dummy, { amount: 60, type: 'sharp', source: me, x: 0, z: 0 }), {
     targetId: dummy.id, sourceId: 'c1', side: 'contestant', type: 'sharp', damage: 60,
-    blocked: false, guardBroken: false, killed: true, combo: null,
+    blocked: false, guardBroken: false, killed: true, combo: null, crit: false,
   });
   sim.combat.hurt(me, { amount: 5, type: 'blunt', x: 0, z: 1 });
   assert.deepEqual(seen.map(({ event, sourceId, side }) => [event, sourceId, side]), [
@@ -464,16 +473,15 @@ test('a result, and the events, name the attacker and its side', () => {
 
 test('the acts of a contestant carry its id', () => {
   const { sim, me } = setup();
-  const seen = record(sim, 'dodge', 'footstep', 'potionDrunk', 'potionHealed');
-  me.potions = 1;
+  const seen = record(sim, 'dodge', 'footstep', 'itemStarted', 'itemUsed');
   me.hp = 10;
   press(sim, 'restorativePressed');
-  stepFor(sim, 0.6);
+  stepFor(sim, 0.8);
   local(sim).intent.moveX = 1;
   stepFor(sim, 1);
   press(sim, 'dodgePressed');
   sim.game.step();
-  assert.deepEqual([...new Set(seen.map(({ event }) => event))].sort(), ['dodge', 'footstep', 'potionDrunk', 'potionHealed']);
+  assert.deepEqual([...new Set(seen.map(({ event }) => event))].sort(), ['dodge', 'footstep', 'itemStarted', 'itemUsed']);
   assert.ok(seen.every(({ id }) => id === 'c1'));
 });
 

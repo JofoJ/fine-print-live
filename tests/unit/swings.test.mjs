@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { GEAR } from '../../src/game/content/index.js';
 import { ATTACK_ID, derive } from '../../src/game/derive.js';
 import { newSheet, pointsEarned, sheetAtLevel } from '../../src/game/sheet.js';
-import { BARE_SWINGS, SWING_POWERS, swingsFor } from '../../src/game/swings.js';
+import { ATTACK_MP_PER_SECOND, BARE_SWINGS, SWING_POWERS, swingsFor } from '../../src/game/swings.js';
 
 const swingsOfKind = (kind) => swingsFor({ kind, type: 'blunt', stat: 'brawn', power: 1 });
 const TIMES = ['windup', 'active', 'recovery'];
@@ -48,6 +48,7 @@ test('a swing is an attack record', () => {
     effects: [
       { kind: 'damage', type: 'shock', power: 1.5, stat: 'smarts' },
       { kind: 'knockback', force: 4.4 },
+      { kind: 'restore', to: 'self', quiet: true, mp: Number((ATTACK_MP_PER_SECOND * 0.53).toFixed(4)) },
     ],
     hits: 'foes',
     heavy: true,
@@ -63,7 +64,7 @@ test('the other kinds, against the blade', () => {
   const blade = swingsOfKind('blade');
   const rows = {
     fists: { time: 0.9, range: [1.25, 1.25, 1.25], arc: 1, knockback: 0.7, lunge: 1 },
-    heavy: { time: 1.4, range: [1.65, 1.65, 1.85], arc: 1.25, knockback: 1.6, lunge: 1 },
+    heavy: { time: 1.4, range: [1.65, 1.65, 1.85], arc: 1.25, knockback: 1.6, lunge: 1, weight: 1.4 },
     spear: { time: 1.1, range: [2.2, 2.2, 2.4], arc: 0.45, knockback: 1, lunge: 1 },
     ranged: { time: 1.1, knockback: 0.5, lunge: 0 },
   };
@@ -81,9 +82,19 @@ test('the other kinds, against the blade', () => {
       }
       near(force(record), force(base) * row.knockback, `knockback, ${label}`);
       near(record.lunge, base.lunge * row.lunge, `lunge, ${label}`);
-      for (const key of ['heavy', 'hitPause', 'shake']) assert.equal(record[key], base[key], `${key}, ${label}`);
+      assert.equal(record.heavy, base.heavy, label);
+      for (const key of ['hitPause', 'shake']) near(record[key], base[key] * (row.weight ?? 1), `${key}, ${label}`);
     }
     assert.deepEqual(swings.map((record) => record.heavy), [false, false, true], kind);
+  }
+});
+
+test('every kind of weapon gives back the same MP a second', () => {
+  for (const kind of ['fists', 'blade', 'heavy', 'spear', 'ranged']) {
+    const swings = swingsOfKind(kind);
+    const seconds = swings.reduce((sum, swing) => sum + swing.windup + swing.active + swing.recovery, 0);
+    const mp = swings.reduce((sum, swing) => sum + swing.effects.find((effect) => effect.kind === 'restore').mp, 0);
+    assert.ok(Math.abs(mp / seconds - ATTACK_MP_PER_SECOND) < 1e-3, `${kind}: ${mp / seconds}`);
   }
 });
 
@@ -94,7 +105,7 @@ test('swings are frozen data, one set for each attack', () => {
   assert.deepEqual(structuredClone(swings), swings);
   assert.equal(swingsFor({ ...attack }), swings);
   assert.equal(swingsFor({ ...attack, weapon: null }), swings);
-  for (const change of [{ kind: 'spear' }, { type: 'fire' }, { stat: 'brawn' }, { power: 1.4 }]) {
+  for (const change of [{ kind: 'spear' }, { type: 'fire' }, { stat: 'brawn' }, { power: 1.4 }, { pace: 0.8 }]) {
     assert.notEqual(swingsFor({ ...attack, ...change }), swings, JSON.stringify(change));
   }
   assert.equal(swingsFor(derive(newSheet()).attack), BARE_SWINGS);

@@ -7,9 +7,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = (file) => path.join(root, 'src', file);
 const outFile = path.join(root, 'dist', 'fine-print-live.html');
 
-const [template, css, result] = await Promise.all([
+const [template, css, uiCss, guideCss, result] = await Promise.all([
   readFile(src('index.html'), 'utf8'),
   readFile(src('styles.css'), 'utf8'),
+  readFile(src('shell/ui.css'), 'utf8'),
+  readFile(src('shell/guide.css'), 'utf8'),
   build({
     entryPoints: [src('boot.js')],
     bundle: true,
@@ -27,16 +29,7 @@ const [template, css, result] = await Promise.all([
 
 const js = result.outputFiles[0].text;
 const escapeClosingTag = (text) => text.replace(/<\/script/gi, '<\\/script');
-
-// The page is one file, so each font the stylesheet names in src/fonts goes in as data.
-const fontUrls = [...new Set(css.match(/url\('fonts\/[\w.-]+\.woff2'\)/g) ?? [])];
-const fonts = await Promise.all(fontUrls.map(async (url) => {
-  const file = url.slice("url('".length, -"')".length);
-  const data = await readFile(src(file));
-  return [url, `url(data:font/woff2;base64,${data.toString('base64')})`];
-}));
-const cssWithFonts = fonts.reduce((text, [url, inline]) => text.replaceAll(url, inline), css);
-const cssInline = escapeClosingTag(cssWithFonts);
+const cssInline = escapeClosingTag(`${css}\n${uiCss}\n${guideCss}`);
 const jsInline = escapeClosingTag(js);
 
 if (!template.includes('/*__APP_CSS__*/') || !template.includes('/*__APP_JS__*/')) {

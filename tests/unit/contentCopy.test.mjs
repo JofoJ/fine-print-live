@@ -34,13 +34,13 @@ test("the tables have the main game's counts", async () => {
   const content = await tables();
   const counts = {
     RACES: 25, CLASSES: 25, DEPTS: 5, PERKS: 86, KNACKS: 25, SKILLS: 341, ITEMS: 66, GEAR: 60, MONSTERS: 38,
-    ENCOUNTERS: 15, PARCELS: 6, ACHIEVEMENTS: 31, SHOPS: 3, COMPANIONS: 1,
+    ENCOUNTERS: 44, PARCELS: 6, ACHIEVEMENTS: 31, SHOPS: 3, COMPANIONS: 1,
   };
   const found = Object.fromEntries(Object.keys(counts).map((name) => [name, Object.keys(content[name]).length]));
   assert.deepEqual(found, counts);
   assert.match(content.SOURCE.commit, /^[0-9a-f]{40}$/);
   assert.deepEqual(Object.keys(content.COMPANIONS), ['gary']);
-  assert.ok(Object.values(content.ENCOUNTERS).every((encounter) => encounter.floor === 1));
+  assert.ok(Object.values(content.ENCOUNTERS).every((encounter) => [1, 2, 3].includes(encounter.floor)));
   assert.deepEqual(
     Object.keys(content.VIEWS).filter((name) => !/^(VIEWS_|SPONSOR_|EXPOSURE_VIEWS|CHARM_VIEWS_STEP|CLOSE_CALL_PCT$)/.test(name)),
     [],

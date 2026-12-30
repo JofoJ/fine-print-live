@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
+import { HELPING, LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { covers, telegraphOf } from '../../src/game/telegraph.js';
 import { local, openRoom, practiceSim, stepFor } from './helpers.mjs';
 
 /** A monster winding up a move, aimed at (0, 4) from the origin. */
 const winding = (kind, move, more = {}) => ({
-  kind, move, state: 'windup', telegraph: 0.5, x: 0, z: 0, facing: 0, aimX: 0, aimZ: 4, radius: 0.4, charge: null, ...more,
+  kind, move, state: 'windup', telegraph: 0.5, x: 0, z: 0, facing: 0, aimX: 0, aimZ: 4, radius: 0.4, charge: null, fit: 4, ...more,
 });
 
 test('only a monster of the live content that is winding up warns of anything', () => {
@@ -19,7 +19,7 @@ test('every move that hurts, and does not warn once it has landed, is drawn as i
   for (const [kind, { moves }] of Object.entries(LIVE_MONSTERS)) {
     for (const move of moves) {
       const areas = telegraphOf(winding(kind, move.id));
-      const help = move.shape.kind === 'aid' || move.hits === 'allies';
+      const help = ['aid', 'summon'].includes(move.shape.kind) || HELPING.includes(move.hits);
       if (move.shape.delay || move.shape.kind === 'aid') assert.deepEqual(areas, [], move.id);
       else assert.ok(areas.length > 0 && areas.every((area) => area.helps === help), move.id);
     }
@@ -45,7 +45,6 @@ test('the bot rolls out of what a live monster warns of', () => {
   openRoom(sim);
   sim.game.mode = 'attract';
   const { body } = local(sim);
-  body.potions = 0;
   body.setPosition(0, 3, Math.PI);
   sim.floor.enemies.spawnEnemy('suggestion_box', { x: 0, z: 0, attackCooldown: 0 });
   let rolls = 0;

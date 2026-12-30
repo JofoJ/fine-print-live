@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { requireIsHidden } from './hidden.js';
-import { buildFigure } from './officeFigures.js';
+import { buildPerson } from './floorPeople.js';
 import { glowMaterial, solidMaterial } from './paint.js';
 
 const NOTICE_RANGE = 3.2;
@@ -19,7 +19,7 @@ export class SpeakerView {
   }
 
   #build(speaker) {
-    const figure = buildFigure(speaker.kind === 'sign' ? 'sign' : speaker.id);
+    const figure = buildPerson(speaker.kind === 'sign' ? 'sign' : speaker.id);
     const root = new THREE.Group();
     root.name = `Speaker:${speaker.id}`;
     root.position.set(speaker.x, 0, speaker.z);
@@ -37,7 +37,7 @@ export class SpeakerView {
     const arm = figure.arm ? add(figure.arm.solid, this.solidMaterial, figure.arm.at) : null;
     this.group.add(root);
     // Things that are bolted down do not turn.
-    return { speaker, root, arm, turns: speaker.kind === 'person' && speaker.id !== 'vending' };
+    return { speaker, root, arm, turns: speaker.kind === 'person' && !speaker.fixed };
   }
 
   sync(body, time, dt) {

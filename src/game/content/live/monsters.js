@@ -5,29 +5,40 @@
 // `keep` is how far off a monster likes to stand, and `orbit` how far off it circles
 // between attacks. A move is used from `from` to `to` metres off. `rest` is the pause
 // after any move, and `cooldown` the wait before the same one again.
+//
+// This file has the office's; shipMonsters.js and fairMonsters.js have Floors 2 and 3, and
+// monsterTuning.js how much Health and damage each floor's have. What else a kind may have:
+//   hush       a hit of this type stops what it is doing and keeps it quiet for so long
+//   between    it stands between its foe and one of its own
+//   folds      it lies folded until somebody comes near, hits it or waits long enough
+//   feeds      it gets back this much of the damage it deals, as a share
+//   chorus     when one uses a move, the others of its kind follow, so many seconds apart
+//   shy        its pace while a contestant looks at it, and while none does
+//   spills     the puddle it leaves when it dies, and `bursts` the zone of one of its moves
+//   topples    a hit of this type, while it recovers from the move, knocks it over
+//   signature  the move a boss makes at half Health, and `opens` its first
+//   errand     it fights nobody: it makes so many stops, `pause` seconds at each, and leaves by the way out
+//   revives    whoever falls while it stands gets up again after so many seconds, with a `share` of their Health
+//   like       the copied monster whose numbers it has, under a `name` of its own
+// And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
+// `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
+// `borrows` takes the shape of its foe's last skill, `breakable` can be stopped by damage,
+// and `force` is how hard it pushes, or below 0 pulls. One with a `name` has no copied skill.
 
 import { deepFreeze } from '../../../core/freeze.js';
 import { convertEffects } from '../convert.js';
 import { MONSTERS } from '../copied/monsters.js';
 import { SKILLS } from '../copied/skills.js';
+import { FAIR_KINDS } from './fairMonsters.js';
+import { tuningOf } from './monsterTuning.js';
+import { aid, arc, around, bolt, charge, circle, cone, line, wave } from './moveShapes.js';
+import { SHIP_KINDS } from './shipMonsters.js';
 
-const line = (length, width, more) => ({ kind: 'line', length, width, ...more });
-const arc = (range, arcHalf) => ({ kind: 'arc', range, arcHalf });
-const cone = (range, arcHalf) => ({ kind: 'cone', range, arcHalf });
-const around = (radius) => ({ kind: 'circle', range: 0, radius });
-const circle = (range, radius, more) => ({ kind: 'circle', range, radius, ...more });
-const wave = (radius, speed, width) => ({ kind: 'wave', radius, speed, width });
-const bolt = (speed, range, radius, burst, more) => ({ kind: 'projectile', speed, range, radius, burst, ...more });
-/** Runs at its foe in a straight line. */
-const charge = (distance, width, speed, more) => ({ kind: 'charge', distance, width, speed, ...more });
-/** Goes to one of its own and does its effects to it. */
-const aid = (range, more) => ({ kind: 'aid', range, ...more });
-
-const KINDS = {
+const OFFICE_KINDS = {
   intern: {
-    radius: 0.34, speed: 2.9, orbit: 2.5, rest: 1.5, potionChance: 0.16,
+    radius: 0.34, speed: 2.9, orbit: 2.5, rest: 2.1, potionChance: 0.16,
     moves: {
-      paper_cut: { shape: charge(2.6, 0.7, 9), windup: 0.5, recovery: 0.5, to: 2.7 },
+      paper_cut: { shape: charge(2.6, 0.7, 9), share: 0.7, windup: 0.5, recovery: 0.5, to: 2.7 },
       fetch_coffee: { shape: aid(1.5), windup: 1.1, recovery: 0.4, cooldown: 9 },
     },
   },
@@ -41,8 +52,8 @@ const KINDS = {
   reply_all: {
     radius: 0.32, speed: 3.1, orbit: 3, rest: 1.6, splits: true, potionChance: 0.12,
     moves: {
-      notify: { shape: around(1.5), windup: 0.5, recovery: 0.35, to: 1.6 },
-      per_my_last: { shape: bolt(4.4, 10, 0.18, 0.5, { turn: 1.5 }), windup: 0.6, recovery: 0.5, cooldown: 5, from: 2.4, to: 8 },
+      notify: { shape: around(1.5), share: 1.6, windup: 0.5, recovery: 0.35, to: 1.6 },
+      per_my_last: { shape: bolt(4.4, 10, 0.18, 0.5, { turn: 1.5 }), share: 1.5, windup: 0.6, recovery: 0.5, cooldown: 5, from: 2.4, to: 8 },
     },
   },
   shredder: {
@@ -70,34 +81,34 @@ const KINDS = {
   executive_assistant: {
     radius: 0.36, speed: 3.2, rest: 1.4, potionChance: 0.3,
     moves: {
-      hold_please: { shape: arc(1.6, 0.6), windup: 0.5, recovery: 0.6, cooldown: 3, to: 1.5 },
+      hold_please: { shape: arc(1.6, 0.6), share: 0.85, windup: 0.5, recovery: 0.6, cooldown: 6, to: 1.5 },
       schedule_conflict: {
         shape: line(9, 0.8, { angles: [-Math.PI / 4, Math.PI / 4], through: true }),
-        windup: 0.9, recovery: 0.5, cooldown: 4, from: 2, to: 8,
+        share: 0.8, windup: 0.9, recovery: 0.5, cooldown: 4, from: 2, to: 8,
       },
     },
   },
   performance_review: {
-    radius: 0.75, speed: 1.6, rest: 1.1, boss: true, scale: 1.7, color: 0xff5a4a, potionChance: 1,
+    radius: 0.75, speed: 1.6, rest: 1.5, boss: true, scale: 1.7, color: 0xff5a4a, potionChance: 1,
     moves: {
-      needs_improvement: { shape: cone(4.4, 0.6), windup: 0.9, recovery: 0.8, to: 3.8 },
+      needs_improvement: { shape: cone(4.4, 0.6), share: 0.56, windup: 0.9, recovery: 0.8, to: 3.8 },
       paper_trail: {
-        shape: line(9, 1.3), windup: 0.85, recovery: 0.7, to: 8, trail: { radius: 0.65, duration: 3, tick: 1, share: 0.4 },
+        shape: line(9, 1.3), share: 0.54, windup: 0.85, recovery: 0.7, to: 8, trail: { radius: 0.65, duration: 3, tick: 1, share: 0.4 },
       },
       action_items: {
-        shape: circle(9, 1.4, { delay: 0.7, marks: 3, spread: 2.4 }), windup: 0.5, recovery: 0.8, to: 9,
+        shape: circle(9, 1.4, { delay: 0.7, marks: 3, spread: 2.4 }), share: 0.55, windup: 0.5, recovery: 0.8, to: 9,
         // In the main game it only shields itself.
         effects: [{ kind: 'damage', type: 'emotional', power: 1.1, stat: 'smarts' }],
       },
     },
   },
   regional_manager: {
-    radius: 0.7, speed: 2, rest: 1.1, boss: true, scale: 1.7, color: 0xd8a23c, enrage: 1.25, potionChance: 1,
+    radius: 0.7, speed: 2, rest: 1.8, boss: true, scale: 1.7, color: 0xd8a23c, enrage: 1.25, potionChance: 1,
     moves: {
-      circle_back: { shape: charge(8, 1.4, 10, { returns: true }), windup: 0.8, recovery: 0.8, cooldown: 4, to: 7 },
-      restructure: { shape: wave(9, 6, 0.8), windup: 0.8, recovery: 0.8, cooldown: 5, to: 6 },
+      circle_back: { shape: charge(8, 1.4, 10, { returns: true }), share: 0.32, windup: 0.8, recovery: 0.8, cooldown: 4, to: 7 },
+      restructure: { shape: wave(9, 6, 0.8), share: 0.36, windup: 0.8, recovery: 0.8, cooldown: 5, to: 6 },
       quarterly_targets: {
-        shape: circle(9, 1.3, { delay: 0.6, marks: 4, spread: 2.2, gap: 0.3 }), windup: 0.5, recovery: 1, cooldown: 5, to: 9,
+        shape: circle(9, 1.3, { delay: 0.6, marks: 4, spread: 2.2, gap: 0.3 }), share: 0.27, windup: 0.5, recovery: 1, cooldown: 5, to: 9,
       },
       delegate: {
         shape: aid(12, { only: 'executive_assistant', sendsIn: { kind: 'intern', count: 2, times: 2 } }),
@@ -106,17 +117,18 @@ const KINDS = {
     },
   },
   suggestion_box: {
-    radius: 0.6, speed: 1.7, rest: 1, poise: true, scale: 1.3, potionChance: 1,
+    // The charge is the hard one, and this can be anybody's second room: it is never the first thing seen.
+    radius: 0.6, speed: 1.7, rest: 1.3, poise: true, scale: 1.3, opens: 'noted', potionChance: 1,
     moves: {
-      noted: { shape: cone(4.2, 0.8), windup: 0.9, recovery: 0.7, to: 3.6 },
-      mind_the_slot: { shape: charge(4.2, 1.2, 10), windup: 0.8, recovery: 0.9, cooldown: 4, from: 1.2, to: 4.4 },
+      noted: { shape: cone(4.2, 0.8), share: 0.38, windup: 0.9, recovery: 0.7, to: 3.6 },
+      mind_the_slot: { shape: charge(4.2, 1.2, 10), share: 0.45, windup: 1, recovery: 0.9, cooldown: 4, from: 1.2, to: 4.4 },
     },
   },
   fun_coordinator: {
     radius: 0.42, speed: 2.6, rest: 1.2, poise: true, scale: 1.15, potionChance: 1,
     moves: {
       team_spirit: { shape: wave(7, 5, 0.7), windup: 0.75, recovery: 0.7, cooldown: 4, to: 4.5 },
-      trust_fall: { shape: circle(8, 1.7), leaps: true, windup: 1.1, recovery: 1, cooldown: 3.5, to: 8 },
+      trust_fall: { shape: circle(8, 1.7), leaps: true, share: 0.6, windup: 1.1, recovery: 1, cooldown: 3.5, to: 8 },
     },
   },
   icebreaker: {
@@ -129,7 +141,7 @@ const KINDS = {
     radius: 0.5, speed: 1.9, keep: 4.5, rest: 1, poise: true, scale: 1.35, potionChance: 1,
     moves: {
       itemized_deductions: { shape: line(9, 0.7, { angles: [-0.5, 0, 0.5] }), windup: 0.75, recovery: 0.6, to: 8 },
-      findings: { shape: line(13, 1.6), windup: 1.2, recovery: 0.9, cooldown: 6, to: 11 },
+      findings: { shape: line(13, 1.6), share: 0.45, windup: 1.2, recovery: 0.9, cooldown: 6, to: 11 },
       red_flag: { shape: circle(10, 1.3, { delay: 0.6 }), windup: 0.45, recovery: 0.4, cooldown: 7, to: 10 },
       reconcile: { shape: aid(10, { only: 'discrepancy' }), windup: 1.2, recovery: 0.6, cooldown: 9 },
     },
@@ -140,6 +152,18 @@ const KINDS = {
       rounding_error: { shape: bolt(3.4, 11, 0.4, 0.9), windup: 0.7, recovery: 0.5, to: 9 },
     },
   },
+  // The two that a season's goals bring: see goals.js.
+  courier: {
+    like: 'intern', name: 'Interoffice Courier',
+    radius: 0.34, speed: 2.3, rest: 1, poise: true, errand: { stops: 3, pause: 2.4 }, potionChance: 0, moves: {},
+  },
+  perseverance: {
+    like: 'poster', name: 'Perseverance, Framed',
+    radius: 0.46, speed: 0, rest: 2.8, scale: 1.2, revives: { seconds: 5, share: 0.5 }, potionChance: 0,
+    moves: {
+      synergy: { shape: line(12, 0.9), share: 0.8, windup: 0.95, recovery: 0.5, to: 12 },
+    },
+  },
 };
 
 /** A move's effects with `share` of their damage. Power is worked out as for a contestant's skill, in power.js. */
@@ -148,15 +172,28 @@ function shared(effects, share = 1) {
 }
 
 /** What a move does. One that hits its own side does it to everyone it reaches, whoever the copied skill is for. */
-function moveEffects(id, { hits, effects = convertEffects(SKILLS[id].effects) }) {
-  return hits === 'allies' ? effects.map((effect) => ({ ...effect, to: 'target' })) : effects;
+function moveEffects(id, { hits, shape, effects = convertEffects(SKILLS[id]?.effects ?? []) }) {
+  if (shape.kind === 'summon') return [];
+  return HELPING.includes(hits) ? effects.map((effect) => ({ ...effect, to: 'target' })) : effects;
 }
 
-function joinMove(id, { share, trail = null, ...move }) {
+/** Whom a move may be for that is not for foes. */
+export const HELPING = Object.freeze(['allies', 'others', 'self']);
+
+/** A wet patch: it soaks and Slows whoever stands in it, on either side. */
+function puddle({ radius, duration }, delay = 0) {
+  return {
+    id: 'wet_floor', name: 'Wet Floor', hits: 'all', heavy: false, hitPause: 0, shake: 0,
+    shape: { kind: 'circle', range: 0, radius, duration, delay, tick: 0.5 },
+    effects: [{ kind: 'status', id: 'soaked', seconds: 3 }, { kind: 'slow', seconds: 0.6 }],
+  };
+}
+
+function joinMove(id, { share, trail = null, leaves = null, force = null, name = SKILLS[id]?.name, ...move }, tuning) {
   const effects = moveEffects(id, move);
   const record = {
     id,
-    name: SKILLS[id].name,
+    name,
     from: 0,
     to: Infinity,
     cooldown: 0,
@@ -165,36 +202,60 @@ function joinMove(id, { share, trail = null, ...move }) {
     hitPause: 0.05,
     shake: 0.2,
     ...move,
-    effects: shared(effects, share),
+    effects: shared(effects, (share ?? 1) * tuning.damage)
+      .map((effect) => (effect.kind === 'heal' ? { ...effect, power: effect.power * (move.hits === 'self' ? tuning.health : tuning.helps) } : effect)),
   };
   if (record.effects.some(({ kind }) => kind === 'damage')) {
-    record.effects.push({ kind: 'knockback', force: ['charge', 'wave'].includes(move.shape.kind) ? 5 : 3 });
+    record.effects.push({ kind: 'knockback', force: force ?? (['charge', 'wave', 'loop'].includes(move.shape.kind) ? 5 : 3) });
   }
   if (trail) {
     const { share: trailShare, ...shape } = trail;
-    record.trail = { ...record, shape: { kind: 'circle', range: 0, ...shape }, effects: shared(effects, trailShare) };
+    record.trail = { ...record, shape: { kind: 'circle', range: 0, ...shape }, effects: shared(effects, trailShare * tuning.damage) };
   }
+  if (leaves) record.leaves = puddle(leaves, move.shape.delay);
   return record;
 }
 
+/** What a kind that bursts leaves where it dies: one of its own moves, on the spot. */
+function burstOf({ bursts, spills }, moves) {
+  if (spills) return puddle(spills);
+  if (!bursts) return null;
+  const { move, ...shape } = bursts;
+  const record = moves.find(({ id }) => id === move);
+  return { ...record, shape: { ...record.shape, range: 0, lobbed: false, ...shape } };
+}
+
+const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, like = kind, ...body }]) => {
+  const { name, level, hp, stats, xp, gold, weak, resist } = MONSTERS[like];
+  const tuning = tuningOf(kind, floor, Boolean(body.boss));
+  const joined = Object.entries(moves).map(([id, move]) => joinMove(id, move, tuning));
+  return [kind, {
+    id: kind, floor, name, level, hp: Math.round(hp * tuning.health), stats, xp, gold, weak, resist,
+    keep: 0, orbit: null, splits: false, armoured: false, poise: false, boss: false, scale: 1, enrage: null,
+    detectionRadius: 14, like, errand: null, revives: null,
+    ...body,
+    moves: joined,
+    leftBehind: burstOf({ bursts, spills }, joined),
+  }];
+};
+
 export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
-  Object.entries(KINDS).map(([kind, { moves, ...body }]) => {
-    const { name, level, hp, stats, xp, gold, weak, resist } = MONSTERS[kind];
-    return [kind, {
-      id: kind, name, level, hp, stats, xp, gold, weak, resist,
-      keep: 0, orbit: null, splits: false, armoured: false, poise: false, boss: false, scale: 1, enrage: null,
-      detectionRadius: 14,
-      ...body,
-      moves: Object.entries(moves).map(([id, move]) => joinMove(id, move)),
-    }];
-  }),
+  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
 )));
 
 export function moveOf(kind, moveId) {
   return LIVE_MONSTERS[kind]?.moves.find(({ id }) => id === moveId) ?? null;
 }
 
-const MOVES = new Map(Object.values(LIVE_MONSTERS).flatMap(({ moves }) => moves.map((move) => [move.id, move])));
+/** The kinds of one floor. */
+export function monstersOfFloor(floor) {
+  return Object.values(LIVE_MONSTERS).filter((live) => live.floor === floor);
+}
+
+const MOVES = new Map([
+  ['wet_floor', deepFreeze(puddle({ radius: 1, duration: 1 }))],
+  ...Object.values(LIVE_MONSTERS).flatMap(({ moves }) => moves.map((move) => [move.id, move])),
+]);
 
 /** A move by its id alone, whichever monster it is of. */
 export function moveById(moveId) {
