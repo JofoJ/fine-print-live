@@ -30,8 +30,8 @@
 //   on. Nothing lies across the only way to anywhere: each can be gone round. The stage is 36 metres from the High Street,
 //   and the wing 62.
 //
-// `act: { id, headliner }` on a room is the running order's, src/game/billing.js. The monsters are STAND_INS from
-// Floor 12, all in one table below, until the floor has its own. SIGN_SPOTS, and `spots` of the realm from Floor 15 on,
+// `act: { id, headliner }` on a room is the running order's, src/game/billing.js. The monsters are WHO_IS_IN,
+// all in one table below. SIGN_SPOTS, and `spots` of the realm from Floor 15 on,
 // are where its signs and its people can stand.
 
 import { HOLDING_FURNITURE } from './holdingOver.js';
@@ -41,18 +41,21 @@ import { worldFloor } from '../worldFloor.js';
 import { PREMISES, TOWN_FURNITURE } from './demisedPremises.js';
 import { ESTATE_FURNITURE } from './hillEstate.js';
 
-/** STAND-INS: kinds of Floor 12's, by a room's name. The floor's own go here, and nowhere else. */
-export const STAND_INS = Object.freeze({
-  'The Flock, Synchronized': ['deputized_goose', 'loose_ribbon', 'deputized_goose', 'misfiled_turnip'],
-  'The Mill, Going Round': ['the_autocue', 'next_in_line', 'careful_porter', 'loose_ribbon'],
-  'The Big Bean': ['misfiled_turnip', 'the_autocue', 'next_in_line', 'sincere_regret'],
-  'The Hedge, Reading Minds': ['next_in_line', 'careful_porter', 'next_in_line', 'deputized_goose'],
-  'The Troll, In Concert': ['deputized_goose', 'the_autocue', 'careful_porter', 'next_in_line'],
-  'The Armour, Nobody In It': ['next_in_line', 'sincere_regret', 'careful_porter', 'loose_ribbon'],
-  'The Crier, Off Script': ['the_autocue', 'next_in_line', 'misfiled_turnip', 'loose_ribbon'],
-  'The Band, Mostly Drums': ['careful_porter', 'deputized_goose', 'next_in_line', 'the_autocue'],
-  'Backstage of No Strings': ['second_in_possession'],
-  'The Stage of No Strings': ['the_receiver'],
+/**
+ * Who is in each room, by its name. Every kind but the stars is met in the first three places on foot, one new thing
+ * or two to a place. The stars are in none: they walk on, and are BOOKED_CREW in content/live/billing.js.
+ */
+export const WHO_IS_IN = Object.freeze({
+  'The Hedge, Reading Minds': ['goody_bag', 'fond_mascot', 'goody_bag', 'keen_choreographer'], // Rows to be held behind.
+  'The Band, Mostly Drums': ['keen_choreographer', 'balloon_man', 'goody_bag', 'fond_mascot'], // It counts in: it is a band.
+  'The Flock, Synchronized': ['load_bearing_letter', 'balloon_man', 'goody_bag', 'keen_choreographer'], // A lane, and a letter as wide.
+  'The Troll, In Concert': ['keen_choreographer', 'goody_bag', 'balloon_man', 'goody_bag'], // Nobody wide: the bank is three tiles deep.
+  'The Mill, Going Round': ['fond_mascot', 'balloon_man', 'fond_mascot', 'goody_bag'],
+  'The Armour, Nobody In It': ['load_bearing_letter', 'fond_mascot', 'balloon_man', 'keen_choreographer'],
+  'The Big Bean': ['goody_bag', 'balloon_man', 'load_bearing_letter', 'goody_bag'], // Open at both ends: room to throw it back.
+  'The Crier, Off Script': ['keen_choreographer', 'goody_bag', 'balloon_man', 'load_bearing_letter'],
+  'Backstage of No Strings': ['the_warm_up'], // The other half of the act walks on as the room goes live.
+  'The Stage of No Strings': ['the_other_host'],
 });
 
 /** Rows of nothing with marks laid on them, each [x, z, marks], to go over a town's own. */
@@ -77,7 +80,7 @@ const TOWNS = Object.freeze([
 const PLACES = Object.freeze([
   {
     name: 'The Flock, Synchronized', x: 177, z: 90, style: 'open', act: { id: 'flock', headliner: true },
-    loot: { gold: 500, items: { panacea: 1, explosive_rune: 1 } },
+    loot: { gold: 500, items: { panacea: 1, explosive_rune: 1 }, gear: ['victory_boots'] },
     rows: [
       '..........',
       '..........',
@@ -86,11 +89,11 @@ const PLACES = Object.freeze([
       '..........',
       '...*......',
       '......H...',
+      '..........',
       '......*...',
-      '..........',
       'Б........Б',
-      '..........',
-      '...*...*..',
+      '...*......',
+      '.......*..',
       '...H......',
       '.......*..',
       '...*......',
@@ -101,15 +104,15 @@ const PLACES = Object.freeze([
   },
   {
     name: 'The Mill, Going Round', x: 108, z: 48, style: 'open', act: { id: 'mill', headliner: true },
-    loot: { gold: 500, items: { stasis_plate: 1, stim_injector: 1 } },
+    loot: { gold: 500, items: { stasis_plate: 1, stim_injector: 1 }, gear: ['years_luck'] },
     rows: [
       '            .......',
       '            ...*...',
       '            .......',
       '            .*..*..',
       '            .......',
-      '...........*.Г____.',
-      '..*....*....._____.',
+      '.............Г____.',
+      '..*....*...*._____.',
       '............._____.',
       '....*....*..._____.',
       '.H..........._____.',
@@ -119,7 +122,7 @@ const PLACES = Object.freeze([
   },
   {
     name: 'The Big Bean', x: 66, z: 78, style: 'open', act: { id: 'bean', headliner: true },
-    loot: { gold: 510, items: { healing_potion: 1, pocket_storm: 1 } },
+    loot: { gold: 510, items: { healing_potion: 1, pocket_storm: 1 }, gear: ['immortal_goldfish'] },
     rows: [
       '   .........   ',
       '   .........   ',
@@ -140,7 +143,7 @@ const PLACES = Object.freeze([
   },
   {
     name: 'The Hedge, Reading Minds', x: 151, z: 134, style: 'open', act: { id: 'hedge', headliner: false },
-    loot: { gold: 480, items: { stim_injector: 1, frag_grenade: 1 } },
+    loot: { gold: 480, items: { stim_injector: 1, frag_grenade: 1 }, gear: ['cosmic_tiara'] },
     rows: [
       '...............',
       '...............',
@@ -156,7 +159,7 @@ const PLACES = Object.freeze([
   },
   {
     name: 'The Troll, In Concert', x: 132, z: 54, style: 'open', act: { id: 'troll', headliner: false },
-    loot: { gold: 480, items: { panacea: 1, pocket_storm: 1 } },
+    loot: { gold: 480, items: { panacea: 1, pocket_storm: 1 }, gear: ['second_prize_armor'] },
     rows: [
       '      ........       ',
       '      ........       ',
@@ -170,7 +173,7 @@ const PLACES = Object.freeze([
   },
   {
     name: 'The Armour, Nobody In It', x: 66, z: 121, style: 'open', act: { id: 'armour', headliner: false },
-    loot: { gold: 490, items: { phoenix_feather: 1 } },
+    loot: { gold: 490, items: { phoenix_feather: 1 }, gear: ['runner_up_crown'] },
     rows: [
       '.......         ',
       '.......         ',
@@ -181,35 +184,35 @@ const PLACES = Object.freeze([
       'a.....a         ',
       '................',
       '..........*.....',
-      '......a..a..a*..',
+      '......a..a..a.*.',
       '..*....*........',
-      '......a..a*.a...',
-      '................',
+      '......a..a..a...',
+      '..........*.....',
       '..X.............',
     ],
   },
   {
     name: 'The Crier, Off Script', x: 60, z: 47, style: 'open', act: { id: 'crier', headliner: false },
-    loot: { gold: 490, items: { travel_meteor: 1, healing_potion: 1 } },
+    loot: { gold: 490, items: { travel_meteor: 1, healing_potion: 1 }, gear: ['first_ribbon'] },
     rows: [
       '    .....    ',
       '    .....    ',
       '    ..*..    ',
       '    .....    ',
-      '.............',
       '......*......',
-      '..*..З_..*...',
+      '.............',
+      '..*..З_.*.*..',
       '.....__......',
-      '..*.*........',
+      '....*........',
       '    ..*..    ',
-      '    *....    ',
+      '    .*...    ',
       '    .....    ',
       '    ..X..    ',
     ],
   },
   {
     name: 'The Band, Mostly Drums', x: 106, z: 106, style: 'open', act: { id: 'band', headliner: false },
-    loot: { gold: 480, items: { frag_grenade: 1, panacea: 1 } },
+    loot: { gold: 480, items: { frag_grenade: 1, panacea: 1 }, gear: ['canned_applause'] },
     rows: [
       '   .........   ',
       '   .........   ',
@@ -375,7 +378,7 @@ export const VISIT = Object.freeze({
   floor: 15,
   mood: 'landed',
   theme: BOOKED_THEME,
-  rooms: [...TOWNS, ...[...PLACES, ...LAST_TWO].map((room) => ({ ...room, monsters: [...STAND_INS[room.name]] }))],
+  rooms: [...TOWNS, ...[...PLACES, ...LAST_TWO].map((room) => ({ ...room, monsters: [...WHO_IS_IN[room.name]] }))],
   buildings: BUILDINGS,
   country: COUNTRY,
   objects: OBJECTS,

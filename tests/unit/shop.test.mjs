@@ -52,8 +52,7 @@ test('gear from Floor 2 on costs about twice its price, whichever floor it is of
   const buyer = { derived: { stats: { charm: 0 }, priceMult: 1 } };
   for (const floor of Object.keys(FLOORS).map(Number).filter((number) => number > 1)) {
     const pieces = Object.values(GEAR).filter((gear) => gear.floor === floor && gear.price > 0);
-    // Floor 15's come with night/db-people. This fails once they are there, and the 15 is taken out then.
-    assert.equal(pieces.length > 0, floor !== 15, `Floor ${floor}`);
+    assert.ok(pieces.length > 0, `Floor ${floor}`);
     for (const { id, price } of pieces) assert.ok(priceFor(buyer, { id, price }) >= price * 1.9, id);
   }
 });

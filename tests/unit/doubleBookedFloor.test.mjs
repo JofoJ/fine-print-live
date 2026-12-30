@@ -14,7 +14,7 @@ import { buildingParts } from '../../src/render/countryBuildings.js';
 import { lightAt } from '../../src/render/floorLooks.js';
 import { FURNITURE, furnish } from '../../src/render/furniture.js';
 import { roomAtWorld, tileKey } from '../../src/world/dungeon.js';
-import { BOOKED_FURNITURE, SIGN_SPOTS, STAND_INS } from '../../src/world/floors/doubleBooked.js';
+import { BOOKED_FURNITURE, SIGN_SPOTS, WHO_IS_IN } from '../../src/world/floors/doubleBooked.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import { BOOKED_THEME } from '../../src/world/themes.js';
 import { openPermits } from './helpers.mjs';
@@ -66,7 +66,7 @@ test('eight places are wanted by two shows, three of them headliners, with a pos
     assert.ok(room.monsters.length === 4 && !room.indoors, room.name);
     assert.ok(floor.plans.get(room.id).spawnSlots.length >= 8, `${room.name}: ${floor.plans.get(room.id).spawnSlots.length}`);
   }
-  for (const [name, kinds] of Object.entries(STAND_INS)) {
+  for (const [name, kinds] of Object.entries(WHO_IS_IN)) {
     assert.ok(roomOf(name), name);
     for (const kind of kinds) assert.ok(LIVE_MONSTERS[kind], kind);
   }

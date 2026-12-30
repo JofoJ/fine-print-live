@@ -25,7 +25,7 @@ const everybody = residents.map(({ id }) => id);
 const old = everybody.filter((id) => !NEW.includes(id));
 /** Who speaks for each act. */
 const ACTS = {
-  flock: 'haven_ostler', mill: 'haven_baker', bean: 'haven_sexton', hedge: 'haven_hedgewitch', troll: 'haven_bridgewarden', armour: 'haven_innkeeper', crier: 'haven_gateguard', band: 'haven_storekeeper',
+  flock: 'haven_ostler', mill: 'haven_baker', bean: 'haven_sexton', hedge: 'haven_hedgewitch', troll: 'haven_bridgewarden', armour: 'haven_innkeeper', crier: 'haven_gateguard', band: 'haven_shopkeep',
 };
 const DONE = ['f3:favour:haven_oats:done', 'f3:favour:haven_letters:done', 'f3:favour:haven_bell:done', 'f3:favour:haven_light:done', 'f6:favour:haven_petition:done', 'f6:favour:haven_toll:done',
   'f6:told:baking', 'f9:favour:haven_page:done', 'f12:favour:haven_register:done', 'f12:favour:haven_spoon:done', 'f12:told:lease', 'f12:told:held_over'];
@@ -48,6 +48,13 @@ function town({ record = [], sides = {}, cleared = [], sheet = {} } = {}) {
   const say = (id, who = me) => sim.people.begin(who.id, speakerOf(id));
   return {
     sim, me, say, speakerOf,
+    /** Somebody asks their question, and has got to the end of it. */
+    ask: (id, group) => {
+      const words = say(id);
+      assert.equal(words.group, group);
+      sim.floor.interactables.reply(me.id, speakerOf(id), words);
+      sim.floor.interactables.reading[me.id].line = words.lines.length - 1;
+    },
     all: (id, who = me) => Array.from({ length: 16 }, () => say(id, who).group).filter(Boolean),
     answer: (id, group, choice, who = me) => sim.people.answer(who, { speaker: id, group, choice }),
   };
@@ -148,15 +155,15 @@ test('Linnet is asked after in two places, and three pages are fetched from back
   for (const { id, people = [], from } of BOOKED_FAVOURS) for (const who of [from, ...people]) assert.ok(everybody.includes(who), `${id}: ${who}`);
   const { pay, look } = FAVOURS.haven_pages;
   assert.ok(GEAR[pay.gear].keepsake && GEAR[pay.gear].floor === 15 && THINGS[look]);
-  const { sim, me, say, answer } = town();
+  const { sim, me, say, ask, answer } = town();
   assert.match(say('f15_sweeper').group, /hello/);
-  assert.equal(say('f15_sweeper').group, 'ask');
+  ask('f15_sweeper', 'ask');
   answer('f15_sweeper', 'ask', 0);
   assert.equal(me.sheet.favours.f15_linnet.state, 'taken');
   assert.ok(!Array.from({ length: 6 }, () => say('f15_sweeper').group).includes('paid'));
   say('haven_sexton');
   assert.equal(say('f15_jubilee').group, 'linnet');
-  assert.ok(sim.people.has(me.id, { kind: 'person', id: 'f15_sweeper', x: 0, z: 0, stage: 0 }) !== undefined);
+  assert.ok(sim.people.has(me, { kind: 'person', id: 'f15_sweeper', x: 0, z: 0, stage: 0 }) !== undefined);
   const { gold } = me.sheet;
   assert.equal(say('f15_sweeper').group, 'paid');
   assert.equal(me.sheet.gold - gold, FAVOURS.f15_linnet.pay.gold);
@@ -194,9 +201,11 @@ test('the Sweeper, Jubilee and Pim at fourteen have figures of their own, and Pi
 
 test('talking is the same twice, and all of it is in the state', () => {
   const run = () => {
-    const { sim, say, answer } = town({ sides: { flock: 'ours' } });
-    for (const id of everybody) for (let i = 0; i < 3; i += 1) say(id);
-    answer('haven_post', 'f15_choice', 2);
+    const { sim, say, ask, answer } = town({ sides: { flock: 'ours' } });
+    for (const id of everybody.filter((each) => each !== 'haven_post')) for (let i = 0; i < 3; i += 1) say(id);
+    say('haven_post');
+    ask('haven_post', 'f15_choice');
+    assert.equal(answer('haven_post', 'f15_choice', 2), null);
     return hashSim(sim);
   };
   assert.equal(run(), run());

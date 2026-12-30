@@ -11,7 +11,7 @@ const COPIED = join('src', 'game', 'content', 'copied', sep);
 
 const IMPURE = /from\s+['"]three['"]|\bdocument\.|\bwindow\.|\bnavigator\.|requestAnimationFrame|\bMath\.random\b|\bDate\.now\b|\bperformance\.now\b|\bnew\s+Date\b|\bsetTimeout\b|\bsetInterval\b|\bcrypto\??\.|\bglobalThis\??\.|\brandomSeed\s*\(/;
 const SEED_SOURCES = /\bMath\.random\b|\bDate\.now\b|\bglobalThis\.crypto\b|\bfunction randomSeed\(/g;
-const IMPORT = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
+const IMPORT = /\b(?:from|import)\s*\(?\s*['"]([^'"\n]+)['"]/g;
 
 const ruleFiles = RULE_FOLDERS.flatMap((folder) => readdirSync(folder, { recursive: true })
   .filter((name) => name.endsWith('.js'))

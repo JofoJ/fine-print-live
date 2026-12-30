@@ -42,7 +42,7 @@ export const BOOKED_PIECES = [
     'Best before the end. It does not say of what.'),
   piece('immortal_goldfish', 'Goldfish, Immortal', 'trinket', 'rare', 'still_swimming', ['kill', 'hurt', 'heal', 'poisoned'], { grit: 8, charm: 5 },
     'Won at a fair, in a realm that has since ended. It has not noticed.'),
-  piece('canned_applause', 'Applause, Canned', 'trinket', 'rare', 'standing_ovation', ['crowd', 'burning', 'heal', 'third'], { charm: 8, grit: 5 },
+  piece('canned_applause', 'Applause, Canned', 'trinket', 'rare', 'canned_clapping', ['crowd', 'burning', 'heal', 'third'], { charm: 8, grit: 5 },
     'A live audience, in brine. They are clapping to be let out.'),
   piece('lifetime_ambrosia', 'Ambrosia, for Life', 'trinket', 'uncommon', 'help_yourself', ['items', 'heal'], { charm: 5, grit: 5 },
     'One jar a month until you die. With this in you, that is a lot of jars.'),
@@ -67,7 +67,7 @@ export const BOOKED_ATTACKS = {
 export const BOOKED_PERKS = {
   close_second: {
     name: 'A Close Second', other: { dealt: 1.2 },
-    text: 'Your hits do 20% more to anybody but the one you hit last. It is nothing personal. It is second place.',
+    text: 'Your hits do 20% more to anybody but the one you hit last. It is nothing personal.',
   },
   winning_smile: {
     name: 'The Winning Smile', perStatus: 0.11, freeCast: 0.12,
@@ -83,7 +83,7 @@ export const BOOKED_PERKS = {
   },
   first_come: {
     name: 'First Come, First Served', firsts: { hasten: 1 }, opener: 1.45,
-    text: 'Your first hit on each enemy is 45% harder, and takes 1 second off your cooldowns. Nobody remembers who hit them second.',
+    text: 'Your first hit on each enemy is 45% harder, and takes 1 second off your cooldowns. Nobody remembers who came next.',
   },
   lucky_streak: {
     name: 'On a Lucky Streak', crit: 0.14, killCooldown: 0.8,
@@ -93,8 +93,8 @@ export const BOOKED_PERKS = {
     name: 'Still Swimming', cheatDeath: true, killHeal: 0.04,
     text: 'Each kill gives you 4% of your Health, and once in a fight what would end you does not. It has already forgotten.',
   },
-  standing_ovation: {
-    name: 'Standing Ovation', applause: { least: 3, hp: 0.03, mp: 8, every: 2 },
+  canned_clapping: {
+    name: 'Clapping, Recorded', applause: { least: 3, hp: 0.03, mp: 8, every: 2 },
     text: 'Hit 3 enemies in one moment and you are applauded, for 3% of your Health and 8 MP, every 2 seconds at most. Bow. It helps the lid.',
   },
   help_yourself: {
@@ -103,11 +103,11 @@ export const BOOKED_PERKS = {
   },
   on_the_podium: {
     name: 'On the Podium', onDodge: 0.35, rollMult: 1.15,
-    text: 'Your dodge goes 15% further, and each one takes a little off your cooldowns. Wave to whoever came fourth.',
+    text: 'Your dodge goes 15% further, and each hit you dodge takes nearly 2 seconds off your cooldowns. Wave to whoever came fourth.',
   },
   every_one_a_winner: {
     name: 'Every One a Winner', wheel: { every: 2, power: 6, hp: 0.08, mp: 20, hasten: 2 },
-    text: 'Every 2 seconds a skill of yours wins, in turn: a blast where you aim, 8% Health, 20 MP, 2 seconds off your cooldowns. No refunds.',
+    text: 'Every 2 seconds a skill of yours wins the next prize: a blast where you aim, 8% Health, 20 MP, 2 seconds off your cooldowns. No refunds.',
   },
   declared_open: {
     name: 'Declared Open', swingHaste: 0.05,

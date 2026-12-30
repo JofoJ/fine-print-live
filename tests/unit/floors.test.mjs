@@ -134,6 +134,7 @@ eachFloor('one monster has the key, in the room of the mini-boss, and it is to t
     return;
   }
   assert.deepEqual(keepers.map(({ roomId }) => roomId), [dungeon.keyRoomId]);
+  if (keepers[0].mic) keepers[0].mic.at = 'floor'; // Nothing touches one of the Warm-Up Act while it has the microphone.
   sim.combat.hurt(Object.assign(keepers[0], { held: false }), {
     amount: 99999, type: 'toxic', x: 0, z: 0, bypassGuard: true,
   });

@@ -40,7 +40,9 @@ test('it shows the rooms that have been seen and no others, on every floor', () 
     const after = mapFrom(sim);
     if (dungeon.keyRoomId !== null) assert.equal(after.rooms.find(({ id }) => id === dungeon.keyRoomId).mark, 'key');
     assert.equal(after.rooms.find(({ id }) => id === dungeon.exitRoomId).mark, 'stairs');
-    assert.equal(after.doors.filter(({ locked }) => locked).length, 1);
+    // A last room in the open has a fence round it, which is no door: its own mark is the lock.
+    const isOpen = dungeon.doors.some(({ roomId, edge }) => edge && roomId === dungeon.exitRoomId);
+    assert.equal(after.doors.filter(({ locked }) => locked).length, isOpen ? 0 : 1);
   }
 });
 

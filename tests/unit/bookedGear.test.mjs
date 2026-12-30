@@ -258,8 +258,10 @@ test('the tiara, the luck, the goldfish, the jars and the slippers: what they sa
   const quick = wearer('third_slippers');
   quick.me.cooldowns.forked_lightning = 9;
   press(quick.sim, 'dodgePressed');
-  stepFor(quick.sim, 0.2);
-  assert.ok(quick.me.cooldowns.forked_lightning < 9 - 0.2 - 0.3);
+  stepFor(quick.sim, 0.1);
+  assert.ok(quick.me.cooldowns.forked_lightning > 8.8, 'a dodge of nothing is worth nothing');
+  struck(quick.sim, quick.me, 40);
+  near(quick.me.cooldowns.forked_lightning, 8.9 - 1.75, 0.05);
 });
 
 test('all of it is in the state, plays the same twice, and is gone from the next floor', () => {

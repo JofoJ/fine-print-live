@@ -53,7 +53,6 @@ test('what a crate of any floor holds can be used', () => {
 
 test('from Floor 10 on, five crates or more of a floor hold gear of that floor, and no two the same', () => {
   for (const { number, build } of Object.values(FLOORS).filter((floor) => floor.number >= 10)) {
-    if (number === 15) continue; // Its gear comes with night/db-people, and this line goes then.
     const crates = [...build({ seed: 'crates' }).plans.values()].flatMap(({ chestSlots }) => chestSlots);
     const held = crates.flatMap(({ loot }) => loot?.gear ?? []);
     assert.ok(held.length >= 5, `Floor ${number} has ${held.length}`);

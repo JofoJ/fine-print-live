@@ -60,7 +60,7 @@ test('of what happens on one step, the change that matters most keeps the line',
 test('what a headliner does over and over is told of once, and who it is done to is named', () => {
   const tell = createBillingTeller(KINDS);
   assert.ok(tell('headlinerWorked', { act: 'mill', by: 'ours' }, floor()).once && !tell('actWon', { roomId: 1, by: 'ours' }, floor()).once);
-  assert.ok(wordings(tell('headlinerWorked', { act: 'mill', by: 'ours' }, floor())).every((said) => said.includes('The Other Host')));
+  assert.ok(wordings(tell('headlinerWorked', { act: 'mill', by: 'ours' }, floor())).every((said) => /the other host/i.test(said)));
 });
 
 test('both bosses have a line of their own, coming and going', () => {

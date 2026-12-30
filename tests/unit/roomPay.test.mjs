@@ -16,6 +16,7 @@ const firstRoom = (sim) => sim.floor.dungeon.rooms.find(({ id, kind }) => kind =
 test('every monster of the show is worth XP and gold, and drops only what is live', () => {
   for (const kind of Object.keys(LIVE_MONSTERS)) {
     const { xp, gold } = worthOf(kind);
+    if (LIVE_MONSTERS[kind].act?.second) { assert.equal(xp + gold[1], 0, `${kind} is paid for with the other half of the act`); continue; }
     assert.ok(xp > 0 && gold[1] >= gold[0] && gold[0] >= 0, kind);
   }
   const rng = new RNG('drops');

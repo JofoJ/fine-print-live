@@ -134,7 +134,7 @@ export const BOOKED_KINDS = {
         effects: [damage('emotional', 0.6, 'smarts')],
       },
       hits_the_top_c: {
-        name: 'Hits the Top C', shape: cone(4.6, 0.42), grows: true, windup: 1, recovery: 0.9, cooldown: 2.5, to: 5.5, breakable: { share: 0.1, stun: 1.8 }, effects: [damage('emotional', 0.72, 'smarts')],
+        name: 'Hits the Top C', hint: 'Hit her hard and she starts again quietly', shape: cone(4.6, 0.42), grows: true, windup: 1, recovery: 0.9, cooldown: 2.5, to: 5.5, breakable: { share: 0.1, stun: 1.8 }, effects: [damage('emotional', 0.72, 'smarts')],
       },
       flowers_no_flowers: { name: 'Flowers? For Me?', shape: circle(9, 1.4, { delay: 0.8, marks: 2, spread: 1.9 }), windup: 0.6, recovery: 0.8, cooldown: 3, from: 2, to: 9, effects: [damage('blunt', 0.68, 'smarts')] },
     },
@@ -194,7 +194,7 @@ export const BOOKED_KINDS = {
       },
       round_it_goes: { name: 'Round It Goes', hint: 'Hit the Wheel as it slows and it goes on by one', hits: 'self', spins: true, shape: around(1.6), windup: 1.1, recovery: 0.7, cooldown: 24, effects: [] },
       please_welcome: { name: 'Please Welcome, Tonight', shape: summon([['nightly_hoofer'], ['unabridged_soprano']], 2, 1), windup: 1.4, recovery: 0.8, cooldown: 34 },
-      takes_his_bow: { name: 'Takes His Bow', cued: true, hits: 'self', shape: around(1.4), windup: 0.4, recovery: 5, to: 0, effects: [] },
+      takes_his_bow: { name: 'Takes His Bow', cued: true, hits: 'self', shape: around(1.4), windup: 0.46, recovery: 5, to: 0, effects: [] },
       take_the_lights_too: {
         name: 'Take the Lights, Too', phase: 2, darkens: true, shape: around(4.2), windup: 1.9, recovery: 1.2, to: 0, force: 9, effects: [damage('emotional', 0.5, 'smarts')],
       },

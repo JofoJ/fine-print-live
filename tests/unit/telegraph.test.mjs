@@ -19,7 +19,8 @@ test('only a monster of the live content that is winding up warns of anything', 
 test('every move that hurts, and does not warn once it has landed, is drawn as it winds up', () => {
   for (const [kind, { moves }] of Object.entries(LIVE_MONSTERS)) {
     for (const move of moves) {
-      const areas = telegraphOf(winding(kind, move.id));
+      const steps = move.shape.kind === 'dance' ? { fit: [{ x: 0, z: 0 }, { x: 0, z: 4 }, { x: 3, z: 1 }] } : {}; // Picked as it winds up.
+      const areas = telegraphOf(winding(kind, move.id, steps));
       const help = ['aid', 'summon'].includes(move.shape.kind) || HELPING.includes(move.hits);
       if (move.shape.delay || move.shape.kind === 'aid') assert.deepEqual(areas, [], move.id);
       else assert.ok(areas.length > 0 && areas.every((area) => area.helps === help), move.id);

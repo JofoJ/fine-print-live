@@ -97,7 +97,8 @@ function floorOf({ rooms, floor, pickups, game, collision, segments }) {
     traps: floor.traps.traps.map(({ kind, roomId, x, z }) => [kind, roomId, x, z]),
     blocked: floor.navGrid.blocked,
     colliders: collision.colliders.length,
-    monsters: monsters.map(({ kind, roomId, x, z, hp, state }) => [kind, roomId, x, z, hp, state]),
+    // In no order: a room that was filled again comes last here, and in its place on a floor put back.
+    monsters: monsters.map(({ kind, roomId, x, z, hp, state }) => [kind, roomId, x, z, hp, state]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3]),
   };
 }
 

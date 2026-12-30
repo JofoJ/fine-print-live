@@ -52,7 +52,7 @@ export function mapOf({ dungeon, rooms, doors, stairs, hasKey, shortcuts = [], t
       const round = shortcuts.find(({ roomId, open }) => roomId === room.id && !open);
       if (round) return { id: room.id, look: 'fenced', mark: 'lock', name: `${name}, ${countFor(round, rooms)}`, x: cx, z: cz };
       const look = lookOf(room);
-      const mark = role === 'exit' && stairs ? 'stairs' : role === 'key' && isKnown(room) && look !== 'cleared' && !hasKey ? 'key' : look === 'safe' ? 'safe' : look === 'cleared' ? 'tick' : null;
+      const mark = role === 'exit' && stairs && isKnown(room) ? 'stairs' : role === 'key' && isKnown(room) && look !== 'cleared' && !hasKey ? 'key' : look === 'safe' ? 'safe' : look === 'cleared' ? 'tick' : null;
       const inside = room.lit ? monsters.filter(({ alive, roomId }) => alive && roomId === room.id).length : 0;
       const label = inside > 0 ? `${name}, ${inside} there` : name;
       const green = greens.get(room.id);

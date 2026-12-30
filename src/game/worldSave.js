@@ -385,11 +385,11 @@ export function readSave(raw) {
       cots: list(cot)(record.cots),
       turf: nullOr(war)(record.turf ?? null), // A save from before there was a war has none.
       holding: nullOr(towns)(record.holding ?? null), // Nor this: every green that is won is held.
-      billing: nullOr(runningOrder)(record.billing ?? null), // Nor this: every place that is cleared is the contestants'.
       segment: nullOr(segment)(record.segment),
       revolves: record.revolves === undefined ? [] : list(revolve)(record.revolves), // Version 2 had none at first.
       tide: nullOr(tide)(record.tide ?? null), // Nor this: low water.
       gravity: record.gravity === undefined ? [] : list(lever)(record.gravity), // Nor this: every switch as it was drawn.
+      billing: nullOr(runningOrder)(record.billing ?? null), // Nor this: every place that is cleared is the contestants'.
       growth: record.growth === undefined ? [] : texts(record.growth), // Nor this: no lamp of the halls lit.
       slain: count(record.slain),
       deaths: count(record.deaths),
@@ -474,11 +474,11 @@ function floorRecord(sim, placeOf) {
       .map(({ id, cotRoomId }) => ({ number: numberOf(id), room: nameOf(cotRoomId) })),
     turf: sim.turf.record(),
     holding: sim.holding.record(),
-    billing: sim.billing.record(),
     segment: segmentRecord(sim),
     revolves: sim.revolves.record(),
     tide: sim.tide.record(),
     gravity: sim.gravity.record(),
+    billing: sim.billing.record(),
     growth: sim.growth.record(),
   };
 }
