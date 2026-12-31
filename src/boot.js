@@ -32,11 +32,21 @@ function asGuest() {
   return { seed: null, contestant: { ...contestant, ...asked }, monsters, foes };
 }
 
+// The Show's type is in the page as data, but a face is only read once it is asked for. The first
+// screen waits for all of it, a moment at most, so its words do not move when it arrives.
+const TYPE = ['500 1em "FP Garamond"', '700 1em "FP Garamond"', 'italic 400 1em "FP Garamond"', '400 1em "FP Mono"', '600 1em "FP Mono"', '600 1em "FP Broadcast"'];
+function typeReady() {
+  if (!document.fonts?.load) return Promise.resolve();
+  const loaded = Promise.all(TYPE.map((font) => document.fonts.load(font))).catch(() => {});
+  return Promise.race([loaded, new Promise((done) => { setTimeout(done, 1500); })]);
+}
+
 async function choose() {
   if (guest) return asGuest();
   if (season) return goBackstage({ storage: pageStorage(), last: createWalkOn(pageStorage()).last(), seed: params.get('seed') });
   // Asked for once: a reload starts at the first screen again.
   if (params.has('sign')) window.history.replaceState(null, '', window.location.pathname);
+  await typeReady();
   root.hidden = false;
   if (reel) return runReel({ root, onBack: () => goTo('') });
   if (forTwo) {
