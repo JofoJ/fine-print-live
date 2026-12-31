@@ -716,6 +716,12 @@ When you change the rules:
 3. The lines of `derive.js` for `second`, or that contestant is weaker until the newer version is back. This one can be left out: nothing is lost.
 4. A content mark that is its own, as ever: a page of the newer version is told to reload.
 
+**To take back Floor 15**, the build before it goes back as it was, and needs nothing added. Put its files in a commit on top of the release, and do not rewrite the branch: `git commit-tree <before>^{tree} -p <release> -m "Take back Floor 15"`. Tried with both servers on one file:
+
+- A world on Floor 15 is listed, refused as `newer`, and not written to. It opens again, with all that is in it, once Floor 15 is back.
+- A world on any floor before goes on. All that is new (gear, perks, people, favours, `billing`) is had on Floor 15 only, so there is nothing in it for the older build to drop.
+- A world that has finished Floor 14 is finished again. An open page of the newer version is told to reload.
+
 ## Playing for two
 
 Two browsers each run the whole simulation from the same seed and the same two contestants, and send each other only Intents. The Node server passes those on and knows no rules.
