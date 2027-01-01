@@ -7,10 +7,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = (file) => path.join(root, 'src', file);
 const outFile = path.join(root, 'dist', 'fine-print-live.html');
 
-const [template, css, uiCss, guideCss, paperCss, result] = await Promise.all([
+const [template, css, uiCss, bandCss, guideCss, paperCss, result] = await Promise.all([
   readFile(src('index.html'), 'utf8'),
   readFile(src('styles.css'), 'utf8'),
   readFile(src('shell/ui.css'), 'utf8'),
+  readFile(src('shell/band.css'), 'utf8'),
   readFile(src('shell/guide.css'), 'utf8'),
   readFile(src('shell/paper.css'), 'utf8'),
   build({
@@ -31,7 +32,7 @@ const [template, css, uiCss, guideCss, paperCss, result] = await Promise.all([
 const js = result.outputFiles[0].text;
 const escapeClosingTag = (text) => text.replace(/<\/script/gi, '<\\/script');
 // The page is one file, so each font the stylesheets name in src/fonts goes in as data.
-const allCss = `${css}\n${uiCss}\n${guideCss}\n${paperCss}`;
+const allCss = `${css}\n${uiCss}\n${bandCss}\n${guideCss}\n${paperCss}`;
 const fontUrls = [...new Set(allCss.match(/url\('fonts\/[\w.-]+\.woff2'\)/g) ?? [])];
 const fonts = await Promise.all(fontUrls.map(async (url) => {
   const file = url.slice("url('".length, -"')".length);

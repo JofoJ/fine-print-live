@@ -73,8 +73,9 @@ test('the strip has room for the name of every class, alone and with another, at
           window.__game.act('testShow', { sheet: { level, cls, second, unspent, xp: level * 29 } });
           await drawn();
           const box = strip.getBoundingClientRect();
-          const parts = [...strip.children].filter((node) => node.offsetParent && node.textContent).map(words);
-          const isOut = parts.some(({ left, right }) => left < box.left || right > box.right) || box.left < 0 || box.right > window.innerWidth;
+          const said = [...strip.children].filter((node) => node.offsetParent && node.textContent).map(words);
+          const parts = [...said, words(document.querySelector('#level b'))];
+          const isOut = said.some(({ left, right }) => left < box.left || right > box.right) || box.left < 0 || box.right > window.innerWidth;
           const isOver = parts.some((a, at) => parts.slice(at + 1).some((b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 2 && b.bottom > a.top + 2));
           if (parts.length < 2 || isOut || isOver) found.push(`${level} ${cls} ${second} ${unspent}`);
         }
@@ -83,6 +84,39 @@ test('the strip has room for the name of every class, alone and with another, at
       expect(wrong, `${width} x ${height}${large ? ', large text' : ''}`).toEqual([]);
     }
   }
+  assertClean(diag);
+});
+
+test('the band shows the bars, the stats and the face, and names a picture under the mouse', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const diag = await openFile(page, { query: '?seed=strip', map: 'office' });
+  const band = async () => (await readout(page)).band;
+  await expect.poll(async () => (await band()).face).toBe(true);
+  expect(await band()).toMatchObject({
+    vitals: ['64/64', 'ST 32', 'MP 32'],
+    stats: { brawn: '5', reflex: '5', grit: '5', smarts: '5', charm: '5' },
+    counters: { gold: '0', slain: '0', viewers: '200', subscribers: '0' },
+    dial: { title: `Floor 1 of ${LAST}: Orientation`, lit: 1, of: LAST },
+    tip: null,
+  });
+  await page.locator('[data-tally="grit"]').evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    window.__at = [x + width / 2, y + height / 2];
+  });
+  await page.mouse.move(...await page.evaluate(() => window.__at));
+  await expect(page.locator('#hud-tip')).toHaveText('Grit: More Health and Stamina');
+  await page.mouse.move(640, 200);
+  await expect(page.locator('#hud-tip')).toBeHidden();
+  await page.evaluate(() => window.__game.act('testShow', { health: 0.2 }));
+  await expect(page.locator('#vitals')).toHaveClass(/low/);
+  assertClean(diag);
+});
+
+test('the practice room has the bars, and nothing of a show', async ({ page }) => {
+  const diag = await openTestRoom(page, { seed: 'bare' });
+  await expect(page.locator('#vitals')).toBeVisible();
+  await expect(page.locator('#level')).toBeHidden();
+  await expect(page.locator('#right-corner')).toBeHidden();
   assertClean(diag);
 });
 

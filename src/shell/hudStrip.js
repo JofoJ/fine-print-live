@@ -1,6 +1,6 @@
-// What stands round the skill bar in HTML: the level and the XP over it, the belt to its
-// right, and to its left what is waiting to be opened and who is paying. It reads the sheet and draws only
-// what has changed.
+// What a sheet has in hand, in the band along the bottom (hudBand.js): the level and the XP
+// over the bars, above those what is waiting to be opened or spent and who is paying, and the
+// Encore and the belt right of the skills. It reads the sheet and draws only what has changed.
 
 import { HELD_SLOTS, ENDORSEMENT, readAddendum } from '../game/content/live/addenda.js';
 import { SPONSORS } from '../game/content/live/sponsors.js';
@@ -25,13 +25,16 @@ const countOf = (sheet, id) => sheet.items?.[id] ?? 0;
 const TIERS = ['crumpled', 'standard', 'priority', 'express', 'certified', 'notarized'];
 const bestOf = (parcels) => parcels.reduce((best, { tier }) => (TIERS.indexOf(tier) > TIERS.indexOf(best) ? tier : best), 'crumpled');
 
-export function createHudStrip({ parent, game }) {
+/** `band` has the places these parts go: `corner`, `vitals` and `rightOfBar`. */
+export function createHudStrip({ band, game }) {
   const name = el('b', {});
-  const level = el('span', { className: 'level' });
+  const level = el('b', {});
+  const diamond = el('div', { id: 'level', data: { ui: 'level' } }, level);
   const fill = el('i', {});
   const left = el('span', { className: 'xp-left' });
-  const owed = el('span', { className: 'owed' });
-  const xp = el('div', { id: 'xp', data: { ui: 'xp' } }, level, name, el('span', { className: 'track' }, fill), left, owed);
+  const owed = el('span', {});
+  const owedMark = el('div', { id: 'owed', hidden: true, data: { ui: 'owed' } }, el('b', { 'aria-hidden': 'true' }, '!'), owed);
+  const xp = el('div', { id: 'xp', data: { ui: 'xp' } }, name, left, el('span', { className: 'track' }, fill));
   const belt = el('div', { id: 'belt', data: { ui: 'belt' } });
   const held = el('div', { id: 'held', data: { ui: 'held' } });
   const sponsors = el('div', { id: 'crests', data: { ui: 'crests' } });
@@ -39,8 +42,10 @@ export function createHudStrip({ parent, game }) {
   const encorePicture = el('span', { className: 'picture' });
   const encoreKey = cornerKey('encore');
   const encoreWhy = el('em', { hidden: true });
-  const encore = el('div', { id: 'encore', data: { ui: 'encore' } }, el('span', { className: 'well' }, charge, encorePicture), encoreKey, el('small', {}, 'Encore'), encoreWhy);
-  parent.append(xp, el('div', { id: 'left-of-bar' }, sponsors, held), el('div', { id: 'right-of-bar' }, belt, encore));
+  const encore = el('div', { id: 'encore', data: { ui: 'encore' } }, el('small', {}, 'Encore'), el('span', { className: 'well' }, charge, encorePicture), encoreKey, encoreWhy);
+  band.vitals.before(el('div', { id: 'left-of-bar' }, owedMark, sponsors, held));
+  band.vitals.prepend(diamond, xp);
+  band.rightOfBar.append(encore, belt);
   const shown = { xp: '', belt: '', held: '', sponsors: '', encore: '' };
   let encoreRefused = null; // { text, until }
   let refused = null; // { slot, text, until }
@@ -88,27 +93,27 @@ export function createHudStrip({ parent, game }) {
   }
 
   return {
-    /** `sides` are the left and right edges of the skill bar, in pixels. */
-    sync({ sides, visible }) {
+    sync({ visible }) {
       if (!visible) encore.hidden = true;
-      for (const part of [xp, belt, held, sponsors]) part.hidden = !visible;
+      for (const part of [diamond, xp, belt, held, sponsors, owedMark]) part.hidden = !visible;
       if (!visible) return;
       const { sheet } = game.local();
       encore.hidden = !game.season;
       if (game.season) syncEncore(game.local());
-      parent.style.setProperty('--bar-left', `${sides[0]}px`);
-      parent.style.setProperty('--bar-right', `${sides[1]}px`);
       const need = xpToNext(sheet.level);
       const { cot } = game.season ? { cot: [] } : waitingFor(sheet); // A season has no cot to spend anything at.
       when('xp', [sheet.level, sheet.xp, sheet.cls, sheet.second, ...cot], () => {
-        level.textContent = `Level ${sheet.level}`;
+        level.textContent = String(sheet.level);
+        diamond.title = `Level ${sheet.level}`;
         name.replaceChildren(...(sheet.cls ? classNodes(sheet) : ['Unsigned']));
         xp.classList.toggle('two', Boolean(sheet.second));
         fill.style.width = `${Math.min(100, (sheet.xp / need) * 100).toFixed(1)}%`;
         left.textContent = `${sheet.xp}/${need} XP`;
+        xp.title = `${sheet.xp} of ${need} XP to level ${sheet.level + 1}`;
         owed.textContent = cot[0] ?? '';
-        owed.title = cot.length > 0 ? `At any cot: ${cot.join(' and ')}` : '';
+        owedMark.title = cot.length > 0 ? `At any cot: ${cot.join(' and ')}` : '';
       });
+      owedMark.hidden = owed.textContent === '';
       if (refused && game.time >= refused.until) refused = null;
       const places = BELT.map((slot) => {
         const id = sheet.belt?.[slot] ?? null;
@@ -151,7 +156,7 @@ export function createHudStrip({ parent, game }) {
     },
     getInfo: () => ({
       encore: encore.hidden ? null : { full: charge.style.height, ready: encore.classList.contains('ready'), says: encoreWhy.textContent },
-      level: level.textContent, className: name.textContent, xp: left.textContent, owed: owed.textContent,
+      level: diamond.title, className: name.textContent, xp: left.textContent, owed: owed.textContent,
       belt: [...belt.children].map((place) => place.innerText.replace(/\s+/g, ' ').trim()), parcels: held.innerText.trim(), sponsors: [...sponsors.querySelectorAll('[data-crest], [data-addendum]')].map(({ dataset }) => dataset.crest ?? dataset.addendum),
     }),
   };

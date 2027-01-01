@@ -1,6 +1,7 @@
-// Native-resolution HUD overlay: pixel-font stats, three bars, the tide, statuses, the skill
-// bar of icons (which flashes when Hastened), labels over combatants, boss bar,
-// toasts, title card, death card, results card, and the corner sound hint. No
+// Native-resolution HUD overlay: the skill bars of icons (which flash when Hastened),
+// labels over combatants, boss bar, the tide and the Cook, toasts, title card, death card,
+// and what the crowd and a dare are up to. What stands round the skill bar, the vitals and
+// the counts, is the band's (src/shell/hudBand.js); what they say is reported from here. No
 // WebGL text is used.
 
 import { isBillFull } from '../game/billing.js';
@@ -8,7 +9,6 @@ import { shortNameFor } from '../input/keys.js';
 import { comfort } from './comfort.js';
 import { AudienceHud } from './audienceHud.js';
 import { drawReward } from './rewardPictures.js';
-import { STATUS_COLORS } from './combatView.js';
 import { requireIsHidden } from './hidden.js';
 import { PLATE, drawPlate } from './hudPlate.js';
 import {
@@ -19,51 +19,23 @@ import {
 import { deathLines, drawDeathCard, resultsLines } from './hud/cards.js';
 import { drawApplause } from './hud/applauseMark.js';
 import { CombatNumbers } from './hud/combatNumbers.js';
-import { localEntry } from './hud/local.js';
 import { SkillBar, nameplate, paceLine } from './hud/skillBar.js';
 import { TextRoom } from './hud/textRoom.js';
 import { drawTideDial, tideText } from './hud/tideDial.js';
 import { cookSight, cookText, drawCookMark } from './hud/cookMark.js';
+import { isLowHealth, localBars, purseLines, statusLines } from './hud/vitals.js';
 
 export const HUD_CONFIG = Object.freeze({
   titleSeconds: 2,
   toastSeconds: 2.6,
   comboSeconds: 1.2,
-  barWidth: 140, // shared by the three bars of the local contestant
+  bossBarReach: 1010, // In a window narrower than this, what is in the top corners starts under the boss bar.
 });
 
 /** How many lines up a label may move to be clear of another. */
 const LABEL_MOVES = 4;
-
-/** The three bars of that contestant, top to bottom. */
-/** The purse, what the bank holds if it holds anything, and the count of the fallen. */
-function purseLines(state, contestant) {
-  const banked = contestant?.sheet.banked ?? 0;
-  return [`GOLD ${state.gold}`, ...(banked > 0 ? [`BANKED ${banked}`] : []), `SLAIN ${state.slain}`];
-}
-
-function localBars(state) {
-  const entry = localEntry(state);
-  if (!entry) return [];
-  const { hp, maxHp, stamina, maxStamina, mp, maxMp } = entry;
-  return [
-    { label: 'HP', value: hp, max: maxHp, color: '#b83a2c' },
-    { label: 'ST', value: stamina, max: maxStamina, color: '#5c8a3a' },
-    { label: 'MP', value: mp, max: maxMp, color: '#3a66b8' },
-  ].map((bar) => ({ ...bar, text: `${bar.label} ${Math.floor(bar.value)}/${Math.floor(bar.max)}` }));
-}
-
-/** One line per status on a combatant, with the whole seconds left. */
-function statusLines(body) {
-  return Object.entries(body?.statuses ?? {}).map(([id, { time }]) => ({
-    text: `${id.toUpperCase()} ${Math.ceil(time - 1e-6)}`, color: STATUS_COLORS[id],
-  }));
-}
-
-function isLowHealth(state) {
-  const entry = localEntry(state);
-  return Boolean(entry) && state.gameState === 'playing' && entry.hp > 0 && entry.hp <= entry.maxHp * 0.25;
-}
+/** How far down the hint about sound comes, in the corner that the tide's dial has as well. */
+const UNDER_HINT = 52;
 
 export class Hud {
   /**
@@ -226,15 +198,16 @@ export class Hud {
       width,
       height,
       scale,
-      // In a narrow window a full-size audience would reach the bars and statuses on the left.
+      // In a narrow window a full-size audience would reach across to the left.
       audienceScale: width < (comfort.large ? 630 : 480) ? 1 : scale,
-      dialScale: width < 480 ? 2 : scale, // The tide's dial, which has the same neighbour.
+      dialScale: width < 480 ? 2 : scale, // The tide's dial, which is across from it.
       titleScale,
       deathScale,
       lineHeight,
       margin,
       barWidth: Math.max(140, Math.min(420, width - 260)),
       barHeight: 12,
+      bossBarY: margin + pixelTextHeight(scale) + 8,
     };
   }
 
@@ -310,6 +283,15 @@ export class Hud {
     ctx.clearRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = false;
 
+    // ---- The floor darkens under the band along the bottom -----------------
+    const shadeTop = height - Math.min(height * 0.3, 80 * scale);
+    const shade = ctx.createLinearGradient(0, shadeTop, 0, height);
+    shade.addColorStop(0, 'rgba(6,6,10,0)');
+    shade.addColorStop(0.55, 'rgba(6,6,10,0.42)');
+    shade.addColorStop(1, 'rgba(6,6,10,0.86)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, shadeTop, width, height - shadeTop);
+
     // ---- Low-health pulse (soft red edge vignette) -------------------------
     if (isLowHealth(state)) {
       const pulse = 0.55 + 0.3 * comfort.flash * Math.sin(this.game.time * 6.4);
@@ -325,91 +307,37 @@ export class Hud {
     }
 
     const room = new TextRoom();
+    const { slots } = this.skillBar.slots(state, layout);
+    this.skillBarTop = slots[0]?.y ?? height; // for what stands over and beside it in HTML
+    room.reserve({ left: 0, top: this.skillBarTop, width, height: height - this.skillBarTop }); // the band's
     this.#drawLabels(layout, room);
     this.numbers?.draw(ctx, layout, room);
     this.#drawDoorHint(layout);
     const skillBarTop = this.skillBar.draw(ctx, state, layout);
-    // For what stands over and beside it in HTML.
-    const slots = this.skillBar.slots(state, layout).slots;
-    this.skillBarTop = slots[0]?.y ?? height;
+    this.skillBarFoot = slots.length > 0 ? height - slots[0].y - slots[0].size : layout.margin; // from the foot of the screen to the slots
     const last = this.skillBar.spare(state, layout)?.slots.at(-1) ?? slots.at(-1);
     this.skillBarSides = slots.length > 0 ? [slots[0].x, last.x + last.size] : [width / 2, width / 2];
 
-    // ---- Health, Stamina and MP (top-left) ---------------------------------
+    const toastTop = skillBarTop - pixelTextHeight(Math.max(2, scale)) - 20 - this.lift;
+    const comboScale = scale + 2;
+    const comboTop = toastTop - pixelTextHeight(comboScale) - 20;
     const panelPad = 8;
-    const bars = localBars(state);
-    const barStep = layout.lineHeight + 2 * scale;
-    const textInset = 2 * scale;
-    const barWidth = Math.max(HUD_CONFIG.barWidth, ...bars.map(({ text }) => pixelTextWidth(text, scale) + textInset * 2));
-    const barHeight = pixelTextHeight(scale) + textInset * 2 - scale;
-    if (bars.length > 0) {
-      drawPlate(
-        ctx,
-        layout.margin - panelPad,
-        layout.margin - panelPad,
-        barWidth + panelPad * 2,
-        (bars.length - 1) * barStep + barHeight + panelPad * 2,
-        { accent: PLATE.accent.live, unit: Math.min(scale, panelPad / 3) },
-      );
-    }
-    bars.forEach(({ value, max, color, text }, i) => {
-      const y = layout.margin + i * barStep;
-      const fraction = Math.max(0, Math.min(1, value / Math.max(1, max)));
-      const filled = Math.round(barWidth * fraction);
-      ctx.fillStyle = '#16141b';
-      ctx.fillRect(layout.margin, y, barWidth, barHeight);
-      ctx.fillStyle = color;
-      ctx.fillRect(layout.margin, y, filled, barHeight);
-      // A lit top edge on what is left, and a notch at each quarter.
-      ctx.fillStyle = 'rgba(255,240,215,0.22)';
-      ctx.fillRect(layout.margin, y, filled, Math.max(1, Math.floor(barHeight / 4)));
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      for (let quarter = 1; quarter < 4; quarter += 1) {
-        ctx.fillRect(layout.margin + Math.round((barWidth * quarter) / 4), y + barHeight - scale * 2, Math.max(1, scale / 2), scale * 2);
-      }
-      drawPixelText(ctx, text, layout.margin + textInset, y + Math.floor((barHeight - pixelTextHeight(scale)) / 2), {
-        scale, color: '#f4eee0',
-      });
-    });
 
-    // ---- The tide (under the bars, on a floor that has one) ----------------
+    // In a narrow window what is in the top corners starts under the boss bar.
+    this.cornerTop = width < HUD_CONFIG.bossBarReach ? layout.bossBarY + layout.barHeight + 4 : layout.margin - panelPad;
+
+    // ---- The tide (top-left, on a floor that has one) ----------------------
     const { tide } = this.game;
-    this.dialBottom = tide && bars.length > 0 ? drawTideDial(ctx, tide, {
-      left: layout.margin - panelPad, top: layout.margin + bars.length * barStep + panelPad + scale, width, scale: layout.dialScale, pad: panelPad, time: this.game.time,
+    this.dialBottom = tide && this.game.local() ? drawTideDial(ctx, tide, {
+      left: layout.margin - panelPad, top: Math.max(this.cornerTop, this.soundHint && !this.soundHint.hidden ? UNDER_HINT : 0), width, scale: layout.dialScale, pad: panelPad, time: this.game.time,
     }) : 0;
 
-    // ---- Statuses on the local contestant (under those) --------------------
-    const statusTop = Math.max(layout.margin + bars.length * barStep + panelPad, this.dialBottom) + 2 * scale;
-    statusLines(this.game.local()?.body).forEach(({ text, color }, i) => {
-      drawPixelText(ctx, text, layout.margin, statusTop + i * layout.lineHeight, { scale, color });
-    });
-
-    // ---- Gold / slain (top-right) ------------------------------------------
-    const stats = purseLines(state, this.game.local());
-    const statsWidth = Math.max(...stats.map((line) => pixelTextWidth(line, scale)));
-    const statsX = width - layout.margin;
-    const statsHeight = stats.length * layout.lineHeight - 2 * scale;
-    drawPlate(
-      ctx,
-      statsX - statsWidth - panelPad,
-      layout.margin - panelPad,
-      statsWidth + panelPad * 2,
-      statsHeight + panelPad * 2,
-      { accent: PLATE.accent.gold, unit: Math.min(scale, panelPad / 3) },
-    );
-    for (let i = 0; i < stats.length; i += 1) {
-      drawPixelText(ctx, stats[i], statsX, layout.margin + i * layout.lineHeight, {
-        scale,
-        align: 'right',
-        color: i === 0 ? '#f2cf7a' : stats[i].startsWith('BANKED') ? '#7fd4ff' : '#e8e2d4',
-      });
-    }
-
+    // ---- The crowd and a dare (top-right, while there is either) -----------
     const { audienceScale } = layout;
     const audiencePanel = this.audience.draw(ctx, state, {
-      right: statsX,
-      top: layout.margin + statsHeight + panelPad + 2 * scale,
-      lowest: height / 2, // Under that is what is said in the middle of a small window.
+      right: width - layout.margin,
+      top: this.cornerTop,
+      lowest: Math.min(height / 2, comboTop), // Under that is what is said in the middle of a small window.
       scale: audienceScale,
       lineHeight: pixelTextHeight(audienceScale) + 2 * audienceScale,
       pad: panelPad,
@@ -455,7 +383,7 @@ export class Hud {
       const barW = layout.barWidth;
       const barH = layout.barHeight;
       const barX = Math.round((width - barW) / 2);
-      const barY = layout.margin + pixelTextHeight(scale) + 8;
+      const barY = layout.bossBarY;
       const fraction = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
       drawPlate(ctx, barX - 2, barY - 2, barW + 4, barH + 4, { accent: null, unit: scale });
       ctx.fillStyle = '#2a1a1c';
@@ -477,10 +405,8 @@ export class Hud {
     }
 
     // ---- Toast and combo (above the skill bar) -----------------------------
-    const toastTop = skillBarTop - pixelTextHeight(Math.max(2, scale)) - 20 - this.lift;
     if (this.combo) {
-      const comboScale = scale + 2;
-      drawPixelText(ctx, this.combo.text, Math.round(width / 2), toastTop - pixelTextHeight(comboScale) - 20, {
+      drawPixelText(ctx, this.combo.text, Math.round(width / 2), comboTop, {
         scale: comboScale,
         align: 'center',
         color: '#ffd24a',
@@ -543,7 +469,7 @@ export class Hud {
     const layout = this.#layout(width, height);
     const titleRemaining = HUD_CONFIG.titleSeconds - this.game.time;
     const titleVisible = titleRemaining > 0 && state.gameState !== 'deathCard';
-    const stats = purseLines(state, this.game.local());
+    const stats = purseLines(state);
     const toast = this.toast
       ? {
         text: this.toast.text,

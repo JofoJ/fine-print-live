@@ -1423,7 +1423,7 @@ function frame(now) {
     safely('hud', () => hud.render());
   }
   syncPage();
-  safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28), hud.dialBottom + 6), scale: 2 }));
+  safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(56, hud.cornerTop ?? 0, hud.dialBottom + 8), scale: 2 })); // under the hint about sound
   requestAnimationFrame(frame);
 }
 

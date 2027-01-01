@@ -1,4 +1,5 @@
-/* ---- The map and the objective, bottom right, and the arrow that points the way.
+/* ---- The map and the objective, over the right end of the band, and the arrow that points the way.
+   The small map has no frame: the land stands on the floor by its own line.
    One size follows the window, the same as #ui's, so it reads the same on a call. */
 
 #guide, #way { font-size: calc(var(--text) * clamp(14px, min(1.25vw, 2.2222vh), 32px)); }
@@ -6,7 +7,7 @@
 #guide {
   position: fixed;
   right: 1em;
-  bottom: 3.6em; /* clear of the hint about sound */
+  bottom: 5.9em; /* over the counts and the dial */
   z-index: 7;
   width: 18em;
   color: #f1ead8;
@@ -19,18 +20,16 @@
 #guide .map {
   position: relative;
   height: 10.5em;
-  border: 2px solid #5b4630;
-  background: rgba(10, 9, 15, 0.72);
   cursor: pointer;
   pointer-events: auto;
 }
-#guide .map:hover { border-color: #d6a060; }
+#guide:not(.large) .map:hover canvas { filter: brightness(1.25); }
 #guide.fight:not(.large) .map { opacity: 0.35; pointer-events: none; }
 #guide canvas { display: block; width: 100%; height: 100%; }
 #guide .pins { position: absolute; inset: 0; overflow: hidden; }
 #guide .pins i { position: absolute; top: 0; left: 0; }
 #guide kbd {
-  position: absolute; top: 0.3em; right: 0.3em; min-width: 1.5em; border: 1px solid #d6a060; border-bottom-width: 3px;
+  position: absolute; right: 0.3em; bottom: 0.3em; min-width: 1.5em; border: 1px solid #d6a060; border-bottom-width: 3px;
   background: #2a2119; color: #ffe0a8; font: 700 max(13px, 0.8em)/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center;
 }
 #guide .title, #guide .legend { display: none; margin: 0; }
@@ -75,19 +74,16 @@
 }
 #guide .favours .ready { border-left-color: #7dffb0; color: #c8ffdc; }
 
-/* Clear of the belt, which the larger text brings as far as this. */
-.large-text #guide, .large-text #guide.large { bottom: 5.6em; }
-@media (min-width: 761px) and (max-width: 1180px) { #guide:not(.large) { bottom: 5.6em; } }
 #guide.large { inset: 0; width: auto; z-index: 9; display: grid; place-content: center; justify-items: center; }
-#guide.large .map { width: min(66em, 94vw); height: min(36em, 70vh); border-color: #d6a060; background: rgba(10, 9, 15, 0.93); }
+#guide.large .map { width: min(66em, 94vw); height: min(36em, 70vh); border: 2px solid #d6a060; background: rgba(10, 9, 15, 0.93); }
 #guide.large .title { display: block; position: absolute; top: 0.6em; left: 0.8em; z-index: 1; color: #ffe0a8; font-size: 1.35em; }
 #guide.large .legend { position: absolute; bottom: 0.7em; left: 1em; display: flex; flex-wrap: wrap; gap: 0.2em 1.4em; }
 #guide .legend span::before { content: ''; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.45em; background: var(--swatch); }
-#guide .unfought { --swatch: #d9a04a; }
-#guide .cleared { --swatch: #8b98a8; }
-#guide .safe { --swatch: #3f9d8f; }
+#guide .unfought { --swatch: #e6ac52; }
+#guide .cleared { --swatch: #a9b6c4; }
+#guide .safe { --swatch: #5cc9b7; }
 #guide .shut { --swatch: #ffe0a8; }
-#guide .live { --swatch: #e0503c; }
+#guide .live { --swatch: #ff6a52; }
 #guide .locked { --swatch: #d48cff; }
 #guide .unleased { --swatch: repeating-linear-gradient(90deg, #5a5a78 0 2px, #17182a 2px 5px); }
 #guide:not(.land) .unleased { display: none; }
@@ -122,12 +118,12 @@ body:has(#guide.large) #ui .lower { visibility: hidden; }
 /* What Clause says is in the middle, and wraps before it reaches the map. */
 @media (min-width: 761px) { #ui .lower { max-width: calc(100vw - 39em); } }
 
-/* In a season the Encore's meter comes this far across. */
-@media (min-width: 761px) and (max-width: 1200px) { #guide.no-map:not(.large) { bottom: 6.6em; } }
+/* The counts go up a step where they have no room, and this goes up over them. */
+body:has(#ui.counts-up) #guide:not(.large) { bottom: 9.6em; }
 
 /* A phone has no room for both, so it gets the words. */
 @media (max-width: 760px) {
-  #guide:not(.large) { top: 200px; right: 10px; bottom: auto; width: 13em; }
+  #guide:not(.large), body:has(#ui.counts-up) #guide:not(.large) { top: 9em; right: 10px; bottom: auto; width: 13em; }
   #guide:not(.large) .map { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #way i, #guide .goal { animation: none; } }

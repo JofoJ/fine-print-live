@@ -22,7 +22,7 @@ On the first screen choose **Play now, sign nothing**. Pick a race and a name. A
 
 - Three weapons stand in the lobby, on the way out. Walk up to one and a card compares it with bare fists. **E** takes it and the others vanish; walking past keeps the fists, which get stronger the more they are used.
 - Clear the first room. It pays, you gain a level, and three more weapons appear, of other kinds.
-- Point out the audience, top right. Viewers rise when you play well, and sponsors follow them.
+- Point out the audience, bottom right: the eye is who is watching, the bell who has subscribed. Viewers rise when you play well, and sponsors follow them.
 - Point out Clause, who reads the contract aloud and is not on your side.
 
 ## 2. Builds (4 minutes)

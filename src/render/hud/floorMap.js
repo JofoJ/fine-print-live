@@ -12,10 +12,21 @@ import { outlineOf } from './worldMap.js';
 const DIAGONAL = Math.SQRT1_2;
 const STEEP = ISO_DIRECTION.y / Math.hypot(ISO_DIRECTION.x, ISO_DIRECTION.y, ISO_DIRECTION.z);
 const MARGIN = 2.5; // metres round what is shown
+/** Each kind of place is the light line round it, and the same colour lies dark inside. The legend's swatches, in guide.css, are these. */
 const COLORS = Object.freeze({
-  line: '#0c0b11', corridor: '#5f5a66', unfought: '#d9a04a', live: '#e0503c', cleared: '#8b98a8', safe: '#3f9d8f', fenced: '#7d7488',
-  shut: '#ffe0a8', locked: '#d48cff', held: '#ffcf6a', lost: '#e2507e', theirs: '#ff7ac0', key: '#ffd24a', ink: '#fff6df', dark: '#17110a',
+  line: '#0c0b11', corridor: '#98907f', unfought: '#e6ac52', live: '#ff6a52', cleared: '#a9b6c4', safe: '#5cc9b7', fenced: '#7d7488',
+  shut: '#ffe0a8', locked: '#d48cff', held: '#ffcf6a', lost: '#e2507e', theirs: '#ff7ac0', key: '#ffd24a', ink: '#fff6df', dark: '#17110a', badge: '#14121a',
 });
+
+/** The colour of a room: what has become of it, or whose block it is. */
+const edgeOf = ({ look, side }) => (side && look !== 'live' ? `#${TURF_COLORS[side].toString(16).padStart(6, '0')}` : COLORS[look]);
+
+/** The same colour lying dark: `share` of it over the map's own line. */
+function groundOf(edge, share) {
+  const parts = (color) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+  const under = parts(COLORS.line);
+  return `rgb(${parts(edge).map((part, i) => Math.round(part * share + under[i] * (1 - share))).join(', ')})`;
+}
 
 /** Where a point of the floor is on the map, in metres across and down. */
 export const toMap = ({ x, z }) => ({ x: (x - z) * DIAGONAL, y: (x + z) * DIAGONAL * STEEP });
@@ -133,7 +144,7 @@ function pathOf(tiles) {
 /** The marks on rooms, each about one unit across its middle. */
 const MARKS = {
   tick(ctx) {
-    ctx.strokeStyle = '#4b5663';
+    ctx.strokeStyle = '#d5dee8';
     ctx.lineWidth = 0.22;
     ctx.beginPath();
     ctx.moveTo(-0.42, 0.02);
@@ -147,7 +158,7 @@ const MARKS = {
     ctx.fillRect(-0.45, -0.14, 0.9, 0.28);
   },
   key(ctx) {
-    ctx.strokeStyle = COLORS.dark;
+    ctx.strokeStyle = '#ffd24a';
     ctx.lineWidth = 0.2;
     ctx.beginPath();
     ctx.arc(-0.32, 0, 0.24, 0, Math.PI * 2);
@@ -276,10 +287,18 @@ const MARKS = {
   },
 };
 
-function drawMark(ctx, mark, { x, y }, size) {
+/** A mark on a round badge, so that it reads on any ground. */
+function drawMark(ctx, mark, { x, y }, size, edge) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size, size);
+  ctx.beginPath();
+  ctx.arc(0, 0, 0.95, 0, Math.PI * 2);
+  ctx.fillStyle = COLORS.badge;
+  ctx.fill();
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 0.14;
+  ctx.stroke();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   MARKS[mark](ctx);
@@ -365,19 +384,24 @@ export function drawMap(ctx, map, tiles, fit, { width, height, text = 0, land = 
   };
   if (land) drawOnLand(ctx, map, tiles, fit, land);
   const shapes = land ? [] : [
-    ...map.corridors.map((id) => ({ path: pathOf(tiles.corridor.get(id) ?? []), color: COLORS.corridor })),
-    ...map.rooms.map(({ id, look, side }) => ({ path: pathOf(tiles.room.get(id) ?? []), color: side && look !== 'live' ? `#${TURF_COLORS[side].toString(16).padStart(6, '0')}` : COLORS[look] })),
-  ];
+    ...map.corridors.map((id) => ({ path: pathOf(tiles.corridor.get(id) ?? []), edge: COLORS.corridor })),
+    ...map.rooms.map((room) => ({ path: pathOf(tiles.room.get(room.id) ?? []), edge: edgeOf(room) })),
+  ].map((shape) => ({ ...shape, ground: groundOf(shape.edge, shape.edge === COLORS.live ? 0.36 : 0.26) }));
   ctx.save();
   ctx.translate(fit.x, fit.y);
   ctx.scale(fit.scale, fit.scale);
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = COLORS.line;
-  ctx.lineWidth = 5 / fit.scale;
-  for (const { path } of shapes) ctx.stroke(path);
-  for (const { path, color } of shapes) {
-    ctx.fillStyle = color;
-    ctx.strokeStyle = color; // closes the hair lines between tiles
+  // The lines go down before any ground does, so where two places meet there is none.
+  for (const wide of [7.5, 4]) {
+    ctx.lineWidth = wide / fit.scale;
+    for (const { path, edge } of shapes) {
+      ctx.strokeStyle = wide === 4 ? edge : COLORS.line;
+      ctx.stroke(path);
+    }
+  }
+  for (const { path, ground } of shapes) {
+    ctx.fillStyle = ground;
+    ctx.strokeStyle = ground; // closes the hair lines between tiles
     ctx.lineWidth = 0.6 / fit.scale;
     ctx.fill(path);
     ctx.stroke(path);
@@ -414,12 +438,14 @@ export function drawMap(ctx, map, tiles, fit, { width, height, text = 0, land = 
   const size = Math.max(11, Math.min(26, fit.scale * 4));
   if (map.van) drawVanWay(ctx, place(map.van.from), place(map.van.to), size);
   const written = []; // where there is a name already, from the top of the map down
-  for (const { mark, name, x, z, green, place: booked } of [...map.rooms].sort((a, b) => a.x + a.z - b.x - b.z)) {
+  for (const room of [...map.rooms].sort((a, b) => a.x + a.z - b.x - b.z)) {
+    const { mark, name, x, z, green, place: booked } = room;
     const at = place({ x, z });
-    if (mark) drawMark(ctx, mark, { x: at.x, y: at.y - (text ? text * 0.7 : 0) }, size);
+    const edge = edgeOf(room);
+    if (mark) drawMark(ctx, mark, { x: at.x, y: at.y - (text ? text * 0.7 : 0) }, size, edge);
     if (green) drawHands(ctx, green, { x: at.x, y: at.y - (text ? text * 0.7 : 0) }, size);
     // A headliner's star is by the mark of whoever has it, or in its place where there is none.
-    if (booked?.headliner) drawMark(ctx, 'star', { x: at.x + (mark ? size * 1.15 : 0), y: at.y - (text ? text * 0.7 : 0) }, size * (mark ? 0.8 : 1));
+    if (booked?.headliner) drawMark(ctx, 'star', { x: at.x + (mark ? size * 1.15 : 0), y: at.y - (text ? text * 0.7 : 0) }, size * (mark ? 0.8 : 1), edge);
     if (!text || !name) continue;
     ctx.font = `700 ${text}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
     ctx.textAlign = 'center';

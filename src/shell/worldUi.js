@@ -32,13 +32,13 @@ const isSettled = (answer) => answer.ok || answer.error === 'old';
 
 /**
  * `keeper` is the visit's, from worldKeeper.js, whose changes go to `show`. `input` takes the player's word that
- * they leave to the Intent. `lower` is what stands over the skill bar. `goodbye()` tells the friend that this page
+ * they leave to the Intent. `corner` is the left end of the HUD's band. `goodbye()` tells the friend that this page
  * has done with the game, and gives when they can have heard it. Made before anything else that listens for keys:
  * the last word lets none of them through.
  */
-export function createWorldUi({ parent, lower, sim, input, keeper, code, goodbye = async () => {} }) {
+export function createWorldUi({ parent, corner, sim, input, keeper, code, goodbye = async () => {} }) {
   const note = el('div', { id: 'filing', role: 'status', data: { ui: 'filing' } });
-  lower.prepend(note);
+  corner.prepend(note);
   const back = button('world-lost-back', 'Back to your worlds', { autofocus: true });
   const playOn = button('play-on-unsaved', 'Play on unsaved', { className: 'quiet' });
   // Modal, so it stands over whatever else is up, and nothing else can be clicked or have the focus.

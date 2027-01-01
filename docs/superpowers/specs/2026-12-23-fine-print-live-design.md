@@ -380,10 +380,12 @@ Gold is carried until banked.
 - **Before the floor:** Sign in, then Contestants on File, where you pick a
   contestant, with New Contestant beside it. The seed field and "Sign here",
   which starts the floor, are on Contestants on File.
-- **HUD**, in the fork's pixel font: Health, Stamina and MP bars; the four
-  skills with cooldowns and key numbers; both belt slots; gold carried and
-  banked; level and XP; the room card; a boss bar; a one-line strip for
-  Clause.
+- **HUD**, in one band along the bottom (since 2027-01-01): level and XP;
+  Health, Stamina and MP bars; the five stats; the contestant's face; the four
+  skills with cooldowns and key caps; both belt slots; gold carried and banked,
+  slain, viewers and subscribers; how far the run has got. The map is over its
+  right end. Elsewhere, and only when there is one: the room card, a boss bar,
+  and a one-line strip for Clause.
 - **Prep panel:** your known skills and the four slots; your pack and the two
   belt slots; your placed items and a click target for lobbing.
 - **Safe room panel:** stat points, bank, shop.
