@@ -8,13 +8,13 @@
 
 import { advanceDash, bentFacing, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
 import { cancelCast, inTheAir, letGo } from './castState.js';
-import { BELT_KEYS, itemById, itemRefusal, recordById, useUp } from './items.js';
+import { BELT_KEYS, itemById, itemRefusal, useUp } from './items.js';
 import { CARRYING, ECHO_SECONDS } from './classPerks.js';
 import { changeSheet } from './contestants.js';
 import { canPay, pay } from './costs.js';
 import { hasten, rechargeOf, strikePaceOf } from './pace.js';
 import { modsOf } from './power.js';
-import { skillById } from './skills.js';
+import { skillOf } from './skills.js';
 
 const PHASES = Object.freeze(['windup', 'active', 'recovery']);
 // Nine steps of 1/60 do not add up to exactly 0.15.
@@ -53,12 +53,13 @@ function resolveCast(ctx, contestant, record, strike = null) {
   if (!cast.dash && !cast.leap && !strike) landBeside(ctx, body, cast, record);
 }
 
-/** Land what a skill does beside its own effects, for the other side say: where its caster is now, or at the aim. */
-function landBeside(ctx, body, { facing, aim, fromX, fromZ }, record) {
-  const { also } = record;
-  if (!also || !body.alive) return;
-  const origin = also.at === 'start' ? { x: fromX, z: fromZ } : { x: body.x, z: body.z };
-  resolveAttack(ctx, { source: body, record: also, origin, facing: body.facing ?? facing, aim: also.at === 'aim' ? aim : null });
+/** Land what a skill does beside its own effects, for the other side say, and what its Provisos add to that: where its caster is now, or at the aim. */
+function landBeside(ctx, body, { facing, aim, fromX, fromZ }, { also, beside = [] }) {
+  for (const record of [also, ...beside]) {
+    if (!record || !body.alive) continue;
+    const origin = record.at === 'start' ? { x: fromX, z: fromZ } : { x: body.x, z: body.z };
+    resolveAttack(ctx, { source: body, record, origin, facing: body.facing ?? facing, aim: record.at === 'aim' ? aim : null });
+  }
 }
 
 /** Land the strikes that are due, `since` seconds after the active phase began. */
@@ -89,7 +90,7 @@ function comeDown(ctx, { body, cast }, record) {
 /** Move a cast on by `dt`, through as many phases as that ends. */
 function advanceCast(ctx, contestant, dt) {
   const { cast } = contestant;
-  const record = recordById(cast.itemId ?? cast.skillId);
+  const record = cast.itemId ? itemById(cast.itemId) : skillOf(contestant, cast.skillId);
   cast.time += dt;
   if (cast.dash) {
     const over = advanceDash(ctx, { source: contestant.body, record, dash: cast.dash, dt });
@@ -172,7 +173,7 @@ function mayEcho(record, all) {
 function tryCast(ctx, contestant, slot, dt) {
   const { id, body, intent } = contestant;
   const skillId = contestant.sheet.loadout[slot];
-  const record = skillById(skillId);
+  const record = skillOf(contestant, skillId);
   const reason = refusal(ctx, contestant, record, dt);
   if (reason) {
     ctx.events.emit('skillFailed', { id, skillId, slot, reason });

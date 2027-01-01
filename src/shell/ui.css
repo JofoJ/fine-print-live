@@ -265,6 +265,18 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .panel-frame:has(.lobbing) { width: auto; height: auto; }
 .panel-frame .lobbing { display: flex; gap: 0.9em; align-items: center; }
 
+/* A level's pick: two slips, side by side */
+.panel-frame.provisos { width: 46em; height: auto; }
+.panel-frame.provisos .panel-body { flex-direction: column; gap: 0.9em; height: auto; }
+.panel-frame .provisos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9em; }
+.panel-frame .proviso { display: flex; flex-direction: column; gap: 0.5em; min-height: 13em; padding: 0.9em 1em; text-align: left; }
+.panel-frame .proviso .skill { display: flex; gap: 0.7em; align-items: center; padding-bottom: 0.6em; border-bottom: 1px dashed var(--line); }
+.panel-frame .proviso small { color: var(--muted); font-size: var(--small); }
+.panel-frame .proviso > strong { color: var(--gold); font-size: 1.35em; }
+.panel-frame .proviso > .does { color: var(--ink); font-size: 1.05em; line-height: 1.3; }
+.panel-frame .provided { padding-left: 0.6em; border-left: 2px solid var(--gold); }
+.panel-frame .provided b { color: var(--gold); }
+
 /* Your File, at the desk Backstage */
 .panel-frame.file { width: 62em; }
 .panel-frame.file .panel-body { flex-direction: column; gap: 0.7em; overflow: hidden auto; }

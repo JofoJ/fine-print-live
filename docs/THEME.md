@@ -148,6 +148,7 @@ thing.
 | Mark | The Season: where a class stands Backstage. Step up to one to be it |
 | Royalties | The Season: what a run pays, for subscribers. Spent Backstage |
 | Retainer | The Season: a small advantage bought with Royalties. One comes along on a run |
+| Proviso | The Season: a change to one skill, picked from two at each level. The other is struck out |
 | Sign here | The button that starts the floor with the picked contestant |
 | Schedule A | The contestants on file, annexed to Form 9412, the account form |
 
@@ -338,6 +339,9 @@ where the detail lives.
   Jake chose the direction. Schedule A and Form 9412 on the account form are
   Claude's proposals. The floor UI, Backstage and the pause card's words are as
   they were.
+- 2027-01-01. Levelling up in The Season is a choice. Jake. Claude's, open to change:
+  the word Proviso, that the one passed up is struck out, the 48 of the starting
+  skills and the six standard ones, and Clause's lines for them.
 
 ## Sources
 

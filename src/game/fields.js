@@ -78,7 +78,7 @@ export class FieldSystem {
     };
     if (record.shape.lobbed && source) Object.assign(zone, { throwX: source.x, throwZ: source.z });
     this.zones.push(zone);
-    this.events?.emit('zoneSpawned', { id: zone.id, x, z, radius, delay, duration, skillId: zone.skillId });
+    this.events?.emit('zoneSpawned', { id: zone.id, x, z, radius, delay, duration, skillId: zone.skillId, ...(follow && { follows: zone.sourceId }) });
     return zone;
   }
 

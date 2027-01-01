@@ -9,7 +9,7 @@ import { GEAR_SLOTS } from './derive.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
 import { priceFor, shopStock } from './shop.js';
-import { skillById } from './skills.js';
+import { skillOf } from './skills.js';
 import { STAT_NAMES } from './stats.js';
 
 /** Someone who has played a game like this before. */
@@ -112,7 +112,7 @@ export class PersonHabits {
     const { body, sheet, cooldowns, cast } = contestant;
     if (cast || time < this.nextSkillAt) return -1;
     const slot = sheet.loadout.findIndex((id) => {
-      const record = skillById(id);
+      const record = skillOf(contestant, id);
       if (!record || cooldowns[id] > 0 || body[record.pays] < record.cost || record.hits === 'downed') return false;
       // What is paid for in Health is for when there is some to spare.
       if (record.pays === 'hp' && body.hp - record.cost < body.maxHp * SPARE_HEALTH) return false;

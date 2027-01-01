@@ -13,6 +13,9 @@ export function pickAddendum(offers, { addenda = {} }) {
   return offers.filter(({ addendum }) => addendum).reduce((best, offer) => (best && worth(best) >= worth(offer) ? best : offer), null);
 }
 
+/** The Proviso a bot picks, as a command, or null. They are laid out by chance, so the first is as good as a toss. */
+export const pickProviso = ({ provisos }) => (provisos?.offer ? { type: 'pickProviso', provisoId: provisos.offer[0] } : null);
+
 /** A bot keeps its Encore for this many at once, or for a boss, or for when it is this hurt. */
 const ENCORE = Object.freeze({ crowd: 3, hurt: 0.4 });
 

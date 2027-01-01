@@ -100,14 +100,16 @@ export function createHudStrip({ parent, game, keyNames }) {
       parent.style.setProperty('--bar-left', `${sides[0]}px`);
       parent.style.setProperty('--bar-right', `${sides[1]}px`);
       const need = xpToNext(sheet.level);
-      const { cot } = game.season ? { cot: [] } : waitingFor(sheet); // A season has no cot to spend anything at.
+      const due = sheet.provisos?.owed ?? 0;
+      // A season has no cot to spend anything at: what it owes is picked wherever they stand.
+      const cot = game.season ? [due > 0 && (due === 1 ? 'a Proviso' : `${due} Provisos`)].filter(Boolean) : waitingFor(sheet).cot;
       when('xp', [sheet.level, sheet.xp, sheet.cls, ...cot], () => {
         level.textContent = `Level ${sheet.level}`;
         name.textContent = classOf(sheet)?.name ?? 'Unsigned';
         fill.style.width = `${Math.min(100, (sheet.xp / need) * 100).toFixed(1)}%`;
         left.textContent = `${sheet.xp}/${need} XP`;
         owed.textContent = cot[0] ?? '';
-        owed.title = cot.length > 0 ? `At any cot: ${cot.join(' and ')}` : '';
+        owed.title = cot.length === 0 ? '' : game.season ? 'To be picked once the room is clear' : `At any cot: ${cot.join(' and ')}`;
       });
       if (refused && game.time >= refused.until) refused = null;
       const names = keyNames();

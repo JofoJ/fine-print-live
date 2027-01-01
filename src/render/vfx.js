@@ -283,8 +283,8 @@ export class VfxSystem {
       });
     });
     events.on('projectileBurst', ({ x, z }) => this.spawnSparks(x, 0.9, z, { count: 18, heavy: true }));
-    events.on('zoneSpawned', ({ id, x, z, delay }) => {
-      if (delay > 0) this.landings.set(id, { x, z });
+    events.on('zoneSpawned', ({ id, x, z, delay, follows }) => {
+      if (delay > 0) this.landings.set(id, this.game.contestants.find((entry) => entry.id === follows)?.body ?? { x, z });
     });
     events.on('zoneEnded', ({ id }) => {
       const landing = this.landings.get(id);

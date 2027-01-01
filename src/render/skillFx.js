@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CLASSES } from '../game/content/index.js';
 import { decoysOf } from '../game/decoyTargets.js';
-import { skillById } from '../game/skills.js';
+import { skillById, skillOf } from '../game/skills.js';
 import { hasStatus } from '../game/statuses.js';
 import { skillColor, typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
@@ -209,9 +209,11 @@ export class SkillFx {
   }
 
   #listen(events) {
-    const at = (id) => this.game.contestants.find((entry) => entry.id === id)?.body;
+    const who = (id) => this.game.contestants.find((entry) => entry.id === id);
+    const at = (id) => who(id)?.body;
+    const recordOf = (id, skillId) => (who(id) ? skillOf(who(id), skillId) : skillById(skillId));
     events.on('skillCast', ({ id, skillId, x, z }) => {
-      const skill = skillById(skillId);
+      const skill = recordOf(id, skillId);
       if (!skill) return;
       const color = skillColor(skillId);
       this.#announce(id, skillId, { x, z });
@@ -223,10 +225,10 @@ export class SkillFx {
       this.#ringOut({ x, z }, 2.4, this.#classColor(id), { seconds: 0.5 });
     });
     events.on('effectsLanded', ({ id, skillId }) => {
-      const skill = skillById(skillId);
+      const skill = recordOf(id, skillId);
       const body = at(id);
       if (!skill || !body) return;
-      const pulls = [skill, skill.also].find((record) => record?.effects.some(({ kind }) => kind === 'pull'));
+      const pulls = [skill, skill.also, ...(skill.beside ?? [])].find((record) => record?.effects.some(({ kind }) => kind === 'pull'));
       if (isFinale(skill)) this.#goOff(body, skill.shape.radius, skillColor(skillId));
       if (pulls && !pulls.shape.range) this.#ringIn(body, pulls.shape.radius ?? 3, skillColor(skillId));
     });
@@ -248,8 +250,8 @@ export class SkillFx {
       this.#cross({ x, z }, '#fff3b0', 1.5, 1.1);
       this.#burst({ x, z }, GOLD, 14, true);
     });
-    events.on('zoneSpawned', ({ id, skillId, x, z, radius, delay }) => {
-      if (delay > 0 && skillById(skillId)) this.landings.set(id, { x, z, radius, color: skillColor(skillId), delay });
+    events.on('zoneSpawned', ({ id, skillId, x, z, radius, delay, follows }) => {
+      if (delay > 0 && skillById(skillId)) this.landings.set(id, { x, z, radius, color: skillColor(skillId), delay, body: at(follows) });
     });
     events.on('decoySpawned', ({ x, z, skillId }) => this.#ringOut({ x, z }, 0.9, skillColor(skillId)));
     events.on('decoyBurst', ({ x, z, skillId, radius }) => {
@@ -402,6 +404,10 @@ export class SkillFx {
       landing.delay -= dt;
       if (landing.delay > 0) continue;
       this.landings.delete(id);
+      if (landing.body) {
+        if (!landing.body.alive) continue; // It went with whoever it followed.
+        Object.assign(landing, { x: landing.body.x, z: landing.body.z });
+      }
       this.#pillarOf(landing, landing.radius * 0.8, landing.color, 4);
       this.#ringOut(landing, landing.radius * 1.1, landing.color, { from: landing.radius * 0.4 });
     }

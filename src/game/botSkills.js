@@ -3,7 +3,7 @@
 // class or which skill it is.
 
 import { canPay } from './costs.js';
-import { skillById } from './skills.js';
+import { skillOf } from './skills.js';
 
 const IN_A_FIGHT = 5; // metres to the nearest enemy
 const HURT_ENOUGH = 0.65; // of maximum Health, to spend a turn on a heal
@@ -47,7 +47,7 @@ export function chooseSkill(contestant, enemies, lastUse) {
   if (!nearest) return null;
   let best = null;
   sheet.loadout.forEach((id, slot) => {
-    const record = id && skillById(id);
+    const record = id && skillOf(contestant, id);
     if (!record?.live || cooldowns[id] > 0 || !canPay(record, contestant) || !worthIt(record, body, gap)) return;
     if (!best || (lastUse[slot] ?? -1) < (lastUse[best.slot] ?? -1)) best = { slot, record };
   });

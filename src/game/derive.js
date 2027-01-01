@@ -7,6 +7,7 @@ import { CLASSES, GEAR, PERKS, RACES, SKILLS } from './content/index.js';
 import { DODGE_POINTS_PER_STAMINA } from './content/convert.js';
 import { PLAIN_ENCORE, addendumPerks } from './content/live/addenda.js';
 import { RETAINERS } from './content/live/retainers.js';
+import { alteredSkills } from './provisos.js';
 import { STAT_NAMES, maxHealth, maxMp, maxStamina } from './stats.js';
 
 export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trinket1', 'trinket2']);
@@ -201,6 +202,7 @@ export function derive(sheet) {
     attack,
     perks,
     known,
+    altered: alteredSkills(sheet.provisos?.taken), // the records its Provisos have changed, by skill: see skillOf
     skillLevels,
     slots: SKILL_SLOTS,
   };

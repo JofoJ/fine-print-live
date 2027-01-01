@@ -12,6 +12,8 @@ import { createSoundSettings } from './audio/settings.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
+import { givesWay } from './game/interactables.js';
+import { mayPick } from './game/provisoCommands.js';
 import { nextRoom } from './game/season.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
@@ -36,7 +38,7 @@ import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
 import { OfferView } from './render/offerView.js';
 import { PartnerView } from './render/partnerView.js';
-import { backerSigns, backstageHint, backstageSigns, contractSigns, favoriteSigns, goalSigns, keptInView, offerSigns, pressHint, rematchSigns, stationSigns } from './render/hud/stationSigns.js';
+import { backerSigns, backstageHint, backstageSigns, contractSigns, favoriteSigns, goalSigns, keptInView, offerSigns, pressHint, provisoHint, provisoSigns, rematchSigns, stationSigns } from './render/hud/stationSigns.js';
 import { CastView } from './render/castView.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
@@ -250,6 +252,8 @@ if (duo) installTestAtTick(sim);
 else sim.onBeforeStep(readControls);
 /** What E would act on now for the local contestant, or null. */
 const atHand = () => (game.gameState === 'playing' ? sim.floor.interactables.thingInReach(game.local().body) : null);
+/** Whether the local contestant has a Proviso to pick, which a press with nothing else to do brings up. */
+const owesPick = () => Boolean(game.season) && game.gameState === 'playing' && mayPick(sim, game.local());
 /** The names over the machines of the safe room the local contestant is in, or what a season's doors pay. */
 function signs() {
   const { stations, doors, offers } = sim.floor.interactables;
@@ -261,6 +265,7 @@ function signs() {
       return [...backerSigns({ doors, contracts, ...near }), ...backstageSigns({ stations, backstage, file, own: sheet.cls, ...near })];
     }
     return [
+      ...(owesPick() && givesWay(near.atHand) && near.atHand?.way !== 'out' && !floorUi.panels.name ? provisoSigns(game.local().body, input.keyNames().interact) : []),
       ...goalSigns(sim.floor.enemies.enemies.values()), ...favoriteSigns(sim.floor.enemies.enemies.values()), ...rematchSigns(sim.floor.enemies.enemies.values()), ...contractSigns({ doors, contracts: game.season.contracts, ...near }), ...offerSigns({ offers, ...near }),
       ...stationSigns({ stations, roomId: 0, sheet: game.local().sheet, ...near }),
     ];
@@ -296,7 +301,7 @@ function hudPointer() {
 function doorHint() {
   const thing = atHand();
   const { interact } = input.keyNames();
-  const text = game.season?.backstage ? backstageHint(thing, interact, { ...game.season, own: game.local().sheet.cls }) : pressHint(thing, interact, game.season?.contracts);
+  const text = game.season?.backstage ? backstageHint(thing, interact, { ...game.season, own: game.local().sheet.cls }) : owesPick() && thing?.way === 'out' ? provisoHint(interact) : pressHint(thing, interact, game.season?.contracts);
   if (!text) return null;
   const point = projectPoint(thing.x, thing.kind === 'chest' ? 1.4 : 2.2, thing.z);
   return { text, x: point.x, y: 1 - point.y };

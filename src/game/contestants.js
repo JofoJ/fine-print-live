@@ -83,6 +83,6 @@ export function awardXp(ctx, contestant, amount) {
   const before = contestant.sheet.loadout;
   changeSheet(ctx, contestant, sheet, { fill: levelsGained > 0 && !ctx.game.season });
   reportLoadout(ctx, contestant, before); // A skill learned takes an empty slot.
-  if (levelsGained > 0) ctx.events.emit('levelUp', { id, level: sheet.level });
+  if (levelsGained > 0) ctx.events.emit('levelUp', { id, level: sheet.level, gained: levelsGained });
   for (const skillId of learned) ctx.events.emit('skillLearned', { id, skillId });
 }

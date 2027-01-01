@@ -67,9 +67,8 @@ export function skillDoes(id) {
   return `${how ? `${how}: ` : ''}${how ? list(effects) : capital(list(effects))}.`;
 }
 
-/** What it costs and how long it rests: '10 MP', '4 s'. */
-export function skillPrice(id) {
-  const { cost = 0, pays = 'mp', cooldown = 0 } = SKILLS[id];
+/** What it costs and how long it rests: '10 MP', '4 s'. The record is somebody's own, where their Provisos have changed it. */
+export function skillPrice(id, { cost = 0, pays = 'mp', cooldown = 0 } = SKILLS[id]) {
   const unit = { mp: 'MP', stamina: 'Stamina', hp: 'Health', gold: 'gold' }[pays] ?? pays;
   const price = pays === 'hp' && cost < 1 ? `${Math.round(cost * 100)}% Health` : `${cost} ${unit}`;
   return { cost: cost > 0 ? price : 'Free', cooldown: seconds(cooldown) };

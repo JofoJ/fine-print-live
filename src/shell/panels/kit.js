@@ -54,19 +54,20 @@ export const classOf = (sheet) => (sheet.cls ? CLASSES[sheet.cls] : null);
 export const raceOf = (sheet) => (sheet.race ? RACES[sheet.race] : null);
 
 /** '10 MP' and '4 s' as two small tags. */
-export function priceTags(id) {
-  const { cost, cooldown } = skillPrice(id);
+export function priceTags(id, record) {
+  const { cost, cooldown } = skillPrice(id, record);
   return el('span', { className: 'tags' }, el('span', { className: 'cost' }, cost), el('span', {}, `${cooldown} rest`));
 }
 
-/** A skill's picture, name and what it does, in one block. */
-export function skillBlock(id, { level = 1, extra = [] } = {}) {
+/** A skill's picture, name and what it does, in one block. `record` is somebody's own, and `provisos` what they have had changed in it. */
+export function skillBlock(id, { level = 1, record, provisos = [], extra = [] } = {}) {
   return [
     skillIcon(id),
     el('span', { className: 'words' },
       el('strong', {}, SKILLS[id].name, ...(level > 1 ? [el('em', {}, ` Lv ${level}`)] : [])),
-      priceTags(id),
+      priceTags(id, record),
       el('span', { className: 'does' }, skillDoes(id)),
+      ...provisos.map(({ name, does }) => el('span', { className: 'does provided' }, el('b', {}, name), ` ${does}`)),
       ...extra),
   ];
 }

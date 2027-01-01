@@ -194,6 +194,66 @@ test('a cleared room lays out three Addenda; one is taken, and a door shows its 
   assertClean(diag);
 });
 
+test('a level is a pick of two Provisos: asked for by a key or a door, taken by keyboard and by controller', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  const pad = await plugIn(page);
+  await page.goto(`${fileUrl()}?season=1&seed=doors`);
+  await goOn(page);
+  await readyToPlay(page);
+  const held = () => page.evaluate(() => window.__game.act('testShow').result.sheet.provisos);
+  const owe = (provisos) => page.evaluate((given) => window.__game.act('testShow', { sheet: { provisos: given } }), provisos);
+  const panel = ui(page, 'panel');
+  // Not in a fight.
+  await owe({ taken: [], struck: [], owed: 3, offer: ['everybody:halt_mortal', 'expires:ward_of_warding'] });
+  await page.keyboard.press('KeyE');
+  await expect(ui(page, 'xp')).toContainText('3 Provisos');
+  await expect(panel).toHaveCount(0);
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
+    return ui(page, 'objective').textContent();
+  }).toBe('Pick one Addendum');
+
+  // By E, with nothing at hand. The next two are laid out once one is picked.
+  await expect.poll(async () => (await page.evaluate(() => window.__game.telemetry().hud.labels)).flat()).toContain('E  PICK A PROVISO');
+  await page.keyboard.press('KeyE');
+  await expect(panel).toContainText('Halt, Everybody');
+  await expect(panel).toContainText('Ward Expires Loudly');
+  await expect(page.locator('[data-proviso="everybody:halt_mortal"]')).toBeFocused();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-proviso="expires:ward_of_warding"]')).toBeFocused();
+  await page.keyboard.press('KeyE');
+  await expect.poll(held).toMatchObject({ taken: ['expires:ward_of_warding'], struck: ['everybody:halt_mortal'] });
+  await expect(panel).not.toContainText('Halt, Everybody');
+  await expect(page.locator('[data-proviso]').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await page.keyboard.press('Tab');
+  await expect(page.locator('[data-skill="ward_of_warding"]')).toContainText('Ward Expires Loudly');
+  await page.keyboard.press('Tab');
+
+  // By a controller, at a way out, which is not signed for first.
+  const [offer] = await page.evaluate(() => window.__game.telemetry().interactables.offers);
+  await place(page, offer);
+  await page.keyboard.press('KeyE');
+  await expect(ui(page, 'objective')).toHaveText('Pick a door and sign for it');
+  const { side, x, z } = await page.evaluate(() => window.__game.telemetry().world.dungeon.doors.find(({ way }) => way === 'out'));
+  await place(page, side === 'south' ? { x, z: z + 1.2 } : { x: x + 1.2, z });
+  await pad.tap(3);
+  await expect(panel).toBeVisible();
+  expect((await state(page)).season.stop).toBe(1);
+  while ((await held()).offer) {
+    const before = (await held()).taken.length;
+    await page.waitForTimeout(400);
+    await pad.tap(0);
+    await expect.poll(async () => (await held()).taken.length).toBe(before + 1);
+  }
+  await expect(panel).toHaveCount(0);
+  await pad.tap(3);
+  await expect.poll(async () => (await state(page)).season.stop).toBe(2);
+  assertClean(diag);
+});
+
 test('an Encore fills, says when it is full, and goes off from the keyboard and from a controller', async ({ page }) => {
   const diag = attachDiagnostics(page);
   const pad = await plugIn(page);

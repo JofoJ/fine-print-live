@@ -92,7 +92,7 @@ function weighed(effects, weight) {
 }
 
 /** What lands beside a skill, under its id: a second record, for the other side or along a dash. */
-function besideOf(record, entry, weight = 1) {
+export function besideOf(record, entry, weight = 1) {
   if (!entry) return null;
   return {
     id: record.id, name: record.name, hits: 'foes', heavy: false, hitPause: 0, shake: 0, aoe: true, strikes: null, ...entry,

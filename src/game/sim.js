@@ -57,6 +57,7 @@ import { newFile, readFile } from './seasonFile.js';
 import { GUESTS, LEAVE_SECONDS, SEASON_STOPS, drawBackstage, drawSeason, nextRoom, roomOf, seasonSheet, spendPoints } from './season.js';
 import { installSeasonRewards } from './seasonRewards.js';
 import { SKILLS } from './skills.js';
+import { mayPick, payLevels } from './provisoCommands.js';
 import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
 import { updateTerm } from './term.js';
@@ -621,9 +622,11 @@ export function createSim({
     if (level > before) events.emit('skillLevelUp', { id, skillId, level });
   });
   if (game.season) {
-    events.on('levelUp', ({ id }) => {
+    events.on('levelUp', ({ id, gained }) => {
       const contestant = game.contestants.find((entry) => entry.id === id);
       changeSheet(ctx, contestant, spendPoints(contestant.sheet));
+      // There is nothing left to use one on after the boss.
+      if (game.season.stop < SEASON_STOPS - 1) payLevels(ctx, contestant, gained);
     });
     events.on('doorOpened', ({ doorId }) => {
       const { way, contract } = floor.interactables.doors.find(({ id }) => id === doorId);
@@ -782,6 +785,7 @@ export function createSim({
     floor.interactables.update(dt, game.contestants, {
       hasKey: game.hasKey,
       stairsOpen: rooms.byId(floor.dungeon?.exitRoomId)?.state === 'cleared',
+      hasPick: (contestant) => mayPick(ctx, contestant),
       maySign: (contract) => game.contestants.every((each) => each.body.dead || canPay(game.season.contracts[contract]?.price ?? null, each)),
     });
 

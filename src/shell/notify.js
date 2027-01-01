@@ -3,6 +3,7 @@
 import { ITEMS, SKILLS } from '../game/content/index.js';
 import { readAddendum } from '../game/content/live/addenda.js';
 import { SPONSORS } from '../game/content/live/sponsors.js';
+import { provisoById } from '../game/provisos.js';
 import { perksOf } from '../game/subscriberPerks.js';
 import { crestIcon, itemIcon, nameOf, parcelIcon, skillIcon } from './panels/kit.js';
 import { gearLines } from './panels/words.js';
@@ -23,10 +24,10 @@ export function listenForNews({ game, notices, isMe, slotKeys = () => ['1', '2',
   });
 
   on('levelUp', ({ level }) => {
-    const { unspent } = game.local().sheet;
+    const { unspent, provisos } = game.local().sheet;
     return {
       kind: 'level', title: `Level ${level}`, join: () => ({}),
-      text: game.season ? 'Three points went where your class needs them.' : unspent > 0 ? `${unspent} points to spend at a cot.` : 'The paperwork now says so.',
+      text: game.season ? (provisos.owed > 0 ? `A skill is to be changed. Press ${keyNames().interact ?? 'E'} to pick how.` : 'Three points went where your class needs them.') : unspent > 0 ? `${unspent} points to spend at a cot.` : 'The paperwork now says so.',
     };
   });
   /** What to do about a skill just learned: one that took an empty slot is ready. */
@@ -76,6 +77,10 @@ export function listenForNews({ game, notices, isMe, slotKeys = () => ['1', '2',
     const raised = replaced?.id === addendum.id;
     const over = raised ? `Now ${rarity}.` : `${kind}.${replaced ? ` ${readAddendum(replaced).name} is void.` : ''}`;
     return { kind: 'reward', title: name, text: `${over} The doors are open.`, icon: () => crestIcon(SPONSORS[sponsor]), seconds: 2.4 };
+  });
+  on('provisoTaken', ({ provisoId, skillId }) => {
+    const { name, does } = provisoById(provisoId);
+    return { kind: 'reward', title: `${SKILLS[skillId].name}: ${name}`, icon: () => skillIcon(skillId), text: does, seconds: 2.4 };
   });
   // Said once a run: after that the light on the bar will do.
   let toldOfEncore = false;

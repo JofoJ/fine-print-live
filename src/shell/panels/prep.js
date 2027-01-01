@@ -5,6 +5,8 @@ import { GEAR, ITEMS, SKILLS, hasId, liveRecord } from '../../game/content/index
 import { HELD_SLOTS } from '../../game/content/live/addenda.js';
 import { GEAR_SLOTS } from '../../game/derive.js';
 import { betterThanWorn } from '../../game/gearFit.js';
+import { provisoById } from '../../game/provisos.js';
+import { skillOf } from '../../game/skills.js';
 import { button, el } from '../dom.js';
 import { addendumBlock, changeTags, gearBlock, itemIcon, key, nameOf, skillBlock, skillIcon } from './kit.js';
 import { sheetColumn } from './sheetColumn.js';
@@ -52,7 +54,8 @@ export function prepPanel({
     slot = empty >= 0 ? empty : at;
     refresh();
   }
-  function skillsTab({ loadout, known, levels }) {
+  function skillsTab({ loadout, known, levels, sheet }) {
+    const provisos = (sheet.provisos?.taken ?? []).map(provisoById);
     return [
       el('div', { className: 'slots', role: 'group', 'aria-label': 'Skill slots' }, ...loadout.map((id, i) => el('button', {
         type: 'button', 'aria-pressed': String(i === slot), data: { slot: i, key: `slot-${i}` }, onclick: go(() => { slot = i; }), onfocus: () => { aimed = null; },
@@ -71,7 +74,7 @@ export function prepPanel({
           onpointerover: () => { aimed = id; },
           onpointerleave: () => { aimed = null; },
           onfocus: () => { aimed = id; },
-        }, ...skillBlock(id, { level: levels[id] }), ...(at >= 0 ? [el('span', { className: 'worn' }, `In ${at + 1}`)] : []));
+        }, ...skillBlock(id, { level: levels[id], record: skillOf(me(), id), provisos: provisos.filter(({ skillId }) => skillId === id) }), ...(at >= 0 ? [el('span', { className: 'worn' }, `In ${at + 1}`)] : []));
       })),
     ];
   }

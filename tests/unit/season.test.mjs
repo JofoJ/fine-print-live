@@ -14,7 +14,7 @@ import { hashSim } from '../../src/game/stateHash.js';
 import { ADDENDUM_SPONSORS } from '../../src/game/content/live/addenda.js';
 import { ARENAS, arenasFor, buildChamber } from '../../src/world/floors/chambers.js';
 import { layoutFloor } from '../../src/world/floorLayout.js';
-import { killMonsters, monstersIn, press, settle } from './helpers.mjs';
+import { killMonsters, monstersIn, press, send, settle } from './helpers.mjs';
 
 const player = (cls = 'bouncer') => seasonContestant({ name: 'Pat', race: 'human', look: fullLook({ body: 0, color: 0 }), cls });
 const season = (cls, { seed = 'season', ...more } = {}) => createSim({ seed, map: 'season', contestant: player(cls), ...more });
@@ -68,6 +68,8 @@ function goTo(sim, stop) {
 /** Set the body down at a way out, the first unless told, and open it. */
 function openWayOut(sim, door = waysOut(sim)[0]) {
   const { body } = sim.game.local();
+  // A door asks for the pick that a level brought before it opens.
+  for (const me of sim.game.contestants) while (me.sheet.provisos?.offer) send(sim, { type: 'pickProviso', provisoId: me.sheet.provisos.offer[0] }, me);
   const inward = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }[door.side];
   settle(sim);
   body.setPosition(door.x + inward[0] * 0.9, door.z + inward[1] * 0.9);

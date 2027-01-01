@@ -16,6 +16,7 @@ import { RETAINERS } from './content/live/retainers.js';
 import { SEASON_CLASSES } from './content/live/seasonClasses.js';
 import { worthOf } from './roomPay.js';
 import { MAX_CARRIED } from './pack.js';
+import { NO_PROVISOS } from './provisos.js';
 import { newFile, startOf } from './seasonFile.js';
 import { allocateStats } from './sheet.js';
 import { newTerm } from './term.js';
@@ -330,7 +331,7 @@ export function seasonSheet(sheet, file = newFile()) {
   const change = (held, id, by) => ({ ...held, [id]: Math.max(0, Math.min(MAX_CARRIED, (held[id] ?? 0) + by)) });
   const packed = Object.entries(less).reduce((held, [id, fewer]) => change(held, id, -fewer), sheet.items);
   const carried = Object.entries(items).reduce((held, [id, more]) => change(held, id, more), packed);
-  return { ...sheet, addenda: {}, retainer, gold: sheet.gold + gold, items: carried, coached: true, skills: Object.fromEntries(known.map((id) => [id, 0])), loadout };
+  return { ...sheet, addenda: {}, provisos: NO_PROVISOS, retainer, gold: sheet.gold + gold, items: carried, coached: true, skills: Object.fromEntries(known.map((id) => [id, 0])), loadout };
 }
 
 /** The sheet with its points on the stat its class goes by: there is no stat screen in a season. */

@@ -20,6 +20,9 @@ export function doorBox({ x, z, orientation, width }) {
   return { type: 'box', x, z, halfX: vertical ? 0.18 : width / 2, halfZ: vertical ? width / 2 : 0.18 };
 }
 
+/** Whether a Proviso that waits to be picked comes before the thing at hand: nothing, a way out, or a door that a press would not open. */
+export const givesWay = (thing) => !thing || thing.way === 'out' || Boolean(thing.barred || thing.sealed);
+
 export class InteractableSystem {
   constructor({ dungeon, collision, events, plans }) {
     this.dungeon = dungeon;
@@ -331,9 +334,10 @@ export class InteractableSystem {
   /**
    * `stairsOpen` is whether the stairs may work yet. Once they may, they wait until no
    * living contestant is on them, so that nobody leaves the floor by standing still.
-   * `maySign` says whether what a season's door asks for its contract can be paid.
+   * `maySign` says whether what a season's door asks for its contract can be paid, and `hasPick` whether a
+   * contestant has a Proviso to pick: see givesWay.
    */
-  update(dt, contestants, { hasKey = false, stairsOpen = true, maySign = () => true } = {}) {
+  update(dt, contestants, { hasKey = false, stairsOpen = true, maySign = () => true, hasPick = () => false } = {}) {
     if (this.fixture) return this.getInfo();
     const step = clampStep(dt);
     const living = contestants.filter(({ body }) => !body.dead);
@@ -342,7 +346,12 @@ export class InteractableSystem {
 
     // One press does one thing, and two contestants at one door open it once.
     const pressed = contestants.filter(({ intent }) => intent.interactPressed);
-    const targets = pressed.map(({ id, body }) => ({ id, thing: this.#pressTarget(body) }));
+    const targets = pressed.map((contestant) => {
+      const thing = this.#pressTarget(contestant.body);
+      const asks = givesWay(thing) && hasPick(contestant);
+      if (asks) this.#emit('provisoAsked', { id: contestant.id });
+      return { id: contestant.id, thing: asks ? null : thing };
+    });
     for (const { id, thing } of targets) {
       if (thing?.lines) this.#listen(id, thing);
       if (thing?.kind === 'station') this.#emit('stationUsed', { id, roomId: thing.roomId, station: thing.station, ...(thing.cls && { cls: thing.cls }) });

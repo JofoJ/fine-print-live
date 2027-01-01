@@ -45,6 +45,7 @@ const {
 
 test('everything a guest has', () => {
   assert.deepEqual(derive(newSheet()), {
+    altered: {},
     stats: stats(5, 5, 5, 5, 5),
     maxHp: 64,
     maxMp: 32,

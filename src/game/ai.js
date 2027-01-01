@@ -6,7 +6,7 @@ import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
 import { PLAYERS, PersonHabits } from './botPerson.js';
 import { errandCommand, errandGoal } from './botErrands.js';
-import { insideOf, pickAddendum, pickDoor, starOf, wantsEncore } from './botSeason.js';
+import { insideOf, pickAddendum, pickDoor, pickProviso, starOf, wantsEncore } from './botSeason.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
@@ -1118,7 +1118,7 @@ export class AIController {
     if (contestant.intent.command || contestant.cast || isShutIn(floor)) return;
     const { game } = this;
     const stations = floor.interactables?.stations ?? [];
-    const errand = game.season ? errandCommand(game, stations, contestant) : null;
+    const errand = game.season ? pickProviso(contestant.sheet) ?? errandCommand(game, stations, contestant) : null;
     // In a season the shop and the mail slot are the errand's.
     contestant.intent.command = errand ?? this.person?.prepare(contestant, { stations: game.season ? [] : stations, floorNumber: game.floorNumber, runSeed: game.runSeed }) ?? null;
   }

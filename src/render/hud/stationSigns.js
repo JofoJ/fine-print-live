@@ -135,6 +135,14 @@ export function offerSigns({ offers, atHand = null }) {
   });
 }
 
+/** What a press of `key` does while a level's pick waits. */
+export const provisoHint = (key = 'E') => `${key}  PICK A PROVISO`;
+
+/** At the feet of whoever has one to pick, clear of the Addenda and the doors: that they levelled up, and the key for it. */
+export function provisoSigns({ x, z }, key) {
+  return [{ x, y: -1, z, lines: [{ text: provisoHint(key), color: WAITING }, { text: 'LEVEL UP', color: WAITING }] }];
+}
+
 /**
  * What a press of `key` does to the thing at hand, or null where a press would do nothing or the
  * thing speaks for itself. `contracts` is what is on the doors out of a season's room.

@@ -8,7 +8,7 @@ import { decoysOf } from './decoyTargets.js';
 import { updateDecoys } from './decoys.js';
 import { hasten } from './pace.js';
 import { modsOf } from './power.js';
-import { skillById } from './skills.js';
+import { skillOf } from './skills.js';
 import { HASTE_SECONDS, TURN_SECONDS } from './content/convert.js';
 import { hasStatus } from './statuses.js';
 
@@ -157,7 +157,7 @@ export class ClassPerks {
     echo.time -= dt;
     if (echo.time > 0) return;
     contestant.echo = null;
-    const record = skillById(echo.skillId);
+    const record = skillOf(contestant, echo.skillId);
     if (!record || !body.alive) return;
     this.ctx.events.emit('echoed', { id: contestant.id, skillId: record.id, x: body.x, z: body.z });
     resolveAttack(this.ctx, {

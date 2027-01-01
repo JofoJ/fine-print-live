@@ -144,7 +144,7 @@ test('XP is raised by the perk, and a level fills the bars', () => {
   awardXp(body.ctx, me, 28);
   assert.deepEqual([me.sheet.level, me.sheet.xp, me.sheet.unspent], [2, 1, 3]);
   assert.deepEqual(bars(), [74, 74, 38, 38, 38, 38]);
-  assert.deepEqual(seen, [{ event: 'levelUp', id: 'c1', level: 2 }]);
+  assert.deepEqual(seen, [{ event: 'levelUp', id: 'c1', level: 2, gained: 1 }]);
   body.hp = 5;
   awardXp(body.ctx, me, 10);
   assert.deepEqual([me.sheet.xp, body.hp], [12, 5], 'no level, no filling');
@@ -158,7 +158,7 @@ test('levels teach skills, which take the empty slots', () => {
   assert.deepEqual(me.sheet.loadout, ['stapler', 'walk_it_off', 'shield_bash', 'make_a_scene']);
   assert.deepEqual(seen, [
     { event: 'loadoutChanged', id: 'c1', loadout: ['stapler', 'walk_it_off', 'shield_bash', 'make_a_scene'] },
-    { event: 'levelUp', id: 'c1', level: 4 },
+    { event: 'levelUp', id: 'c1', level: 4, gained: 3 },
     { event: 'skillLearned', id: 'c1', skillId: 'make_a_scene' },
   ]);
 });

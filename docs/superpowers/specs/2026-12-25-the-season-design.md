@@ -19,6 +19,7 @@ A clickable mock of the doors and the upgrades: https://claude.ai/artifact/2y7Vg
 - No mouse. Every fight, door and menu works on a keyboard alone or a controller alone.
 - Attacks go where the contestant faces. Narrow ones bend up to 20 degrees toward the nearest foe ahead.
 - Points from levels go to the class's main stat by themselves. There is no stat screen, bank or locker.
+  Since 2027-01-01 a level is also a pick of two changes to a skill: `2027-01-01-provisos-design.md`.
 
 ## Names
 

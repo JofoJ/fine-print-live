@@ -2,7 +2,7 @@
 // flash when Hastened takes time off them, and the name of the skill under the mouse.
 
 import { canPay, costOf } from '../../game/costs.js';
-import { skillById } from '../../game/skills.js';
+import { skillById, skillOf } from '../../game/skills.js';
 import { drawPixelText, pixelTextHeight, pixelTextWidth } from '../pixelFont.js';
 import { ICON_SIZE, drawSkillIcon } from '../skillIcons.js';
 import { localEntry } from './local.js';
@@ -43,7 +43,7 @@ function skillEntries(state, flash, me, keys) {
   const entry = localEntry(state);
   if (!entry) return [];
   return entry.loadout.map((id, slot) => {
-    const skill = id === null ? null : skillById(id);
+    const skill = id === null ? null : me ? skillOf(me, id) : skillById(id);
     const key = keys[slot];
     if (!skill) {
       return { slot, id: null, key, name: null, level: null, cooldown: null, cooling: 0, dim: true, flash: 0, cost: null };
@@ -109,7 +109,7 @@ export class SkillBar {
   refuse({ slot, reason, skillId }) {
     const word = REFUSALS[reason];
     if (!word || !Number.isInteger(slot)) return;
-    const bar = reason === 'cost' ? BARS[skillById(skillId)?.pays] : null;
+    const bar = reason === 'cost' ? BARS[skillOf(this.game.local(), skillId)?.pays] : null;
     if (reason === 'cost' && !bar) return;
     this.refusal = { slot, text: bar ? `${word} ${bar}` : word, since: this.game.time };
   }

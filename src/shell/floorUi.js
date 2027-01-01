@@ -37,6 +37,7 @@ import { createPanelHost } from './panels/host.js';
 import { lockerPanel } from './panels/locker.js';
 import { mailPanel } from './panels/mail.js';
 import { prepPanel } from './panels/prep.js';
+import { provisosPanel } from './panels/provisos.js';
 import { shopPanel } from './panels/shop.js';
 import { createPadMenu } from './padMenu.js';
 import { createPauseCard } from './pauseCard.js';
@@ -95,6 +96,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       mail: (given) => mailPanel({ ...given, lastOpened: () => lastOpened }),
       careers: (given) => careersPanel({ ...given, say }),
       file: filePanel,
+      provisos: provisosPanel,
       cot: (given) => cotPanel({ ...given, skillName: (id) => SKILLS[id].name }),
     },
   });
@@ -138,7 +140,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   game.events.on('termSet', ({ on }) => hud.pushToast(on ? `THE TERM IS ON: ${TERM_SECONDS / 60} MINUTES, THEN THE FLOOR COLLECTS HEALTH` : 'THE TERM IS OFF'));
   game.events.on('signRefused', () => hud.pushToast('YOU CANNOT PAY WHAT THAT DOOR ASKS'));
   game.events.on('pricePaid', (event) => { if (isMe(event)) hud.pushToast(`PAID: ${event.paid.toUpperCase()}`); });
-  for (const type of ['addendumSigned', 'encoreBegan']) game.events.on(type, (event) => { if (isMe(event)) say(type); });
+  for (const type of ['addendumSigned', 'encoreBegan', 'provisoTaken']) game.events.on(type, (event) => { if (isMe(event)) say(type); });
   game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });
   for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested']) {
     game.events.on(type, (event) => { if (isMe(event)) say(type); });
@@ -212,6 +214,8 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     const at = sim.floor.interactables.stations.find((entry) => entry.roomId === roomId && entry.station === station);
     panels.show(station, { station: at });
   });
+
+  game.events.on('provisoAsked', ({ id }) => { if (id === game.localId) panels.show('provisos'); });
 
   /** The menu that is up, or null. */
   const openMenu = () => (panels.name ? panels.root : pause.shown ? pause.root : results.shown ? results.root : null);

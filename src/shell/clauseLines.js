@@ -160,6 +160,11 @@ export const CLAUSE_LINES = Object.freeze({
     'Initialled. The sponsor thanks you, and would like you to stand where the cameras are.',
     'The other two have been shredded. They knew the risks.',
   ],
+  provisoTaken: [
+    'So amended. The other draft never existed, and Clause has the ashes to prove it.',
+    'Provided that. Two small words, and already somebody is bleeding.',
+    'A skill has been redrafted. Nobody asked the skill.',
+  ],
   combo: [
     'Two conditions, one contestant, zero permits. The audience approves.',
     'That was not in the brochure. It will be in the highlights.',

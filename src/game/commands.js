@@ -11,6 +11,7 @@ import { CAREER_COMMANDS } from './careers.js';
 import { applySheet } from './contestants.js';
 import { ITEMS, hasId } from './content/index.js';
 import { LOB_COMMANDS } from './lobs.js';
+import { PROVISO_COMMANDS } from './provisoCommands.js';
 import { SAFE_ROOM_COMMANDS } from './safeRooms.js';
 import { SHOW_COMMANDS } from './showCommands.js';
 import { equip, setLoadout, teachSkill } from './sheet.js';
@@ -72,6 +73,7 @@ export const COMMANDS = Object.freeze({
   ...SHOW_COMMANDS,
   ...CAREER_COMMANDS,
   ...BACKSTAGE_COMMANDS,
+  ...PROVISO_COMMANDS,
 });
 
 /** Carry out the contestant's command, if it has one of these. The dead have none. */
