@@ -7,9 +7,14 @@ import { ISO_DIRECTION } from '../camera.js';
 const DIAGONAL = Math.SQRT1_2;
 const STEEP = ISO_DIRECTION.y / Math.hypot(ISO_DIRECTION.x, ISO_DIRECTION.y, ISO_DIRECTION.z);
 const MARGIN = 2.5; // metres round what is shown
-const COLORS = Object.freeze({
-  line: '#0c0b11', corridor: '#5f5a66', unfought: '#d9a04a', live: '#e0503c', cleared: '#8b98a8', safe: '#3f9d8f',
-  shut: '#ffe0a8', locked: '#d48cff', key: '#ffd24a', ink: '#fff6df', dark: '#17110a',
+const COLORS = Object.freeze({ line: '#0c0b11', shut: '#ffe0a8', locked: '#d48cff', ink: '#fff6df', badge: '#14121a' });
+/** The ground of each kind of place and the light line round it. The legend's swatches, in guide.css, are the lines. */
+const LANDS = Object.freeze({
+  corridor: Object.freeze({ ground: '#2c2933', edge: '#98907f' }),
+  unfought: Object.freeze({ ground: '#46351d', edge: '#e6ac52' }),
+  live: Object.freeze({ ground: '#64221c', edge: '#ff6a52' }),
+  cleared: Object.freeze({ ground: '#31363e', edge: '#a9b6c4' }),
+  safe: Object.freeze({ ground: '#19433e', edge: '#5cc9b7' }),
 });
 
 /** Where a point of the floor is on the map, in metres across and down. */
@@ -85,7 +90,7 @@ function pathOf(tiles) {
 /** The marks on rooms, each about one unit across its middle. */
 const MARKS = {
   tick(ctx) {
-    ctx.strokeStyle = '#4b5663';
+    ctx.strokeStyle = '#d5dee8';
     ctx.lineWidth = 0.22;
     ctx.beginPath();
     ctx.moveTo(-0.42, 0.02);
@@ -99,7 +104,7 @@ const MARKS = {
     ctx.fillRect(-0.45, -0.14, 0.9, 0.28);
   },
   key(ctx) {
-    ctx.strokeStyle = COLORS.dark;
+    ctx.strokeStyle = '#ffd24a';
     ctx.lineWidth = 0.2;
     ctx.beginPath();
     ctx.arc(-0.32, 0, 0.24, 0, Math.PI * 2);
@@ -117,10 +122,18 @@ const MARKS = {
   },
 };
 
-function drawMark(ctx, mark, { x, y }, size) {
+/** A mark on a round badge, so that it reads on any ground. */
+function drawMark(ctx, mark, { x, y }, size, edge) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size, size);
+  ctx.beginPath();
+  ctx.arc(0, 0, 0.95, 0, Math.PI * 2);
+  ctx.fillStyle = COLORS.badge;
+  ctx.fill();
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 0.14;
+  ctx.stroke();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   MARKS[mark](ctx);
@@ -135,19 +148,24 @@ export function drawMap(ctx, map, tiles, fit, { width, height, text = 0 }) {
     return { x: at.x * fit.scale + fit.x, y: at.y * fit.scale + fit.y };
   };
   const shapes = [
-    ...map.corridors.map((id) => ({ path: pathOf(tiles.corridor.get(id) ?? []), color: COLORS.corridor })),
-    ...map.rooms.map(({ id, look }) => ({ path: pathOf(tiles.room.get(id) ?? []), color: COLORS[look] })),
+    ...map.corridors.map((id) => ({ path: pathOf(tiles.corridor.get(id) ?? []), ...LANDS.corridor })),
+    ...map.rooms.map(({ id, look }) => ({ path: pathOf(tiles.room.get(id) ?? []), ...LANDS[look] })),
   ];
   ctx.save();
   ctx.translate(fit.x, fit.y);
   ctx.scale(fit.scale, fit.scale);
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = COLORS.line;
-  ctx.lineWidth = 5 / fit.scale;
-  for (const { path } of shapes) ctx.stroke(path);
-  for (const { path, color } of shapes) {
-    ctx.fillStyle = color;
-    ctx.strokeStyle = color; // closes the hair lines between tiles
+  // The lines go down before any ground does, so where two places meet there is none.
+  for (const wide of [7.5, 4]) {
+    ctx.lineWidth = wide / fit.scale;
+    for (const { path, edge } of shapes) {
+      ctx.strokeStyle = wide === 4 ? edge : COLORS.line;
+      ctx.stroke(path);
+    }
+  }
+  for (const { path, ground } of shapes) {
+    ctx.fillStyle = ground;
+    ctx.strokeStyle = ground; // closes the hair lines between tiles
     ctx.lineWidth = 0.6 / fit.scale;
     ctx.fill(path);
     ctx.stroke(path);
@@ -167,10 +185,10 @@ export function drawMap(ctx, map, tiles, fit, { width, height, text = 0 }) {
       ctx.stroke();
     }
   }
-  const size = Math.max(11, Math.min(26, fit.scale * 4));
-  for (const { mark, name, x, z } of map.rooms) {
+  const size = Math.max(9, Math.min(20, fit.scale * 3));
+  for (const { mark, name, look, x, z } of map.rooms) {
     const at = place({ x, z });
-    if (mark) drawMark(ctx, mark, { x: at.x, y: at.y - (text ? text * 0.7 : 0) }, size);
+    if (mark) drawMark(ctx, mark, { x: at.x, y: at.y - (text ? text * 0.9 : 0) }, size, LANDS[look].edge);
     if (!text || !name) continue;
     ctx.font = `700 ${text}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
     ctx.textAlign = 'center';

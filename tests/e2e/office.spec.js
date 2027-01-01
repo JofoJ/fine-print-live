@@ -42,9 +42,9 @@ test('the crowd grows as a room goes live, and the screen says so', async ({ pag
   const diag = await openFile(page, { map: 'office' });
   const shown = () => page.evaluate(() => window.__game.telemetry().hud.audience);
   expect((await shown()).lines).toEqual(['VIEWERS 200', 'SUBSCRIBERS 0']);
-  // Nothing of the page's own sits on the count, in the top right corner.
-  const hint = await page.locator('#sound-hint').boundingBox();
-  expect(hint.y).toBeGreaterThan(180);
+  const counted = (name) => page.locator(`#counters [data-tally="${name}"] b`);
+  await expect(counted('viewers')).toHaveText('200');
+  await expect(counted('subscribers')).toHaveText('0');
   // Just outside the first room's door, then through it.
   const inward = await page.evaluate(() => {
     const { act, telemetry } = window.__game;

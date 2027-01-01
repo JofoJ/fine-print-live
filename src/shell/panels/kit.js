@@ -11,9 +11,10 @@ import { gearChanges, gearLines, skillDoes, skillPrice } from './words.js';
 
 const pictures = new Map(); // key -> data URL
 
-function picture(key, draw) {
+/** The picture `draw(ctx)` makes, `size` pixels each way, as a data URL. It is made once for each `key`. */
+export function picture(key, draw, size = ICON_SIZE * 4) {
   if (!pictures.has(key)) {
-    const canvas = el('canvas', { width: ICON_SIZE * 4, height: ICON_SIZE * 4 });
+    const canvas = el('canvas', { width: size, height: size });
     const ctx = canvas.getContext('2d');
     draw(ctx);
     pictures.set(key, canvas.toDataURL('image/png'));
@@ -22,7 +23,7 @@ function picture(key, draw) {
 }
 
 /** A picture beside words that say the same, so it says nothing itself. */
-const image = (src, className) => el('img', { src, className: `icon ${className}`, alt: '', draggable: false });
+export const image = (src, className) => el('img', { src, className: `icon ${className}`, alt: '', draggable: false });
 
 const TYPE_BACKS = Object.freeze({
   blunt: '#5a4e38', sharp: '#6a5638', fire: '#7a3414', shock: '#1e4a78', toxic: '#33561c', emotional: '#5e2a5a',

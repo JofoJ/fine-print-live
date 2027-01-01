@@ -68,7 +68,7 @@
 #ui .lower {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--over-bar) + 0.7em);
+  bottom: max(calc(var(--over-bar) + 0.7em), 6em); /* clear of the face beside the skills */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -100,7 +100,7 @@
 
 #room-card {
   position: absolute;
-  top: 10.5em;
+  top: 7.6em; /* under what the crowd and a dare say */
   right: 1em;
   width: 20em;
   padding: 0.8em 1em 0.9em;
@@ -132,7 +132,7 @@
   #room-card.terms:has(.goal, .price) .facts { display: none; }
 }
 @media (max-height: 640px) {
-  #room-card.terms { top: 8.2em; padding-block: 0.5em; }
+  #room-card.terms { padding-block: 0.5em; }
   #room-card.terms .facts { display: none; }
 }
 @media (max-height: 480px) {
@@ -171,7 +171,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
   top: 1em;
   left: 1em;
   width: 56em;
-  height: calc(100vh - var(--over-bar) - 1.8em);
+  height: calc(100vh - max(var(--over-bar), 4.9em) - 1.8em); /* the bars stay in sight under it */
   border: 2px solid var(--brass);
   background:
     repeating-linear-gradient(0deg, transparent 0 3px, rgba(127, 212, 255, 0.018) 3px 4px),
@@ -484,65 +484,14 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
   to { transform: translate(calc(var(--x) + 2vw), 40vh) rotate(calc(var(--turn) * 2.5)); }
 }
 
-/* ---- Round the skill bar: the level to its left, the belt to its right */
+/* ---- The Term, along the top */
 
-#xp { position: absolute; bottom: 16px; left: calc(var(--bar-left) - 14.8em); display: grid; grid-template-columns: auto 1fr; gap: 0.15em 0.6em; align-items: baseline; width: 14em; padding: 0.35em 0.6em 0.45em; background: rgba(8, 10, 16, 0.62); font-size: var(--small); line-height: 1.2; }
-#xp .level { color: var(--gold); font-weight: 700; }
-#xp b { overflow: hidden; color: var(--ink); text-align: right; white-space: nowrap; }
-#xp .track { grid-column: 1 / -1; height: 0.5em; background: #1c1a22; }
-#xp .track i { display: block; height: 100%; background: linear-gradient(#ffd98a, #c8893c); transition: width 0.4s ease-out; }
-#xp .xp-left { color: var(--muted); white-space: nowrap; }
-#xp .owed { color: #ffc23a; font-weight: 700; text-align: right; white-space: nowrap; }
-#left-of-bar { position: absolute; bottom: 16px; right: calc(100vw - var(--bar-left) + 15.6em); display: flex; gap: 0.7em; align-items: end; }
-#held, #crests { display: flex; gap: 0.45em; align-items: end; }
-#held[hidden], #crests[hidden] { display: none; }
-#crests .crest { display: block; width: 2.5em; }
-#crests .icon { display: block; width: 2.5em; height: 2.5em; border: 1px solid #000; image-rendering: pixelated; }
-#crests .track { display: block; height: 0.4em; margin-top: 2px; border: 1px solid #000; background: var(--well); }
-#crests .track i { display: block; height: 100%; background: linear-gradient(#ffd98f, #e0a548); }
-#crests .addendum { display: grid; justify-items: center; width: 3.2em; }
 #term { position: absolute; top: 0.7em; left: 50%; display: flex; gap: 0.6em; align-items: baseline; padding: 0.2em 0.8em; border: 1px solid #000; background: rgba(8, 10, 16, 0.85); color: var(--ink); transform: translateX(-50%); }
 #term[hidden] { display: none; }
 #term small { color: var(--muted); }
 #term b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 #term.stopped b { color: var(--muted); }
 #term.short:not(.stopped) b { color: var(--bad); animation: pleased 1s ease-out infinite; }
-#crests:has(.addendum) { gap: 0; }
-#crests .addendum .icon { border: 2px solid currentColor; }
-#crests .addendum small { margin-top: 2px; padding: 0 0.2em; font-size: 0.72rem; letter-spacing: -0.03em; background: rgba(8, 10, 16, 0.85); color: var(--ink); line-height: 1.25; }
-#crests .pleased { animation: pleased 0.6s ease-out; }
-@keyframes pleased { 30% { transform: translateY(-0.4em) scale(1.18); filter: brightness(1.5); } }
-#held .sealed-held { position: relative; display: block; }
-#held .icon { width: 2.9em; height: 2.9em; }
-#held .contracts .icon { display: grid; place-items: center; border: 2px solid var(--gold); background: var(--well); color: var(--gold); font: 700 1.7em/1 var(--serif, serif); width: 1.7em; height: 1.7em; }
-#held .parcel-art { border: 0; background: none; }
-#held b, #belt .count { position: absolute; right: -0.15em; bottom: -0.15em; padding: 0 0.3em; background: rgba(8, 10, 16, 0.9); color: var(--gold); font-size: var(--small); line-height: 1.25; }
-
-#right-of-bar { position: absolute; bottom: 16px; left: calc(var(--bar-right) + 0.8em); display: flex; gap: 0.9em; align-items: end; }
-#belt { display: flex; gap: 0.45em; }
-#belt[hidden], #encore[hidden] { display: none; }
-#encore { position: relative; display: grid; justify-items: center; width: 3.4em; }
-#encore .well { position: relative; display: block; width: 3.1em; height: 3.1em; overflow: hidden; border: 2px solid var(--brass); border-radius: 50%; background: var(--well); }
-#encore .well i { position: absolute; right: 0; bottom: 0; left: 0; background: linear-gradient(#ffd98f, #c9791f); transition: height 0.25s ease-out; }
-#encore .picture { position: absolute; inset: 0; display: grid; place-items: center; }
-#encore .picture .icon { display: block; width: 1.9em; height: 1.9em; border: 0; background: none; image-rendering: pixelated; }
-#encore .picture b { color: #fff6dc; font-size: 1.5em; line-height: 1; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
-#encore small { margin-top: 2px; padding: 0 0.3em; background: rgba(8, 10, 16, 0.85); color: var(--ink); line-height: 1.25; }
-#encore kbd { position: absolute; top: -0.35em; left: -0.1em; min-width: 0; padding: 0 0.3em; border-bottom-width: 2px; line-height: 1.2; }
-#encore em { position: absolute; bottom: calc(100% + 0.4em); left: 50%; padding: 0.1em 0.5em; background: rgba(8, 10, 16, 0.9); color: var(--bad); font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
-#encore em[hidden] { display: none; }
-#encore.ready .well { border-color: #fff3b0; animation: encore-ready 1.1s ease-in-out infinite; }
-#encore.playing .well { border-color: #ffffff; }
-#encore.refused { animation: refuse 0.28s linear; }
-@keyframes encore-ready { 50% { box-shadow: 0 0 0 0.2em rgba(255, 216, 74, 0.45), 0 0 1.3em 0.35em rgba(255, 190, 60, 0.85); } }
-#belt .place { position: relative; display: block; }
-#belt .icon { display: block; width: 2.9em; height: 2.9em; border: 2px solid var(--brass); background-color: var(--well); }
-#belt .out .icon { border-color: #4a4640; opacity: 0.55; }
-#belt kbd { position: absolute; top: -0.35em; left: -0.35em; min-width: 0; padding: 0 0.3em; border-bottom-width: 2px; line-height: 1.2; }
-#belt em { position: absolute; bottom: calc(100% + 0.4em); left: 50%; padding: 0.1em 0.5em; background: rgba(8, 10, 16, 0.9); color: var(--bad); font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
-#belt .refused { animation: refuse 0.28s linear; }
-#belt .refused .icon { border-color: #ff6a52; }
-@keyframes refuse { 20%, 60% { transform: translateX(-0.3em); } 40%, 80% { transform: translateX(0.3em); } }
 
 /* ---- Notices along the top, and the name of a floor */
 
@@ -755,9 +704,6 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 
 /* The place to sign stays in sight, however long the contract. */
 .panel-frame .offer button { position: sticky; bottom: 0; }
-
-/* The hint about sound stands in the bottom right corner, so what is said along the foot of the fair stays left of it. */
-.panel-frame.careers footer span { margin-left: 2.4em; }
 
 /* A narrow window has its map elsewhere. */
 @media (max-width: 760px) { #ui .lower { width: calc(100vw - 2em); } }
