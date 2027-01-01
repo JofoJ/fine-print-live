@@ -338,6 +338,11 @@ where the detail lives.
   Jake chose the direction. Schedule A and Form 9412 on the account form are
   Claude's proposals. The floor UI, Backstage and the pause card's words are as
   they were.
+- 2027-01-01. The HUD is one band along the bottom, laid out like Ravenswatch's:
+  the level and bars, the stats, the face, the skills, the counts, and the map
+  over them. Jake. Only the order is borrowed; every picture is the Show's own.
+  Claude's, open to change: the dial of lamps in the right corner, the microphone
+  for Charm and the bell for subscribers.
 
 ## Sources
 

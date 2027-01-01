@@ -1,11 +1,11 @@
-// Both stylesheets go into one page, one after the other, so a brace left open in the first
+// The stylesheets go into one page, one after the other, so a brace left open in the first
 // takes every rule after it away without a word.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-for (const file of ['src/styles.css', 'src/shell/ui.css']) {
+for (const file of ['src/styles.css', 'src/shell/ui.css', 'src/shell/band.css', 'src/shell/guide.css']) {
   test(`every block of ${file} is closed`, async () => {
     const css = (await readFile(new URL(`../../${file}`, import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, (note) => note.replace(/[^\n]/g, ''));
     let depth = 0;

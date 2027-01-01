@@ -1141,7 +1141,7 @@ function frame(now) {
   floorUi.sync();
   guide.sync();
   audio.sync({ paused: floorUi.paused && !duo });
-  partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 });
+  partnerView.drawBars(hud.ctx, { left: 16, top: 60, scale: 2 });
   requestAnimationFrame(frame);
 }
 

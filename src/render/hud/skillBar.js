@@ -1,4 +1,4 @@
-// The skill bar along the bottom of the HUD: the icons, their keys and cooldowns, the
+// The skill bar along the bottom of the HUD: the icons, a key cap under each, cooldowns, the
 // flash when Hastened takes time off them, and the name of the skill under the mouse.
 
 import { canPay, costOf } from '../../game/costs.js';
@@ -64,12 +64,15 @@ function skillEntries(state, flash, me, keys) {
   });
 }
 
+const capHeight = (textScale) => pixelTextHeight(textScale) + textScale * 4;
+
 /**
  * Where `count` square slots sit along the bottom of the screen. `cell` is the size of
  * one icon pixel: as large as the HUD's scale allows, and smaller in a narrow window.
  */
 function skillBarSlots(count, { width, height, scale, margin }) {
   const frame = scale;
+  const foot = 5 * scale; // from the bottom of the screen to the key caps
   const gap = 2 * scale;
   const sizeAt = (cell) => ICON_SIZE * cell + frame * 2;
   const widthAt = (cell) => count * sizeAt(cell) + (count - 1) * gap;
@@ -77,12 +80,28 @@ function skillBarSlots(count, { width, height, scale, margin }) {
   while (cell > 1 && widthAt(cell) > width - margin * 2) cell -= 1;
   const size = sizeAt(cell);
   const left = Math.round((width - widthAt(cell)) / 2);
-  const y = height - margin - size;
+  const cap = capHeight(Math.min(scale, cell));
+  const y = height - foot - Math.ceil(cap / 2) - size; // a key cap sits half on its slot
   return {
     cell,
     frame,
     slots: Array.from({ length: count }, (_, i) => ({ x: left + i * (size + gap), y, size })),
   };
+}
+
+/** The key of a slot as a cap with its top lit, its middle at `middle` and its top at `top`. */
+function drawKeyCap(ctx, key, middle, top, { scale, dim }) {
+  const textW = pixelTextWidth(key, scale);
+  const width = Math.max(textW + scale * 6, 11 * scale);
+  const height = capHeight(scale);
+  const left = Math.round(middle - width / 2);
+  for (const [color, by, h] of [['#0a090d', 0, height], [dim ? '#4a4640' : '#d6a060', scale, height - scale * 2], ['#2a2119', scale, height - scale * 3]]) {
+    ctx.fillStyle = color;
+    ctx.fillRect(left + by, top + by, width - by * 2, h);
+  }
+  drawPixelText(ctx, key, Math.round(middle - textW / 2), top + scale + Math.floor(scale / 2), {
+    scale, color: dim ? '#8a847c' : '#ffe0a8', shadow: null,
+  });
 }
 
 /** What a slot is called under the mouse: its skill, and the level from 2 on. */
@@ -154,34 +173,30 @@ export class SkillBar {
     const { width, height, scale, margin } = layout;
     const { cell, frame, slots } = this.slots(state, layout);
     const textScale = Math.min(scale, cell);
+    const ink = Math.max(1, scale - 1);
     let top = height - margin;
     for (const { x: restX, y, size, id, key, cooldown, cooling, dim, hovered, flash, cost, refusal } of slots) {
       top = Math.min(top, y);
       const shaking = refusal && refusal.age < SHAKE_SECONDS;
       const x = restX + (shaking ? Math.round(Math.sin(refusal.age * 70) * 3 * scale * (1 - refusal.age / SHAKE_SECONDS)) : 0);
       ctx.fillStyle = refusal ? '#ff6a52' : SLOT_FRAME[hovered ? 'hovered' : dim ? 'dim' : cooling > 0 ? 'cooling' : 'ready'];
+      // An ink line round the frame, so that it stands off any floor.
+      const frameColor = ctx.fillStyle;
+      ctx.fillStyle = '#0a090d';
+      ctx.fillRect(x - ink, y - ink, size + ink * 2, size + ink * 2);
+      ctx.fillStyle = frameColor;
       ctx.fillRect(x, y, size, size);
       // An empty slot, or a skill nobody has drawn yet, is a dark square.
       if (!drawSkillIcon(ctx, id, x + frame, y + frame, cell, { grey: dim, cooling })) {
         ctx.fillStyle = '#0c0e14';
         ctx.fillRect(x + frame, y + frame, size - frame * 2, size - frame * 2);
       }
-      ctx.fillStyle = 'rgba(8,10,16,0.8)';
-      ctx.fillRect(
-        x + frame,
-        y + frame,
-        pixelTextWidth(key, textScale) + textScale * 2,
-        pixelTextHeight(textScale) + textScale * 2,
-      );
-      drawPixelText(ctx, key, x + frame + textScale, y + frame + textScale, {
-        scale: textScale, color: dim ? '#8a847c' : '#ffe0a8', shadow: null,
-      });
       if (cost && !cooldown) {
         const costW = pixelTextWidth(cost.text, textScale) + textScale * 2;
         const costH = pixelTextHeight(textScale) + textScale * 2;
         ctx.fillStyle = 'rgba(8,10,16,0.8)';
-        ctx.fillRect(x + size - frame - costW, y + size - frame - costH, costW, costH);
-        drawPixelText(ctx, cost.text, x + size - frame - textScale, y + size - frame - costH + textScale, {
+        ctx.fillRect(x + size - frame - costW, y + frame, costW, costH);
+        drawPixelText(ctx, cost.text, x + size - frame - textScale, y + frame + textScale, {
           scale: textScale, align: 'right', color: dim ? '#ff8a72' : COST_COLORS[cost.pays] ?? '#ffe0a8', shadow: null,
         });
       }
@@ -195,6 +210,7 @@ export class SkillBar {
           scale: textScale, align: 'center', color: '#fff4d6', shadow: 'rgba(0,0,0,0.9)',
         });
       }
+      drawKeyCap(ctx, key, x + size / 2, y + size - Math.floor(capHeight(textScale) / 2), { scale: textScale, dim });
     }
     // Why a skill did not go off matters more than what one is called.
     const named = slots.find(({ refusal }) => refusal) ?? slots.find(({ hovered }) => hovered);

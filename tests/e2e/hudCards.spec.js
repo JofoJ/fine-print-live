@@ -39,6 +39,39 @@ test('the floor has a name, and the strip shows the level and the belt', async (
   assertClean(diag);
 });
 
+test('the band shows the bars, the stats and the face, and names a picture under the mouse', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const diag = await openFile(page, { query: '?seed=strip', map: 'office' });
+  const band = async () => (await readout(page)).band;
+  await expect.poll(async () => (await band()).face).toBe(true);
+  expect(await band()).toMatchObject({
+    vitals: ['64/64', 'ST 32', 'MP 32'],
+    stats: { brawn: '5', reflex: '5', grit: '5', smarts: '5', charm: '5' },
+    counters: { gold: '0', slain: '0', viewers: '200', subscribers: '0' },
+    dial: { title: 'Floor 1 of 3: Orientation', lit: 1, of: 3 },
+    tip: null,
+  });
+  await page.locator('[data-tally="grit"]').evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    window.__at = [x + width / 2, y + height / 2];
+  });
+  await page.mouse.move(...await page.evaluate(() => window.__at));
+  await expect(page.locator('#hud-tip')).toHaveText('Grit: More Health and Stamina');
+  await page.mouse.move(640, 200);
+  await expect(page.locator('#hud-tip')).toBeHidden();
+  await page.evaluate(() => window.__game.act('testShow', { health: 0.2 }));
+  await expect(page.locator('#vitals')).toHaveClass(/low/);
+  assertClean(diag);
+});
+
+test('the practice room has the bars, and nothing of a show', async ({ page }) => {
+  const diag = await openTestRoom(page, { seed: 'bare' });
+  await expect(page.locator('#vitals')).toBeVisible();
+  await expect(page.locator('#level')).toBeHidden();
+  await expect(page.locator('#right-corner')).toBeHidden();
+  assertClean(diag);
+});
+
 test('a skill pressed again too soon says so on its slot', async ({ page }) => {
   const diag = await openTestRoom(page, { seed: 'refused' });
   await page.evaluate(() => {

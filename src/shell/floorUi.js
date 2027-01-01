@@ -25,6 +25,7 @@ import { el } from './dom.js';
 import { roomLine } from './fileLines.js';
 import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
+import { createHudBand } from './hudBand.js';
 import { createHudStrip } from './hudStrip.js';
 import { listenForMenuKeys } from './menuKeys.js';
 import { createNotices } from './notices.js';
@@ -62,14 +63,20 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   const lower = el('div', { className: 'lower' });
   root.append(lower);
   document.body.append(root);
-  // The HUD's own words go over Clause's.
-  new ResizeObserver(() => { hud.lift = lower.offsetHeight; }).observe(lower);
+  // The HUD's own words go over Clause's, and over whatever of the band holds those up.
+  const liftWords = () => {
+    const { bottom, height } = lower.getBoundingClientRect();
+    hud.lift = height + Math.max(0, (hud.skillBarTop ?? bottom) - bottom);
+  };
+  const watch = new ResizeObserver(liftWords);
+  for (const each of [lower, root]) watch.observe(each);
   const speech = document.getElementById('speech');
   const clause = createClauseStrip(lower);
   if (speech) lower.append(speech);
   const card = createRoomCardView(root);
   const beaten = new Map(); // floor number -> the boss that was beaten there, this run
-  const strip = createHudStrip({ parent: root, game, keyNames: () => input.keyNames() });
+  const band = createHudBand({ parent: root, game, audience: hud.audience, portraitOf });
+  const strip = createHudStrip({ band, game, keyNames: () => input.keyNames() });
   const notices = createNotices(root);
   const title = createFloorTitle(root);
   const results = createResultsCard({
@@ -282,6 +289,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       if (top && root.dataset.barTop !== String(top)) {
         root.dataset.barTop = String(top);
         root.style.setProperty('--over-bar', `${Math.round(window.innerHeight - top)}px`);
+        liftWords();
       }
       // Nobody reads a list of keys with something coming at them.
       if (two && pause.shown && sim.rooms.isLive(game.local().body)) pause.set(false);
@@ -291,7 +299,8 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       panels.sync(game.time);
       const state = game.state();
       const playing = state.gameState === 'playing';
-      strip.sync({ sides: hud.skillBarSides ?? [0, 0], visible: playing && !game.sandbox });
+      strip.sync({ visible: playing && !game.sandbox });
+      band.sync({ state, sides: hud.skillBarSides ?? [0, 0], foot: hud.skillBarFoot ?? 0, counting: playing && !game.sandbox, covered: openMenu() !== null });
       notices.sync(game.time, { hold: !playing || Boolean(panels.name) || sim.rooms.isLive(game.local().body) });
       title.sync(game.time, playing && !panels.name && (Boolean(game.season) || !sim.rooms.isLive(game.local().body)));
       term.sync(playing ? game.season?.term ?? null : null, state.season?.kind === 'safe');
@@ -302,7 +311,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       root.classList.toggle('over', results.shown);
     },
     getInfo: () => ({
-      strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), paused: pause.paused,
+      strip: strip.getInfo(), band: band.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), paused: pause.paused,
     }),
   };
 }

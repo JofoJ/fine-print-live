@@ -140,7 +140,7 @@ The first monster listed in the room with the role `key` has the key to the room
 
 ### Finding the way
 
-`objectiveOf(facts)` in `src/game/objective.js` says what one contestant should do next, as `{ id, text, target }`; `objectiveFacts(sim, contestantId)` gathers what it goes by. The Career Fair is the objective only until a room is cleared, and with the key in hand the locked door comes before a Parcel, as does the room behind it. It keeps nothing, so it is right after a descent and for each of two players, and it names nobody and nowhere that has not been seen. `src/shell/floorGuide.js` shows it under a small map, bottom right, and M or a click makes the map large. `src/render/hud/floorMap.js` lays the map out as the camera sees the floor and `mapOf` is all it shows: it is drawn again only when that changes, and the contestants are pins moved over it. After 20 seconds with nothing done (`Nudge` in `src/render/hud/nudge.js`) an arrow points along the way. All of it reads the state, and none of it is in the hash.
+`objectiveOf(facts)` in `src/game/objective.js` says what one contestant should do next, as `{ id, text, target }`; `objectiveFacts(sim, contestantId)` gathers what it goes by. The Career Fair is the objective only until a room is cleared, and with the key in hand the locked door comes before a Parcel, as does the room behind it. It keeps nothing, so it is right after a descent and for each of two players, and it names nobody and nowhere that has not been seen. `src/shell/floorGuide.js` shows it under a small map, over the right end of the HUD's band, and M or a click makes the map large. `src/render/hud/floorMap.js` lays the map out as the camera sees the floor and `mapOf` is all it shows: it is drawn again only when that changes, and the contestants are pins moved over it. After 20 seconds with nothing done (`Nudge` in `src/render/hud/nudge.js`) an arrow points along the way. All of it reads the state, and none of it is in the hash.
 
 ## The Season
 
@@ -324,7 +324,16 @@ All of it is made in code. `src/audio` listens to events, reads state, and has i
 - **A rush** (`body.rush`, seconds) makes a contestant walk faster and its cooldowns run faster. `pace.js` has both numbers and counts it down.
 - **`combat.lastStands`** is what may keep a contestant up. When a hit would down one, `hurt` asks each `(contestant, { dot })` in order for the share of Health to stand up at. The first to answer above 0 is used, and `stoodUp` is sent. Nothing past it is asked, so nothing else is spent.
 
-`src/render/audienceHud.js` draws it. The practice room has no rooms, so nobody watches there and nothing is drawn. `hud.test.mjs` checks that it meets nothing else the HUD draws at 1280 x 720, 640 x 360 and 375 x 812. Text over combatants and doors can still pass under it, as under gold and slain.
+`src/render/audienceHud.js` reads it. The two counts are in the HUD's band; the highlights, the vote and the dare are drawn top right, and that corner is empty while there are none. The practice room has no rooms, so nobody watches there and nothing is drawn. `hud.test.mjs` checks that it meets nothing else the HUD draws at 1280 x 720, 640 x 360 and 375 x 812. Text over combatants and doors can still pass under it.
+
+## The HUD's band
+
+Everything a contestant always has in view is in one band along the bottom, and the top of the screen is for what passes: a boss, a notice, the crowd. From left to right: what waits to be spent or opened over the level and the bars, the five stats, the face, the four skills, the Encore and the belt, the counts, and a dial with a lamp for each floor of the show or room of a season. The map stands over the counts.
+
+- **The skills are on the canvas** (`src/render/hud/skillBar.js`) and the rest is HTML: `src/shell/hudBand.js` for what follows from the state, `src/shell/hudStrip.js` for what a sheet has in hand, `src/shell/band.css` for both. The canvas says where the skills are and the rest is placed from that, by `--bar-left`, `--bar-right`, `--slot-foot` and `--over-bar`.
+- **`src/render/hud/vitals.js`** says what the bars, the statuses and the purse read. The band draws it and the HUD's telemetry reports it, so the two cannot differ.
+- **A picture has no word beside it**, so whatever in the band has a `title` is named under the mouse. The band itself never takes the mouse: a click on it is a click on the floor.
+- **In a narrow window** the stats go first (under 1120 pixels), then the face (under 820), and the counts go up a step. `overlap.spec.js` checks that nothing in the band meets anything else, or leaves the screen, at nine sizes from 800 x 450 to 2560 x 1440. A phone held upright has its own layout, which no test checks.
 
 ## The sheet, stats and bars
 

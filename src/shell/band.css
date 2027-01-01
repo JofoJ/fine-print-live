@@ -1,0 +1,164 @@
+/* ---- The band along the bottom, round the skill bar the canvas draws -----------
+   Left corner: what waits, the level, the bars. Against the skills: the stats and the face.
+   Right of them: the Encore and the belt. Right corner: the counts and the dial, with the map
+   over them (guide.css). In em of #ui's size, so it is laid out alike in every window. */
+
+#ui {
+  --ink-line: #0a090d;
+  --plate: rgba(9, 10, 15, 0.82);
+  --foot: 0.7em; /* from the bottom of the screen to the band */
+}
+#ui :is(#corner, #sheet-side, #right-of-bar, #right-corner) b { font-variant-numeric: tabular-nums; }
+
+/* ---- The left corner */
+
+#corner { position: absolute; bottom: var(--foot); left: 0.8em; display: flex; flex-direction: column; gap: 0.45em; align-items: flex-start; width: min(14.6em, calc(var(--bar-left) - 1.6em)); }
+
+#statuses { display: flex; flex-wrap: wrap; gap: 0.3em; }
+#statuses:empty { display: none; }
+#statuses span { padding: 0 0.5em; border-left: 3px solid var(--tint); background: var(--plate); color: var(--tint); font-size: var(--small); font-weight: 700; }
+
+#left-of-bar { display: flex; gap: 0.6em; align-items: end; }
+#left-of-bar:not(:has(> :not([hidden], :empty))) { display: none; }
+#owed { display: flex; align-items: center; color: #ffc23a; font-size: var(--small); font-weight: 700; white-space: nowrap; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+#owed b {
+  display: grid; flex: none; place-items: center; width: 1.9em; height: 1.9em; margin-right: 0.35em; background: #ffc23a; color: #17110a; font-size: 1.15em; text-shadow: none;
+  clip-path: polygon(50% 0, 63% 13%, 82% 9%, 87% 28%, 100% 50%, 87% 72%, 82% 91%, 63% 87%, 50% 100%, 37% 87%, 18% 91%, 13% 72%, 0 50%, 13% 28%, 18% 9%, 37% 13%);
+  animation: owed-beat 2.2s ease-in-out infinite;
+}
+@keyframes owed-beat { 50% { background: #fff0b8; } }
+
+#vitals { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2em 0.3em; width: 100%; padding-left: 3em; position: relative; }
+#level { position: absolute; bottom: 0.35em; left: 0; z-index: 1; display: grid; place-items: center; width: 3.7em; height: 3.7em; }
+#level::before { content: ''; position: absolute; inset: 0.52em; border: 2px solid #cfc8ba; outline: 2px solid var(--ink-line); background: linear-gradient(135deg, #4b4652, #1a1820 70%); transform: rotate(45deg); }
+#level b { position: relative; color: #fff; font-size: 1.45em; line-height: 1; text-shadow: 0 2px 0 #000; }
+#vitals:has(#level[hidden]) { padding-left: 0; }
+
+#xp { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 0.5em; padding-left: 0.5em; font-size: var(--small); line-height: 1.15; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+#xp b { overflow: hidden; color: var(--ink); white-space: nowrap; }
+#xp .xp-left { color: #d8d0bf; white-space: nowrap; }
+#xp .track { flex: 1 0 100%; height: 0.32em; margin-top: 0.15em; outline: 1px solid var(--ink-line); background: #1c1a22; }
+#xp .track i { display: block; height: 100%; background: linear-gradient(#ffd98a, #c8893c); transition: width 0.4s ease-out; }
+
+.vital { --slant: 0.5em; position: relative; height: 1.2em; background: var(--ink-line); clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
+.vital.hp { --slant: 0.75em; grid-column: 1 / -1; height: 1.65em; }
+.vital::before { content: ''; position: absolute; inset: 2px; background: #24212b; clip-path: inherit; }
+.vital i { position: absolute; top: 2px; bottom: 2px; left: 2px; max-width: calc(100% - 4px); }
+.vital .ghost { background: #ffe9c0; transition: width 0.5s 0.25s ease-in; }
+.vital .fill { background: linear-gradient(var(--light) 0 30%, var(--tone) 30% 78%, var(--shade) 78%); }
+.vital.hp { --light: #ef6a55; --tone: #c8402e; --shade: #8f2a20; }
+.vital.stamina { --light: #8fc45a; --tone: #5c8a3a; --shade: #40642a; }
+.vital.mp { --light: #6a98ea; --tone: #3a66b8; --shade: #294a88; }
+.vital::after { content: ''; position: absolute; inset: 2px; background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgb(0 0 0 / 0.35) calc(25% - 1px) 25%); pointer-events: none; }
+.vital span { position: absolute; inset: 0; z-index: 1; display: grid; align-items: center; padding-left: 0.5em; color: #fff; font-size: var(--small); font-weight: 700; line-height: 1; white-space: nowrap; text-shadow: 0 0 2px #000, 1px 1px 0 #000; }
+#vitals:has(#level:not([hidden])) .vital span { padding-left: 1em; }
+.vital.hp span { justify-items: center; font-size: 1.05em; }
+#vitals.low .vital.hp { animation: low-health 0.8s ease-in-out infinite; }
+@keyframes low-health { 50% { background: #ff6a52; } }
+
+/* ---- The stats and the face, up against the skills */
+
+#sheet-side { position: absolute; bottom: 0; right: calc(100% - var(--bar-left) + 0.3em); display: flex; gap: 0.5em; align-items: end; }
+#stats { display: flex; margin-bottom: var(--foot); }
+.tally { position: relative; display: grid; justify-items: center; width: 2.1em; }
+.tally b { color: #fff; font-size: var(--small); line-height: 1.25; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+.tally .icon { display: block; width: 1.75em; height: 1.75em; image-rendering: pixelated; }
+#face { width: 5em; height: 5.2em; overflow: hidden; mask-image: linear-gradient(#000 82%, transparent); }
+#face img { display: block; width: 5.6em; height: 5.6em; margin-left: -0.3em; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000); image-rendering: auto; }
+#face.low { animation: face-low 0.8s ease-in-out infinite; }
+#face.down { filter: grayscale(1) brightness(0.6); animation: none; }
+@keyframes face-low { 50% { filter: sepia(1) saturate(5) hue-rotate(-40deg); } }
+
+/* ---- Right of the skills: the Encore and the belt */
+
+#right-of-bar { position: absolute; bottom: var(--slot-foot); left: calc(var(--bar-right) + 0.8em); display: flex; gap: 0.8em; align-items: end; }
+
+/* ---- The right corner: the counts and the dial */
+
+#right-corner { position: absolute; right: 0.8em; bottom: var(--foot); display: flex; gap: 0.6em; align-items: end; }
+#counters { display: flex; }
+#counters .tally { width: 3em; }
+#counters .tally small { position: absolute; bottom: 100%; color: var(--good); font-weight: 700; line-height: 1.1; white-space: nowrap; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+#counters .tally::after { position: absolute; right: 0.1em; bottom: 0.15em; font-size: 0.75em; line-height: 1; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+#counters .up::after { content: '\25b2' / ''; color: var(--good); }
+#counters .falling::after { content: '\25bc' / ''; color: var(--bad); }
+
+#dial { position: relative; width: 4.2em; height: 4.2em; border: 2px solid var(--ink-line); border-radius: 50%; background: radial-gradient(circle, #191620 0 46%, #8a5a2c 48%, #d6a060 56%, #a56a24 68%); }
+#dial .face { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; }
+#dial .face b { color: #fff6dc; font-size: 1.3em; line-height: 0.95; }
+#dial .face small:empty { display: none; }
+#ui #dial small { position: absolute; top: -1.35em; color: var(--gold); font-weight: 700; line-height: 1; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+#dial .lamps i { position: absolute; top: 50%; left: 50%; width: 0.48em; height: 0.48em; margin: -0.24em; border: 1px solid #3a2410; border-radius: 50%; background: #4a3018; transform: rotate(var(--turn)) translateY(-1.62em); }
+#dial .lamps .lit { background: #fff3b0; box-shadow: 0 0 0.35em #ffd24a; }
+
+/* ---- What the thing under the mouse is */
+
+#hud-tip { position: absolute; z-index: 2; max-width: 24em; padding: 0.3em 0.7em; border: 1px solid var(--brass); background: var(--panel); font-size: var(--small); line-height: 1.3; text-align: center; transform: translateX(-50%); }
+
+/* ---- What a sheet has in hand */
+
+#held, #crests { display: flex; gap: 0.45em; align-items: end; }
+#held[hidden], #crests[hidden] { display: none; }
+#crests .crest { display: block; width: 2.5em; }
+#crests .icon { display: block; width: 2.5em; height: 2.5em; border: 1px solid #000; image-rendering: pixelated; }
+#crests .track { display: block; height: 0.4em; margin-top: 2px; border: 1px solid #000; background: var(--well); }
+#crests .track i { display: block; height: 100%; background: linear-gradient(#ffd98f, #e0a548); }
+#crests .addendum { display: grid; justify-items: center; width: 3.2em; }
+#crests:has(.addendum) { gap: 0; }
+#crests .addendum .icon { border: 2px solid currentColor; }
+#crests .addendum small { margin-top: 2px; padding: 0 0.2em; font-size: 0.72rem; letter-spacing: -0.03em; background: rgba(8, 10, 16, 0.85); color: var(--ink); line-height: 1.25; }
+#crests .pleased { animation: pleased 0.6s ease-out; }
+@keyframes pleased { 30% { transform: translateY(-0.4em) scale(1.18); filter: brightness(1.5); } }
+#held .sealed-held { position: relative; display: block; }
+#held .icon { width: 2.9em; height: 2.9em; }
+#held .contracts .icon { display: grid; place-items: center; border: 2px solid var(--gold); background: var(--well); color: var(--gold); font: 700 1.7em/1 var(--serif, serif); width: 1.7em; height: 1.7em; }
+#held .parcel-art { border: 0; background: none; }
+#held b { position: absolute; right: -0.15em; bottom: -0.15em; }
+#belt .count { position: absolute; top: 2px; right: 2px; }
+#held b, #belt .count { padding: 0 0.3em; background: rgba(8, 10, 16, 0.9); color: var(--gold); font-size: var(--small); line-height: 1.25; }
+#belt { display: flex; gap: 0.45em; }
+#belt[hidden], #encore[hidden] { display: none; }
+#encore { position: relative; display: grid; justify-items: center; width: 3.4em; }
+#encore .well { position: relative; display: block; width: 3.1em; height: 3.1em; overflow: hidden; border: 2px solid var(--brass); border-radius: 50%; background: var(--well); }
+#encore .well i { position: absolute; right: 0; bottom: 0; left: 0; background: linear-gradient(#ffd98f, #c9791f); transition: height 0.25s ease-out; }
+#encore .picture { position: absolute; inset: 0; display: grid; place-items: center; }
+#encore .picture .icon { display: block; width: 1.9em; height: 1.9em; border: 0; background: none; image-rendering: pixelated; }
+#encore .picture b { color: #fff6dc; font-size: 1.5em; line-height: 1; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+#encore em { position: absolute; bottom: calc(100% + 1.5em); left: 50%; padding: 0.1em 0.5em; background: rgba(8, 10, 16, 0.9); color: var(--bad); font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
+#encore em[hidden] { display: none; }
+#encore small { position: absolute; bottom: 100%; color: var(--gold); font-weight: 700; line-height: 1.3; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+/* The same caps as the skills have, half on the foot of each. */
+#ui :is(#encore, #belt) kbd { position: absolute; bottom: 0; left: 50%; z-index: 1; min-width: 1.5em; padding: 0 0.3em; outline: 2px solid var(--ink-line); border: 0; border-bottom: 2px solid var(--brass); line-height: 1.15; transform: translate(-50%, 50%); }
+#encore.ready .well { border-color: #fff3b0; animation: encore-ready 1.1s ease-in-out infinite; }
+#encore.playing .well { border-color: #ffffff; }
+#encore.refused { animation: refuse 0.28s linear; }
+@keyframes encore-ready { 50% { box-shadow: 0 0 0 0.2em rgba(255, 216, 74, 0.45), 0 0 1.3em 0.35em rgba(255, 190, 60, 0.85); } }
+#belt .place { position: relative; display: block; }
+#belt .icon { display: block; width: 2.9em; height: 2.9em; border: 2px solid var(--brass); background-color: var(--well); }
+#belt .out .icon { border-color: #4a4640; opacity: 0.55; }
+#belt em { position: absolute; bottom: calc(100% + 0.4em); left: 50%; padding: 0.1em 0.5em; background: rgba(8, 10, 16, 0.9); color: var(--bad); font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
+#belt .refused { animation: refuse 0.28s linear; }
+#belt .refused .icon { border-color: #ff6a52; }
+@keyframes refuse { 20%, 60% { transform: translateX(-0.3em); } 40%, 80% { transform: translateX(0.3em); } }
+
+/* ---- Smaller windows: what has no room goes first, or up a step */
+
+/* The stats are on the prep panel as well, and the counts go over the band. */
+@media (max-width: 1119px) {
+  #stats { display: none; }
+  #counters { position: absolute; right: 0; bottom: calc(100% + 1.7em); }
+}
+@media (max-width: 819px) { #face { display: none; } }
+
+/* A phone held upright has the skills across the whole of it, so the bars go over them. */
+@media (max-width: 560px) {
+  #corner, #right-corner { bottom: calc(var(--over-bar) + 0.7em); }
+  #corner { width: 12em; }
+  #right-corner { right: 0.4em; }
+  #counters { position: static; }
+  #counters .tally { width: 2.5em; }
+  #dial { display: none; }
+  #counters [data-tally='banked'], #counters [data-tally='slain'] { display: none; }
+  #ui .lower { bottom: calc(var(--over-bar) + 9em); }
+}
+@media (prefers-reduced-motion: reduce) { #owed b, #face.low, #vitals.low .vital.hp { animation: none; } .vital .ghost { transition: none; } }
