@@ -41,8 +41,8 @@ body {
 
 #sound-hint {
   position: fixed;
-  right: 14px;
-  bottom: 14px; /* The top right corner is the HUD's: gold, slain and the audience. */
+  top: 14px;
+  left: 14px; /* The bottom of the screen is the HUD's band, and the top right corner the crowd's. */
   z-index: 10;
   padding: 7px 10px;
   border: 1px solid rgba(230, 205, 160, 0.35);
@@ -68,17 +68,15 @@ body {
 
 @media (max-width: 700px), (max-height: 500px) {
   #sound-hint {
-    right: 10px;
+    top: 10px;
+    left: 10px;
     padding: 5px 7px;
   }
 }
 
-/* On a phone held upright the skill bar reaches that corner, so the hint goes under the audience. */
-@media (max-width: 480px) {
-  #sound-hint {
-    top: 130px;
-    bottom: auto;
-  }
+/* A panel opens in that corner. */
+body:has(#ui.panel-open) #sound-hint {
+  visibility: hidden;
 }
 
 /* ---- The screens before the floor --------------------------------------- */

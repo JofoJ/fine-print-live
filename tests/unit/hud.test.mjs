@@ -28,8 +28,9 @@ function recorder() {
   const filled = [];
   const fillRect = (x, y, width, height) => filled.push([x, y, x + width, y + height]);
   const createRadialGradient = () => ({ addColorStop() {} });
+  const createLinearGradient = createRadialGradient;
   const nothing = () => {};
-  const ctx = new Proxy({ fillRect, createRadialGradient }, { get: (own, key) => own[key] ?? nothing });
+  const ctx = new Proxy({ fillRect, createRadialGradient, createLinearGradient }, { get: (own, key) => own[key] ?? nothing });
   return { ctx, filled };
 }
 const meet = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
@@ -53,19 +54,20 @@ for (const [width, height] of [[1280, 720], [640, 360], [375, 812]]) {
       range = [from, filled.length];
       return box;
     };
-    const frame = (what) => {
+    const frame = (what, { quiet = false } = {}) => {
       filled.length = 0;
       hud.render();
       const audience = filled.slice(...range);
       const rest = [...filled.slice(0, range[0]), ...filled.slice(range[1])]
         .filter(([left, , right]) => left > 0 || right < width);
-      assert.ok(audience.length > 0 && rest.length > 0, what);
+      assert.ok(rest.length > 0, what);
+      assert.equal(audience.length === 0, quiet, `${what}: the corner is used only while there is something to say`);
       assert.ok(audience.every(([left, , right]) => left >= 0 && right <= width), `${what}: off the screen`);
       const over = rest.filter((one) => audience.some((other) => meet(one, other)));
       assert.deepEqual(over, [], `${what}: under or over the audience`);
     };
 
-    frame('the title');
+    frame('the title', { quiet: true });
     // As much as there can be to say: a following of 18 floors, statuses, a boss, a combo, a toast and a named skill.
     Object.assign(me.audience, { viewers: 54321, subscribers: 74999, pending: 1234 });
     Object.assign(game, { tick: 600, time: 10 });

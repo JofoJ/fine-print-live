@@ -20,11 +20,12 @@ const blank = (size, options) => el('canvas', { width: size, height: size }).get
 let easel = null;
 
 /**
+ * The picture `draw(ctx)` makes, `size` pixels each way, as a data URL. It is made once for each `key`.
  * `solid` is a picture of whole pixels with nothing see-through. Those share one canvas that is kept where it
  * is read: reading back a new one, or copying another onto it, costs far more than drawing on it. The others
  * would come out a little different there, so each has a canvas of its own.
  */
-function picture(key, draw, { solid = false, size = ICON_SIZE * 4 } = {}) {
+export function picture(key, draw, { solid = false, size = ICON_SIZE * 4 } = {}) {
   if (!pictures.has(key)) {
     if (solid) easel ??= blank(size, { willReadFrequently: true });
     const ctx = solid ? easel : blank(size);
@@ -36,7 +37,7 @@ function picture(key, draw, { solid = false, size = ICON_SIZE * 4 } = {}) {
 }
 
 /** A picture beside words that say the same, so it says nothing itself. */
-const image = (src, className) => el('img', { src, className: `icon ${className}`, alt: '', draggable: false });
+export const image = (src, className) => el('img', { src, className: `icon ${className}`, alt: '', draggable: false });
 
 const TYPE_BACKS = Object.freeze({
   blunt: '#5a4e38', sharp: '#6a5638', fire: '#7a3414', shock: '#1e4a78', toxic: '#33561c', emotional: '#5e2a5a',

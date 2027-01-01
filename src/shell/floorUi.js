@@ -41,6 +41,7 @@ import { createFloorTitle } from './floorTitle.js';
 import { countedOut, gravityLine } from './gravityLines.js';
 import { GROWTH_EVENTS, growthLine } from './growthLines.js';
 import { HOLDING_EVENTS, holdingLine } from './holdingLines.js';
+import { createHudBand } from './hudBand.js';
 import { createHudStrip } from './hudStrip.js';
 import { createLobAim } from './lobAim.js';
 import { listenForMenuKeys } from './menuKeys.js';
@@ -84,16 +85,22 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   const lower = el('div', { className: 'lower' });
   root.append(lower);
   document.body.append(root);
-  // The HUD's own words go over Clause's.
-  new ResizeObserver(() => { hud.lift = lower.offsetHeight; }).observe(lower);
-  const world = visit && createWorldUi({ parent: root, lower, sim, input, goodbye: two?.goodbye, ...visit });
+  // The HUD's own words go over Clause's, and over whatever of the band holds those up.
+  const liftWords = () => {
+    const { bottom, height } = lower.getBoundingClientRect();
+    hud.lift = height + Math.max(0, (hud.skillBarTop ?? bottom) - bottom);
+  };
+  const watch = new ResizeObserver(liftWords);
+  for (const each of [lower, root]) watch.observe(each);
+  const band = createHudBand({ parent: root, game, audience: hud.audience, portraitOf });
+  const world = visit && createWorldUi({ parent: root, corner: band.corner, sim, input, goodbye: two?.goodbye, ...visit });
   const speech = document.getElementById('speech');
   const clause = createClauseStrip(lower);
   if (speech) lower.append(speech);
   const card = createRoomCardView(root);
   const segmentCard = createSegmentCard(root);
   const possession = createNoticeCard(root, { game, dungeonOf: () => sim.floor.dungeon });
-  const strip = createHudStrip({ parent: root, game });
+  const strip = createHudStrip({ band, game });
   const notices = createNotices(root);
   const bossHint = createBossHint(root);
   const title = createFloorTitle(root);
@@ -403,6 +410,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
       if (top && root.dataset.barTop !== String(top)) {
         root.dataset.barTop = String(top);
         root.style.setProperty('--over-bar', `${Math.round(window.innerHeight - top)}px`);
+        liftWords();
       }
       // Nobody reads a list of keys with something coming at them.
       if (together() && pause.shown && sim.rooms.isLive(game.local().body)) {
@@ -418,7 +426,8 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
       panels.sync(game.time);
       const state = game.state();
       const playing = state.gameState === 'playing';
-      strip.sync({ sides: hud.skillBarSides ?? [0, 0], visible: playing && !game.sandbox });
+      strip.sync({ visible: playing && !game.sandbox });
+      band.sync({ state, sides: hud.skillBarSides ?? [0, 0], foot: hud.skillBarFoot ?? 0, counting: playing && !game.sandbox, covered: openMenu() !== null });
       notices.sync(game.time, { hold: !playing || Boolean(panels.name) || Boolean(root.querySelector('#boss-card:not([hidden])')) || sim.rooms.isLive(game.local().body) });
       title.sync(game.time, playing && !panels.name && (Boolean(game.season) || !sim.rooms.isLive(game.local().body)));
       term.sync(playing ? game.season?.term ?? null : null, state.season?.kind === 'safe');
@@ -431,7 +440,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
       root.classList.toggle('downed', state.gameState === 'deathCard');
     },
     getInfo: () => ({
-      strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), segment: segmentCard.text(), possession: possession.text(), paused: pause.paused,
+      strip: strip.getInfo(), band: band.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), segment: segmentCard.text(), possession: possession.text(), paused: pause.paused,
     }),
   };
 }

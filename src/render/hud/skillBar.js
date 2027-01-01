@@ -1,6 +1,6 @@
-// The skill bar along the bottom of the HUD: the icons, their keys and cooldowns, the
+// The skill bar along the bottom of the HUD: the icons, a key cap under each, cooldowns, the
 // flash when Hastened takes time off them, and the name of the skill under the mouse. To
-// its right, small and under the key that swaps them, are the four of the other bar.
+// its right, small and over the key that swaps them, are the four of the other bar.
 
 import { canPay, costOf } from '../../game/costs.js';
 import { PERKS } from '../../game/content/index.js';
@@ -94,7 +94,8 @@ function skillEntries(state, flash, me) {
   });
 }
 
-const swapKeyWidth = (scale) => pixelTextWidth(shortNameFor('swap'), scale) + scale * 2;
+const capHeight = (textScale) => pixelTextHeight(textScale) + textScale * 4;
+const spareGap = (scale) => 4 * scale; // between the two bars
 
 /**
  * Where `count` square slots sit along the bottom of the screen. `cell` is the size of
@@ -103,15 +104,17 @@ const swapKeyWidth = (scale) => pixelTextWidth(shortNameFor('swap'), scale) + sc
  */
 function skillBarSlots(count, { width, height, scale, margin }, { withSpare = false } = {}) {
   const frame = scale;
+  const foot = 5 * scale; // from the bottom of the screen to the key caps
   const gap = 2 * scale;
   const sizeAt = (cell) => ICON_SIZE * cell + frame * 2;
   const widthAt = (cell) => count * sizeAt(cell) + (count - 1) * gap;
   let cell = scale + 1;
-  const besideAt = (cell) => (withSpare ? 3 * scale + swapKeyWidth(scale) + ICON_SIZE * cell + scale * 2 : 0);
+  const besideAt = (cell) => (withSpare ? spareGap(scale) + ICON_SIZE * cell + scale * 2 : 0);
   while (cell > 1 && widthAt(cell) + besideAt(cell) > width - margin * 2) cell -= 1;
   const size = sizeAt(cell);
   const left = Math.round(Math.min((width - widthAt(cell)) / 2, width - margin - besideAt(cell) - widthAt(cell)));
-  const y = height - margin - size;
+  const cap = capHeight(Math.min(scale, cell));
+  const y = height - foot - Math.ceil(cap / 2) - size; // a key cap sits half on its slot
   return {
     cell,
     frame,
@@ -119,24 +122,33 @@ function skillBarSlots(count, { width, height, scale, margin }, { withSpare = fa
   };
 }
 
-/**
- * Where the four of the other bar sit: two by two, as tall as the bar at hand, right of it, with
- * the key that swaps them in a strip of its own before them.
- */
+/** Where the four of the other bar sit: two by two, as tall as the bar at hand and right of it. */
 function spareSlots({ cell, slots }, { scale }) {
   const last = slots.at(-1);
   const small = cell / 2;
   const frame = scale / 2;
   const size = ICON_SIZE * small + frame * 2;
-  const keyWidth = swapKeyWidth(scale);
-  const x = last.x + last.size + 3 * scale;
-  const left = x + keyWidth;
+  const left = last.x + last.size + spareGap(scale);
   return {
     cell: small,
     frame,
-    key: { x, y: last.y, width: keyWidth, height: last.size },
     slots: Array.from({ length: 4 }, (_, i) => ({ x: left + (i % 2) * size, y: last.y + Math.floor(i / 2) * size, size })),
   };
+}
+
+/** The key of a slot as a cap with its top lit, its middle at `middle` and its top at `top`. */
+function drawKeyCap(ctx, key, middle, top, { scale, dim }) {
+  const textW = pixelTextWidth(key, scale);
+  const width = Math.max(textW + scale * 6, 11 * scale);
+  const height = capHeight(scale);
+  const left = Math.round(middle - width / 2);
+  for (const [color, by, h] of [['#0a090d', 0, height], [dim ? '#4a4640' : '#d6a060', scale, height - scale * 2], ['#2a2119', scale, height - scale * 3]]) {
+    ctx.fillStyle = color;
+    ctx.fillRect(left + by, top + by, width - by * 2, h);
+  }
+  drawPixelText(ctx, key, Math.round(middle - textW / 2), top + scale + Math.floor(scale / 2), {
+    scale, color: dim ? '#8a847c' : '#ffe0a8', shadow: null,
+  });
 }
 
 /** What a slot is called under the mouse: its skill, and the level from 2 on. */
@@ -213,7 +225,7 @@ export class SkillBar {
     };
   }
 
-  /** The other bar, or null while there is nothing on it: { cell, frame, key, slots }. */
+  /** The other bar, or null while there is nothing on it: { cell, frame, slots }. */
   spare(state, layout) {
     const entry = localEntry(state);
     if (!entry?.spare?.some(Boolean)) return null;
@@ -233,16 +245,14 @@ export class SkillBar {
     };
   }
 
-  #drawSpare(ctx, state, layout) {
+  #drawSpare(ctx, state, layout, { textScale, ink }) {
     const spare = this.spare(state, layout);
     if (!spare) return null;
-    const { cell, frame, key, slots } = spare;
-    const { scale } = layout;
-    ctx.fillStyle = 'rgba(8,10,16,0.8)';
-    ctx.fillRect(key.x, key.y, key.width, key.height);
-    drawPixelText(ctx, shortNameFor('swap'), key.x + scale, Math.round(key.y + (key.height - pixelTextHeight(scale)) / 2), {
-      scale, color: '#ffe0a8', shadow: null,
-    });
+    const { cell, frame, slots } = spare;
+    const [first, last] = [slots[0], slots.at(-1)];
+    const foot = last.y + last.size;
+    ctx.fillStyle = '#0a090d';
+    ctx.fillRect(first.x - ink, first.y - ink, last.x + last.size - first.x + ink * 2, foot - first.y + ink * 2);
     for (const { x, y, size, id, cooling, dim, hovered, signs, mark } of slots) {
       ctx.fillStyle = signs ?? SLOT_FRAME[hovered ? 'hovered' : dim ? 'dim' : cooling > 0 ? 'cooling' : 'ready'];
       ctx.fillRect(x, y, size, size);
@@ -252,6 +262,7 @@ export class SkillBar {
       }
       if (mark) drawMark(ctx, mark, x + size / 2, y + size / 2, Math.max(1, Math.floor(cell)), signs);
     }
+    drawKeyCap(ctx, shortNameFor('swap'), last.x, foot - Math.floor(capHeight(textScale) / 2), { scale: textScale, dim: false });
     return slots.find(({ hovered }) => hovered) ?? null;
   }
 
@@ -260,12 +271,17 @@ export class SkillBar {
     const { width, height, scale, margin } = layout;
     const { cell, frame, slots } = this.slots(state, layout);
     const textScale = Math.min(scale, cell);
-    const pointedAt = this.#drawSpare(ctx, state, layout);
+    const ink = Math.max(1, scale - 1);
+    const pointedAt = this.#drawSpare(ctx, state, layout, { textScale, ink });
     let top = height - margin;
     for (const { x: restX, y, size, id, key, cooldown, cooling, dim, hovered, signs, mark, flash, cost, pace, refusal } of slots) {
       top = Math.min(top, y);
       const shaking = refusal && refusal.age < SHAKE_SECONDS;
       const x = restX + (shaking ? Math.round(Math.sin(refusal.age * 70) * 3 * scale * (1 - refusal.age / SHAKE_SECONDS)) : 0);
+      // An ink line round it all, so that it stands off any floor.
+      const out = ink + (signs ? scale : 0);
+      ctx.fillStyle = '#0a090d';
+      ctx.fillRect(x - out, y - out, size + out * 2, size + out * 2);
       if (signs) { // A second frame round the first, so that it is seen without looking.
         ctx.fillStyle = signs;
         ctx.fillRect(x - scale, y - scale, size + scale * 2, size + scale * 2);
@@ -277,24 +293,14 @@ export class SkillBar {
         ctx.fillStyle = '#0c0e14';
         ctx.fillRect(x + frame, y + frame, size - frame * 2, size - frame * 2);
       }
-      ctx.fillStyle = 'rgba(8,10,16,0.8)';
-      ctx.fillRect(
-        x + frame,
-        y + frame,
-        pixelTextWidth(key, textScale) + textScale * 2,
-        pixelTextHeight(textScale) + textScale * 2,
-      );
-      drawPixelText(ctx, key, x + frame + textScale, y + frame + textScale, {
-        scale: textScale, color: dim ? '#8a847c' : '#ffe0a8', shadow: null,
-      });
       // In the corner: what it costs, or while it is cooling what a perk does to its pace.
       const corner = cooldown ? pace : cost && { text: cost.text, color: dim ? '#ff8a72' : COST_COLORS[cost.pays] ?? '#ffe0a8' };
       if (corner) {
         const cornerW = pixelTextWidth(corner.text, textScale) + textScale * 2;
         const cornerH = pixelTextHeight(textScale) + textScale * 2;
         ctx.fillStyle = 'rgba(8,10,16,0.8)';
-        ctx.fillRect(x + size - frame - cornerW, y + size - frame - cornerH, cornerW, cornerH);
-        drawPixelText(ctx, corner.text, x + size - frame - textScale, y + size - frame - cornerH + textScale, {
+        ctx.fillRect(x + size - frame - cornerW, y + frame, cornerW, cornerH);
+        drawPixelText(ctx, corner.text, x + size - frame - textScale, y + frame + textScale, {
           scale: textScale, align: 'right', color: corner.color, shadow: null,
         });
       }
@@ -309,6 +315,7 @@ export class SkillBar {
           scale: textScale, align: 'center', color: '#fff4d6', shadow: 'rgba(0,0,0,0.9)',
         });
       }
+      drawKeyCap(ctx, key, x + size / 2, y + size - Math.floor(capHeight(textScale) / 2), { scale: textScale, dim });
     }
     // Why a skill did not go off matters more than what one is called.
     const named = slots.find(({ refusal }) => refusal) ?? slots.find(({ hovered }) => hovered) ?? pointedAt;
